@@ -2,7 +2,8 @@
 
 Draft of 2026-12-30, open for comments. It carries out the plan in
 [chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994). One
-trial has been run to test the method; no result is published yet.
+trial, on 2026-12-30, tested the method with three workloads. Its programs and
+figures will not be used as results. No result is published yet.
 
 ## Question
 
@@ -22,8 +23,8 @@ One version each, written down with every result. For the trial, on Linux:
 | Odin | dev-2026-12a | |
 | Zig | 0.17.1 | |
 
-A difference between Clang and GCC in the same C program shows how much of a
-gap can come from the back end rather than from the language.
+A difference between Clang and GCC in the same C program shows how much the
+choice of the compiler alone can change.
 
 ## Two classes
 
@@ -63,7 +64,7 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 | --- | --- |
 | Speed | the time of each frame: median and 99th percentile |
 | Memory | largest resident memory of the process |
-| Compile time | from nothing, and after a change in one place |
+| Compile time | from nothing: no cache of an earlier build; and after a change of one constant in the main file |
 | Size | the stripped executable, and what it links dynamically |
 | Amount of code | tokens after the usual formatter, without shared parts; for information |
 
@@ -76,11 +77,11 @@ Reading the clock is the same call in every language, and its cost is reported.
    that heat and other slow changes hit all languages alike. The seed is kept.
 3. The figure of a program is the median of its ten medians, with the lowest
    and highest beside it. The 99th percentile is treated the same way.
-4. The first program of each round is a fixed C program. If it differs by more
-   than 3% between rounds, the machine was not steady and the whole measurement
-   is repeated.
-5. Differences below 5% are called equal: the place of a loop in memory alone
-   can cause that much.
+4. Before the programs of a round, a fixed C program runs. It is a control, not
+   an entry. If the highest of its ten medians is more than 3% above the lowest,
+   the machine was not steady and all rounds are repeated.
+5. Two medians that differ by less than 5% of the smaller one are reported as
+   not told apart by this method. That does not say that they are equal.
 
 The limits in 4 and 5 are first guesses, to be settled before the first
 published measurement.
@@ -109,8 +110,26 @@ accepted later, and older results stay readable.
 
 ## Open
 
-1. Which instructions may the compilers use: those that every x86-64 has, or
-   those of the last ten years (`x86-64-v3`)? Proposal: `x86-64-v3` for all,
-   if every one of the compilers can be told so.
-2. How long are the programs open for improvements before the first published
-   measurement? Proposal in #994: four weeks.
+These must be settled before the first published measurement:
+
+1. **What "same checks" means**: whether unsigned overflow counts, what use of a
+   removed object includes when its place is used again, and how a check that a
+   language makes at compile time is shown.
+2. **How "practical settings" are chosen** for each language. Proposal: the
+   options that its own documentation gives for a release build, quoted with a
+   link, and nothing else.
+3. **What a frame is in each workload**, and what lies outside the measured
+   time. Proposal: input, first allocation, checksum and output lie outside.
+4. **What may differ in `maps`.** A map brings its own way to resolve
+   collisions and to grow, so that workload compares maps, not one algorithm; C
+   has no map of its own. Proposal: say so, and give each program the same
+   starting capacity.
+5. **How often a build is repeated**, and in which order.
+6. **How size and code are counted**: which dynamic libraries, what a token is
+   in each language, and which parts are shared.
+7. **Which instructions the compilers may use**: those that every x86-64 has, or
+   those of the last ten years (`x86-64-v3`)? Proposal: `x86-64-v3` for all, if
+   every one of the compilers can be told so.
+8. **How long the programs are open for improvements** before the first
+   published measurement. Proposal: four weeks. After it, a change to one
+   program is measured again together with all others.
