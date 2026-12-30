@@ -1,7 +1,8 @@
 # The programs
 
 One directory per workload, with one main file per language. So far there are
-[`particles_columns`](particles_columns), [`spawn`](spawn) and `maps`, whose two
+[`particles_columns`](particles_columns), [`spawn`](spawn),
+[`particles_lanes`](particles_lanes) and `maps`, whose two
 tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
 measured with them**, and the 28 days for proposals have not begun; comments are
 welcome now.
@@ -42,8 +43,10 @@ is the measured one. `test.sh` also tests that
 - the times are numbers from 0 on, not all 0, and together at most about a second
   longer than the run. That is rough; `run_measure.c` is also tested alone with a
   clock of known times, and each must come out exactly;
-- nothing is given out in the measured time or between frames when measured;
-- the result depends on `bias`: with two other values it is that of the reference
+- no result is given to the output functions in the measured time, or between frames when
+  measured. A program that wrote to the screen by itself would show only if that
+  got into its standard output;
+- the result depends on `bias`: with two other values, three in `particles_lanes`, it is that of the reference
   program with them;
 - numbers are rounded to nearest and very small ones are kept, when the program
   asks for `bias`, before and after each frame, and at the end;
@@ -64,7 +67,7 @@ is the measured one. `test.sh` also tests that
 - with the largest `bias` that the workload allows each program runs to the end, and
   with one more those of the class "same checks" stop with a message about an
   overflow. In `particles_columns` it is `i + bias` of the last `i` that no longer
-  fits, in `spawn` the first step of `rng`, and in `maps` the `u32` of the last key that
+  fits, in `spawn` and `particles_lanes` the first step of `rng`, and in `maps` the `u32` of the last key that
   is not there.
 
 ## Who makes the checks in `particles_columns`
@@ -192,6 +195,49 @@ and without checks it would write past the room instead of growing.
 | Rust | option, as above; the conversion to `u32` by the library: `try_from` | language | library |
 | Zig | option, as above | option, as above | library |
 | Odin | by hand: `run.add`, `run.mul`, `run.to_u32` | language | library, or by hand: `table.odin` |
+
+## The lanes of `particles_lanes`
+
+All programs do eight particles at once, load and store by columns, and do the last
+three one by one. Each particle is compared with both posts. In a group of eight both
+velocities are always written, with the sign changed where the particle touches a
+post; for the last three they are written only then.
+
+| Language | Eight `f32` | Where from |
+| --- | --- | --- |
+| Chidoli | `f32x8`, `load8`, `store8`, `select` | language |
+| C, C++ | `__attribute__((vector_size(32)))`, in `lanes.h` | GCC and Clang; the same source for both, and for both processors |
+| Rust | `lanes.rs`: `__m256`, or two `float32x4_t` on the Mac | functions for each processor in the library (`std::arch`) |
+| Zig | `@Vector(8, f32)` | language |
+| Odin | `simd.f32x8` | language and library |
+
+C and C++ have no such types in their stable standards; those of `<experimental/simd>`
+in C++ are experimental, and not whole in every library. The types of Rust, `std::simd`, are not in
+its stable version. So these use what their compilers offer, as METHOD.md says.
+
+In the C code that Chidoli v0.4.0 makes, an `f32x8` is two vectors of four; in the other
+programs for x86-64 it is one of eight. A compiler may join or split them. In the
+builds for Linux of 2026-12-30 (GCC 15.2, Clang 21.1.8 and the versions of Rust, Zig
+and Odin named in METHOD.md) the additions, multiplications and comparisons of the
+groups take eight numbers at once in all programs but those of Chidoli, where they take
+four. That is how this version is, and it is not changed for the comparison. The
+registers of the Mac hold four.
+
+| Language | Integer overflow | Bounds of a load or store of eight | Bounds of one element |
+| --- | --- | --- | --- |
+| Chidoli | language | language | language |
+| C | by hand: `add`, `mul` | by hand: `at_lanes` | by hand: `at` |
+| C++ | by hand: `add`, `mul` | by hand: `at_lanes` | option, for `[]`, as above |
+| Rust | option, as above | library: `as_chunks_mut` gives arrays of eight, so no index is needed | language |
+| Zig | option, as above | option, as above | option, as above |
+| Odin | by hand: `run.add`, `run.mul` | language: the slice of eight elements | language |
+
+Not checked by hand in C, C++ and Odin, since their range is certain with the fixed number
+of 500,003 particles: `n - 8` is 499,995; the counter `i` goes in steps of 8 from 0 to
+500,000 and then in steps of 1 to 500,003, so `i + 8` is at most 500,008; the counters
+in `first_state`, `put_state` and `main` end at 500,003 and 1,050, and the one of the posts at 2;
+`rng % m` has a constant `m` above 0. C++ and Odin go through the posts themselves,
+without an index.
 
 **Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index

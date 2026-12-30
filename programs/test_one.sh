@@ -7,6 +7,7 @@ T=$O/test
 n=$2
 # The largest bias with which nothing overflows, and the next one.
 read -r LARGEST OVER <"$T/limits" || exit 1
+read -r biases <"$T/biases" || exit 1
 
 bad=0
 # Whether a program ended itself with an error: not well, not after too long a time or by a
@@ -28,7 +29,7 @@ output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong ti
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
 case $got in "same: 1050 frames of "*) ;; *) fail "no comparison" ;; esac
 
-for b in 5 $LARGEST; do
+for b in $biases $LARGEST; do
     start=$(date +%s)
     BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
     output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" || fail "wrong times or another checksum with bias $b"

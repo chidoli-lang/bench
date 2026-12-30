@@ -1,0 +1,118 @@
+let count: i64 = 500003
+let frames: i64 = 1050
+let dt: f32 = 0.016
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_f32" fn bench_put_f32(v: f32)
+
+extern "bench_finish" fn bench_finish()
+
+struct Post {
+    x: f32
+    y: f32
+    r: f32
+}
+
+struct Particle {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+}
+
+fn draw(rng: mut i64, m: i64) -> f32 {
+    rng = (rng * 1103515245 + 12345) % 2147483647
+    return f32(rng % m) * 0.0009765625
+}
+
+fn first_state(ps: mut soa []Particle, bias: i64) {
+    var rng = 246813579 + bias
+    for i in 0..ps.len {
+        let x = draw(mut rng, 16384)
+        let y = draw(mut rng, 8192)
+        let vx = draw(mut rng, 4096) + 0.25
+        let vy = draw(mut rng, 1024) + 0.25
+        ps[i] = Particle{x: x, y: y, vx: vx, vy: vy}
+    }
+}
+
+fn touches(post: ref Post, x: f32, y: f32) -> bool {
+    let dx = x - post.x
+    let dy = y - post.y
+    return dx * dx + dy * dy < post.r * post.r
+}
+
+fn touches8(post: ref Post, x: f32x8, y: f32x8) -> boolx8 {
+    let px: f32x8 = filled(post.x)
+    let py: f32x8 = filled(post.y)
+    let rr: f32x8 = filled(post.r * post.r)
+    let dx = x - px
+    let dy = y - py
+    return dx * dx + dy * dy < rr
+}
+
+fn step(ps: mut soa []Particle, posts: ref [2]Post) {
+    let all_dt: f32x8 = filled(dt)
+    var i: i64 = 0
+    for i <= ps.len - 8 {
+        let vx = load8(ps.vx, i)
+        let vy = load8(ps.vy, i)
+        let x = load8(ps.x, i) + vx * all_dt
+        let y = load8(ps.y, i) + vy * all_dt
+        var hit: boolx8 = zeroed()
+        for k in 0..posts.len {
+            hit |= touches8(posts[k], x, y)
+        }
+        store8(mut ps.x, i, x)
+        store8(mut ps.y, i, y)
+        store8(mut ps.vx, i, select(hit, -vx, vx))
+        store8(mut ps.vy, i, select(hit, -vy, vy))
+        i += 8
+    }
+    for i < ps.len {
+        ps[i].x += ps[i].vx * dt
+        ps[i].y += ps[i].vy * dt
+        var hit = false
+        for k in 0..posts.len {
+            if touches(posts[k], ps[i].x, ps[i].y) {
+                hit = true
+            }
+        }
+        if hit {
+            ps[i].vx = -ps[i].vx
+            ps[i].vy = -ps[i].vy
+        }
+        i += 1
+    }
+}
+
+fn put_state(ps: ref soa []Particle) {
+    for i in 0..ps.len {
+        let p = ps[i]
+        bench_put_f32(p.x)
+        bench_put_f32(p.y)
+        bench_put_f32(p.vx)
+        bench_put_f32(p.vy)
+    }
+}
+
+fn main() {
+    let posts: [2]Post = [Post{x: 4.0, y: 2.0, r: 3.0}, Post{x: 12.0, y: 6.0, r: 4.0}]
+    arena mem(count * 16 + 256) {
+        var ps: soa []Particle = alloc_zeroed(mut mem, count)
+        first_state(mut ps, bench_bias())
+        for frame in 0..frames {
+            bench_start(frame)
+            step(mut ps, posts)
+            if bench_stop() != 0 {
+                put_state(ps)
+            }
+        }
+    }
+    bench_finish()
+}
