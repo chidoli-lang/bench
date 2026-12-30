@@ -285,8 +285,8 @@ The clock is read before and after one frame, in the same process. Outside the
 measured time lie: making the input and the first state, which the description
 of the workload lists with the room that may be reserved, the last digest over
 all objects, and all output. Inside lie the work of the frame, memory that the
-frame itself asks for and gives back, and adding the sums of the frame to the
-checksum.
+frame itself asks for and gives back, and keeping the results of the frame. The
+digest over these results is made after the last frame.
 
 | Workload | One frame |
 | --- | --- |
@@ -297,11 +297,10 @@ checksum.
 | `sprites` | 64,000 sprites move in a room with walls, are put into a list and drawn |
 | `orders` | 1,000 messages, one in five of them wrong |
 
-Before the programs are opened for improvements, one page per workload describes
-the frame without naming a language: order of the steps, types, random numbers,
-what counts toward the checksum, and the expected checksum. Every result that a
-frame computes counts, such as each lookup without a hit and each refused
-message.
+[One page per workload](workloads/README.md) describes the frame without naming
+a language: order of the steps, types, random numbers, what counts toward the
+checksum, and the expected checksum. Every result that a frame computes counts,
+such as each lookup without a hit and each refused message.
 
 `sprites` draws through a function written in C, the same object file for all
 languages. It is called once per frame. Preparing its input counts as part of
@@ -325,7 +324,7 @@ with the options of each class, and
 - writes down the complete state before each wrong message and compares it
   afterwards, field by field. The state is everything that a later message or a
   reader can observe: every field of every order, the order in which they are
-  listed, what each number finds in the map, the list of trades, the sums and
+  listed, what each number finds in the map, the sums and
   counters, how many more orders fit, and what each handle finds, those to
   removed orders too;
 - then goes on from both states with the same further messages, which add,

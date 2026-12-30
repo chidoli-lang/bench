@@ -7,4 +7,6 @@ There is no total score and no ranking.
 
 **No result is published yet.** The rules come first, so that everyone can read
 them before anything is published: [METHOD.md](METHOD.md). Open an issue if one
-of them is unfair to a language.
+of them is unfair to a language. What the programs do is described in
+[workloads/](workloads/README.md), with a simple reference program for each in
+`reference/`. The programs to be measured do not exist yet.
