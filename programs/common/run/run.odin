@@ -38,3 +38,10 @@ mul :: #force_inline proc(a, b: i64) -> i64 {
 		return a * b
 	}
 }
+
+to_u32 :: #force_inline proc(a: i64) -> u32 {
+	when CHECKS {
+		if a < 0 || a > i64(max(u32)) do panic("integer overflow")
+	}
+	return u32(a)
+}

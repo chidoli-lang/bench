@@ -2,14 +2,15 @@
 
 enum { COUNT = 100000, BATCH = COUNT / 10 };
 
-// value[i] belongs to key_of(i). Different i have different keys, so no map is
+// value[i] belongs to key_of(i + bias). Different i have different keys, so no map is
 // needed. live and lookup hold such i; a lookup of an i from COUNT on finds nothing.
 static int64_t value[COUNT];
 static int there[COUNT];
+static int64_t bias;
 static int64_t live[COUNT], lookup[COUNT], turn[BATCH];
 
-static int32_t key_of(uint32_t i) {
-    uint32_t x = i * UINT32_C(0x9E3779B1);
+static int32_t key_of(int64_t i) {
+    uint32_t x = (uint32_t)(i + bias) * UINT32_C(0x9E3779B1);
     x ^= x >> 15;
     x *= UINT32_C(0x85EBCA77);
     x ^= x >> 13;
@@ -33,10 +34,10 @@ static void shuffle(int64_t *a, int64_t count, int64_t *rng) {
 }
 
 static void setup(void) {
-    int64_t bias = bench_bias();
-    if (bias != 0) exit(1); // the numbers i stand for the keys here
+    bias = bench_bias();
+    if (bias < 0 || bias > UINT32_MAX - (2 * COUNT - 4)) exit(1); // the last i + bias must be a u32
     for (int64_t i = 0; i < COUNT; i++) {
-        value[i] = i * 17 % 1000 + 1;
+        value[i] = i * 17 % 1000 + 1 + bias;
         there[i] = 1;
         live[i] = i;
         lookup[i] = i % 4 == 0 ? COUNT + i : i;
@@ -64,7 +65,7 @@ static void frame(int64_t number) {
         int64_t i = live[(offset + BATCH + k) % COUNT];
         if (!there[i]) exit(1);
         replaced += (uint64_t)value[i];
-        value[i] = wrap((uint64_t)(int64_t)key_of((uint32_t)i) * 7 + (uint64_t)(number + k));
+        value[i] = wrap((uint64_t)(int64_t)key_of(i) * 7 + (uint64_t)(number + k));
     }
     for (int64_t k = 0; k < BATCH; k++) {
         int64_t i = live[(offset + k) % COUNT];
@@ -76,7 +77,7 @@ static void frame(int64_t number) {
         int64_t i = live[(offset + turn[k]) % COUNT];
         if (there[i]) exit(1);
         there[i] = 1;
-        value[i] = wrap(removed + (uint64_t)(int64_t)key_of((uint32_t)i) * 3 + (uint64_t)(number + k));
+        value[i] = wrap(removed + (uint64_t)(int64_t)key_of(i) * 3 + (uint64_t)(number + k));
     }
     for (int64_t i = 0; i < COUNT; i++) {
         value[i] = wrap((uint64_t)value[i] + (uint64_t)delta);

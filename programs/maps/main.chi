@@ -1,0 +1,164 @@
+let count: i64 = 100000
+let batch: i64 = count / 10
+let frames: i64 = 1050
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_i64" fn bench_put_i64(v: i64)
+
+extern "bench_finish" fn bench_finish()
+
+struct Results {
+    looked: i64
+    found: i64
+    replaced: i64
+    removed: i64
+    sum: i64
+}
+
+fn key_of(i: i64) -> i32 {
+    var x = wrapping_mul(u32(i), 0x9E3779B1)
+    x ^= x >> 15
+    x = wrapping_mul(x, 0x85EBCA77)
+    x ^= x >> 13
+    let bits = i64(x)
+    return i32(select(bits >= 0x80000000, bits - 0x100000000, bits))
+}
+
+fn next_random(rng: mut i64) -> i64 {
+    rng = (rng * 1103515245 + 12345) % 2147483647
+    return rng
+}
+
+fn shuffle_keys(list: mut []i32, rng: mut i64) {
+    var s = list.len - 1
+    for s > 0 {
+        let j = next_random(mut rng) % (s + 1)
+        let kept = list[s]
+        list[s] = list[j]
+        list[j] = kept
+        s -= 1
+    }
+}
+
+fn shuffle_turns(list: mut []i64, rng: mut i64) {
+    var s = list.len - 1
+    for s > 0 {
+        let j = next_random(mut rng) % (s + 1)
+        let kept = list[s]
+        list[s] = list[j]
+        list[j] = kept
+        s -= 1
+    }
+}
+
+fn first_state(m: mut Map[i32, i64], lookup: mut []i32, live: mut []i32, turn: mut []i64, bias: i64) {
+    for i in 0..count {
+        let key = key_of(i + bias)
+        let old = put(mut m, key, i * 17 % 1000 + 1 + bias)
+        live[i] = key
+        if i % 4 == 0 {
+            lookup[i] = key_of(count + i + bias)
+        } else {
+            lookup[i] = key
+        }
+    }
+    for k in 0..batch {
+        turn[k] = k
+    }
+    var rng = 123456789 + bias
+    shuffle_keys(mut lookup, mut rng)
+    shuffle_keys(mut live, mut rng)
+    shuffle_turns(mut turn, mut rng)
+}
+
+fn step(m: mut Map[i32, i64], lookup: ref []i32, live: ref []i32, turn: ref []i64, n: i64) -> Results {
+    let offset = n * batch % count
+    var r = Results{looked: 0, found: 0, replaced: 0, removed: 0, sum: 0}
+    for i in 0..lookup.len {
+        var v = n
+        match get(m, lookup[i]) {
+            Some(value) {
+                v = value
+                r.found += 1
+            }
+            None {}
+        }
+        r.looked = wrapping_add(wrapping_mul(r.looked, 31), v)
+    }
+
+    for k in 0..batch {
+        let q = live[(offset + batch + k) % count]
+        match put(mut m, q, wrapping_add(wrapping_mul(i64(q), 7), n + k)) {
+            Some(old) {
+                r.replaced = wrapping_add(r.replaced, old)
+            }
+            None {}
+        }
+    }
+
+    for k in 0..batch {
+        match remove(mut m, live[(offset + k) % count]) {
+            Some(value) {
+                r.removed = wrapping_add(r.removed, value)
+            }
+            None {}
+        }
+    }
+
+    for k in 0..batch {
+        let q = live[(offset + turn[k]) % count]
+        let v = wrapping_add(wrapping_mul(i64(q), 3), n + k)
+        let old = put(mut m, q, wrapping_add(r.removed, v))
+    }
+
+    let delta = n % 5 - 2
+    for i in 0..m.values.len {
+        let v = wrapping_add(m.values[i], delta)
+        m.values[i] = v
+        r.sum = wrapping_add(r.sum, v)
+    }
+    return r
+}
+
+fn put_state(m: ref Map[i32, i64], live: ref []i32) {
+    for i in 0..live.len {
+        match get(m, live[i]) {
+            Some(v) {
+                bench_put_i64(v)
+            }
+            None {}
+        }
+    }
+}
+
+fn main() {
+    var results: [frames]Results = zeroed()
+    arena mem(262144 * 4 + count * 20 + batch * 8 + 256) {
+        var m: Map[i32, i64] = alloc_map(mut mem, count)
+        var lookup: []i32 = alloc_zeroed(mut mem, count)
+        var live: []i32 = alloc_zeroed(mut mem, count)
+        var turn: []i64 = alloc_zeroed(mut mem, batch)
+        first_state(mut m, mut lookup, mut live, mut turn, bench_bias())
+        for frame in 0..frames {
+            bench_start(frame)
+            results[frame] = step(mut m, lookup, live, turn, frame)
+            let due = i64(bench_stop())
+            if due != 0 {
+                for i in (frame + 1 - due)..(frame + 1) {
+                    bench_put_i64(results[i].looked)
+                    bench_put_i64(results[i].found)
+                    bench_put_i64(results[i].replaced)
+                    bench_put_i64(results[i].removed)
+                    bench_put_i64(results[i].sum)
+                }
+                put_state(m, live)
+            }
+        }
+    }
+    bench_finish()
+}

@@ -1,0 +1,59 @@
+let count: i64 = 100000
+
+// The functions of map_steps.h.
+extern "step_next" fn step_next() -> i32
+
+extern "step_key" fn step_key() -> i32
+
+extern "step_value" fn step_value() -> i64
+
+extern "step_answer" fn step_answer(v: i64)
+
+// Does the steps of map_steps.c with the map of the measured program.
+fn main() {
+    arena mem(262144 * 4 + count * 12 + 256) {
+        var m: Map[i32, i64] = alloc_map(mut mem, count)
+        var what = step_next()
+        for what != 0 {
+            let key = step_key()
+            // 9 is a replacement of a key that is not there. put would add it, so the
+            // program has to ask first.
+            if what == 1 or what == 9 {
+                match get(m, key) {
+                    Some(v) {
+                        step_answer(v)
+                    }
+                    None {}
+                }
+            } else if what == 2 {
+                match put(mut m, key, step_value()) {
+                    Some(old) {
+                        step_answer(old)
+                    }
+                    None {}
+                }
+            } else if what == 3 or what == 10 {
+                match remove(mut m, key) {
+                    Some(v) {
+                        step_answer(v)
+                    }
+                    None {}
+                }
+            } else if what == 4 {
+                match put(mut m, key, step_value()) {
+                    Some(old) {
+                        step_answer(old)
+                    }
+                    None {}
+                }
+            } else if what == 5 {
+                for i in 0..m.values.len {
+                    let v = wrapping_add(m.values[i], step_value())
+                    m.values[i] = v
+                    step_answer(v)
+                }
+            }
+            what = step_next()
+        }
+    }
+}

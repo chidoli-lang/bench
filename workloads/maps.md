@@ -46,6 +46,26 @@ stands for the key as an `i64`.
 
 **Last state:** the value of each key of `live`, in order.
 
+**What the map answers.**
+
+| Call | If the key is there | If it is not |
+| --- | --- | --- |
+| look up | its value | "not there"; the program goes on, and nothing has changed |
+| replace | the old value; the key has the new one | "not there"; in a frame it always is |
+| remove | the value it had | "not there"; the program goes on, and nothing has changed |
+| add | not asked for: in a frame it never is | the key is there with the value |
+
+A frame never has more than 100,000 keys. A map takes more and grows when it has to,
+or, if it has room for a fixed number, stops the program at the next one and says that
+it is full.
+
+A program may use a call for "replace" that would add a missing key, since in a frame
+none is missing.
+
+**Inside a map** the hash function wraps, and so does the distance from one place to
+another in a table that is searched in a circle: `(b -w a) and (places - 1)`, with
+`u32` numbers. This holds for the maps written by hand as for that of Chidoli.
+
 **The same hash function (second table).** For a key with the bits `k` (`u32`):
 
     h = (k xor 0x83348E50) *w (k xor 0xEA583743)
@@ -75,7 +95,8 @@ numbers made 20 times:
 
 The first two pairs are what the table above gives; the last two show why it
 matters. With the remainder by 107,897, a prime number, it is 65,243 places, and
-65,197 with random numbers.
+65,197 with random numbers; with 100,003 it is 63,175, and 63,174.5 with random
+numbers.
 
 **Marks.** Many maps keep a few more bits of each hash value, often the highest
 7 of 64, and compare a key only if they are the same. Good places are not enough
@@ -87,7 +108,8 @@ marks give (100):
 - *place*: two keys of the map with the same place;
 - *missing*: a key that is not in the map, and one in the map with its place;
 - *false*: all marks that do not belong to the key and that the lookups of a
-  frame look at, in a table that reads 16 marks at once.
+  frame look at, in a table that reads 16 marks at once. For tables that read 8 or
+  one at a time it is 100 and 101, and 100 and 101 with random numbers.
 
 | 2^17 places, lowest bits, mark from the highest 7 | Rarest and commonest mark | Place | Missing | False |
 | --- | --- | --- | --- | --- |
@@ -102,6 +124,15 @@ which `reference/maps_hash_quality.c` prints. The form for the highest bits has
 no mark there; a map that has one and takes the highest bits as the place is
 counted before it gets a form.
 
+**A whole hash value as the mark.** The `std::unordered_map` of libc++ (on the Mac) keeps
+the whole value and compares a key only if it is the same. With `r * (2^32 + 1)` 7 pairs
+of the 100,000 keys have the same value, and one missing key has that of a key of the
+map. Such a pair can cost a lookup one more comparison of two `i32`; how often the
+lookups of a frame meet one is not counted. With 64 random bits there was no such
+pair in 20 times, and with 32 random bits 18 and 7 in 20 times together, at most 3 and
+2 in one. The limits below compare with random numbers and say nothing where those give
+0, so these numbers are published and have no limit.
+
 **Before a program of the second table is measured**, all of this is counted
 with the number of places, the bits and the size of the groups of its own map,
 and published. The form is good enough if, compared with the median of random
@@ -109,7 +140,9 @@ numbers made 20 times, it uses at least 99% of the places, no mark is rarer than
 0.9 times or commoner than 1.1 times, and none of the three rates is more than
 1.25 times as high. Otherwise the map gets another form, which is written here,
 or no row. `reference/maps_hash_quality.c` fails if a form of the table above
-misses one of these limits with 17 or 18 bits, or with the remainder by 107,897.
+misses one of these limits with 17 or 18 bits, or with the remainder by 107,897 or
+100,003. These are the numbers that the maps of the programs have; `programs/test.sh`
+compares them.
 For other numbers of places this has to be counted. Like the other limits of
 METHOD.md, these are settled before the review begins.
 

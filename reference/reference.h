@@ -14,7 +14,8 @@
 // What is written has 8 bytes per value, lowest byte first.
 //
 // With REFERENCE_LIBRARY there is no main; programs/common/run_check.c then
-// takes each value and compares it with that of a program to be measured.
+// takes each value and compares it with that of a program to be measured, and
+// programs/common/map_steps.c each single result of maps.
 #include "../shared/bias.h"
 #include <errno.h>
 #include <inttypes.h>
@@ -28,6 +29,7 @@ enum { WARMUP = 50, MEASURED = 1000, FRAMES = WARMUP + MEASURED };
 #ifdef REFERENCE_LIBRARY
 static void reference_value(uint64_t v);
 static inline void put_u64(uint64_t v) { reference_value(v); }
+static inline void put_item(int64_t v);
 #else
 static uint64_t digest = UINT64_C(14695981039346656037);
 static enum { DIGEST, WRITE, SKIP } mode;

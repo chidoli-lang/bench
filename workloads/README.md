@@ -84,7 +84,10 @@ Each program, for example `out/reference/spawn`, can also print more:
 
 The last three write 8 bytes per value, lowest byte first. The correctness run
 of a program (METHOD.md) compares its state and its results after each frame
-with them, and each lookup, each answer, each rectangle and each pixel.
+with them, and each lookup, each answer, each rectangle and each pixel. The
+lookups of `maps` are compared in a second program, which has the same map with the
+same options and does every operation of all frames with the lists of the reference
+program.
 
     reference/check.sh       tests more, after build.sh
 

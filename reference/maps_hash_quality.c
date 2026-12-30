@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { COUNT = 100000, MISSES = COUNT / 4, SEEDS = 20, GROUP = 16 };
+enum { COUNT = 100000, MISSES = COUNT / 4, SEEDS = 20 };
 
 static uint32_t key_of(uint32_t i) {
     uint32_t x = i * UINT32_C(0x9E3779B1);
@@ -53,7 +53,7 @@ static int64_t place(uint64_t v, enum Way way, int64_t size) {
     return (int64_t)(v >> (size == 1 << 17 ? 47 : 46));
 }
 
-static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t size) {
+static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t size, int64_t group) {
     static uint64_t all[COUNT + MISSES], slot[1 << 18];
     static uint8_t used[1 << 18];
     static int32_t first[1 << 18], after[COUNT];
@@ -87,16 +87,17 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
         if (marks[i] > n.most) n.most = marks[i];
     }
     if (way != LOWEST) return n;
-    // A table that looks at 16 marks at once, from the place on, and goes on by 16,
-    // 32, 48 and so on until 16 with a free one: a common way to use marks.
+    // A table that looks at a group of 16 or 8 marks at once, from the place on, and
+    // goes on by 1, 2, 3 and so on groups until one with a free place: a common way to
+    // use marks. With groups of 1 it goes on one by one.
     memset(used, 0, sizeof used);
     for (int64_t i = 0; i < COUNT; i++) {
         int64_t p = PLACE(all[i]), by = 0, at = -1;
         while (at < 0) {
-            for (int64_t k = 0; k < GROUP && at < 0; k++) {
+            for (int64_t k = 0; k < group && at < 0; k++) {
                 if (!used[(p + k) & mask]) at = (p + k) & mask;
             }
-            by += GROUP;
+            by = group == 1 ? 1 : by + group;
             p += by;
         }
         used[at] = 1;
@@ -108,7 +109,7 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
         if (i < COUNT && i % 4 == 0) continue;
         int64_t p = PLACE(all[i]), by = 0;
         for (int found = 0, free_one = 0; !found && !free_one;) {
-            for (int64_t k = 0; k < GROUP; k++) {
+            for (int64_t k = 0; k < group; k++) {
                 int64_t at = (p + k) & mask;
                 if (!used[at]) {
                     free_one = 1;
@@ -119,7 +120,7 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
                     n.false_marks += MARK(slot[at]) == MARK(all[i]);
                 }
             }
-            by += GROUP;
+            by = group == 1 ? 1 : by + group;
             p += by;
         }
     }
@@ -167,10 +168,43 @@ static int good(int marks, const int64_t *f, const int64_t *median) {
     return 1;
 }
 
+// How often two keys of the map have the same hash value, and a missing key and one of
+// the map; `mask` says which bits count. A map that keeps the whole value
+// (libc++) compares such keys in vain if they meet.
+static int by_value(const void *a, const void *b) {
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return (x > y) - (x < y);
+}
+static void same_values(enum Form f, uint64_t seed, uint64_t mask, int64_t *pairs, int64_t *missing) {
+    static uint64_t v[COUNT];
+    for (uint32_t i = 0; i < COUNT; i++) v[i] = hash(f, seed, key_of(i)) & mask;
+    qsort(v, COUNT, sizeof *v, by_value);
+    *pairs = *missing = 0;
+    for (int64_t i = 0; i < COUNT; i++) {
+        for (int64_t j = i + 1; j < COUNT && v[j] == v[i]; j++) ++*pairs;
+    }
+    for (uint32_t i = 0; i < MISSES; i++) {
+        uint64_t w = hash(f, seed, key_of(COUNT + 4 * i)) & mask;
+        int64_t low = 0, high = COUNT;
+        while (low < high) {
+            int64_t mid = (low + high) / 2;
+            if (v[mid] < w) low = mid + 1;
+            else high = mid;
+        }
+        for (; low < COUNT && v[low] == w; low++) ++*missing;
+    }
+}
+
 int main(void) {
-    static const struct { const char *name; enum Way way; int64_t size; } ways[] = {
-        {"lowest 17 bits", LOWEST, 1 << 17},   {"lowest 18 bits", LOWEST, 1 << 18},    {"highest 17 bits", HIGHEST, 1 << 17},
-        {"highest 18 bits", HIGHEST, 1 << 18}, {"remainder by 107897", REMAINDER, 107897},
+    static const struct { const char *name; enum Way way; int64_t size, group; } ways[] = {
+        {"lowest 17 bits, 16 marks at once", LOWEST, 1 << 17, 16},
+        {"lowest 17 bits, 8 marks at once", LOWEST, 1 << 17, 8},
+        {"lowest 17 bits, one mark after the other", LOWEST, 1 << 17, 1},
+        {"lowest 18 bits, 16 marks at once", LOWEST, 1 << 18, 16},
+        {"highest 17 bits", HIGHEST, 1 << 17, 0},
+        {"highest 18 bits", HIGHEST, 1 << 18, 0},
+        {"remainder by 107897", REMAINDER, 107897, 0},
+        {"remainder by 100003", REMAINDER, 100003, 0},
     };
     static const struct { const char *name; enum Form form; } forms[] = {{"r, r", LOW}, {"h, h", HIGH}, {"h, r", MIXED}};
     int bad = 0;
@@ -181,7 +215,7 @@ int main(void) {
         int64_t v[FIGURES][SEEDS], least[FIGURES], median[FIGURES], most[FIGURES];
         for (int s = 0; s < SEEDS; s++) {
             int64_t f[FIGURES];
-            figures(count(RANDOM, (uint64_t)s, way, ways[w].size), f);
+            figures(count(RANDOM, (uint64_t)s, way, ways[w].size, ways[w].group), f);
             for (int i = 0; i < FIGURES; i++) v[i][s] = f[i];
         }
         for (int i = 0; i < FIGURES; i++) {
@@ -199,7 +233,7 @@ int main(void) {
         printf("\n");
         for (size_t k = 0; k < sizeof forms / sizeof *forms; k++) {
             int64_t f[FIGURES];
-            figures(count(forms[k].form, 0, way, ways[w].size), f);
+            figures(count(forms[k].form, 0, way, ways[w].size, ways[w].group), f);
             for (int i = 0; i < FIGURES; i++) f[i] *= 2;
             line(forms[k].name, marks, f);
             // The form that workloads/maps.md gives to a map of this kind.
@@ -208,5 +242,19 @@ int main(void) {
             printf("  %s, %s\n", used ? "used" : "not used", ok ? "within the limits" : "misses a limit");
         }
     }
+    printf("the same whole hash value: two keys of the map; a missing key and one of the map\n");
+    int64_t most[2][2] = {{0}}, all[2][2] = {{0}}, n[2];
+    for (int half = 0; half < 2; half++) {
+        for (int s = 0; s < SEEDS; s++) {
+            same_values(RANDOM, (uint64_t)s, half ? UINT32_MAX : UINT64_MAX, &n[0], &n[1]);
+            for (int i = 0; i < 2; i++) {
+                all[half][i] += n[i];
+                if (n[i] > most[half][i]) most[half][i] = n[i];
+            }
+        }
+        printf("  random, %d bits: 20 times together %" PRId64 "; %" PRId64 ", most %" PRId64 "; %" PRId64 "\n", half ? 32 : 64, all[half][0], all[half][1], most[half][0], most[half][1]);
+    }
+    same_values(LOW, 0, UINT64_MAX, &n[0], &n[1]);
+    printf("  r, r: %" PRId64 "; %" PRId64 "\n", n[0], n[1]);
     return bad;
 }

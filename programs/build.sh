@@ -6,9 +6,12 @@
 #   <name>          to be measured: prints the times and the checksum
 #   <name>.check    compares the state after every frame with the reference program
 #   <name>.bias     like the first, but bias is the number in BENCH_BIAS
-# A workload with a pool_test.* has one executable more, from that source and with the
-# same options:
+# spawn has one executable more, from pool_test.* and with the same options:
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
+# and the maps have one from map_test.*:
+#   <name>.map      does the steps of map_steps.c with the map of the program
+# maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
+# those with the same hash function. Chidoli's is the same in both and is built once.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
 # one build, which stands in both classes.
 # The compilers: CLANG, CLANGXX, GCC, GXX, RUSTC, ZIG, ODIN, CHIDOLI; all are needed. Without one,
@@ -43,7 +46,7 @@ case " $PROGRAMS " in *" cpp "*)
     [ "$BACK_ENDS" = clang ] || [ "$CXX_LIBRARY" = "$(library "$GXX")" ] || { echo "Clang and GCC have different C++ libraries" >&2; exit 1; }
     ;;
 esac
-[ -f "$S/main.c" ] || { echo "no workload $W" >&2; exit 2; }
+[ -f "$S/main.cpp" ] || { echo "no workload $W" >&2; exit 2; }
 rm -rf "${O:?}" && mkdir -p "$O/parts" "$O/log" || exit 1
 
 # Writes a command so that a shell can run it again, and runs it.
@@ -85,8 +88,8 @@ part() { # name, source, more arguments
     run "$CLANG" -std=c17 -O2 -ffp-contract=off $CPU -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
 }
 echo "typedef int nothing;" >"$P/none.c"
-part pool_steps $C/pool_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
-    part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$W.c\"" || exit 1
+part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
+    part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
 
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
 for b in $BACK_ENDS; do
@@ -109,6 +112,7 @@ each() { # name, command
         check) out=$O/$n.check a=$P/check.o b=$P/none.o ;; # check.o has a bias of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
+        map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;
         esac
         (
             for word; do
@@ -128,15 +132,23 @@ pids=
 make() {
     each "$@" &
     pids="$pids $!"
-    [ $SOURCE != main ] || echo "$1" >>"$O/names.txt"
+    [ "$SOURCE" != main ] || echo "$1" >>"$O/names.txt"
 }
-for SOURCE in main pool_test; do
-    [ -f "$S/$SOURCE.c" ] || continue
-    [ $SOURCE = main ] && KINDS="measure check bias" || KINDS=pool
+# The tests that a workload must have; without the source of one the build fails.
+case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; *) SOURCES=main ;; esac
+for SOURCE in $SOURCES; do
+    case $SOURCE in main) KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
+    zig_deps="--dep run" zig_modules=""
+    case $W in maps*)
+        [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
+        zig_modules="$zig_modules --dep run -Mtask=programs/maps/task.zig"
+        ;;
+    esac
     for class in checked practical; do
         checks="" assertions="" rust_checks=off zig_mode=fast odin_checks=false
         [ $class = checked ] && checks=-DCHECKS assertions=$ASSERTIONS rust_checks=on zig_mode=safe odin_checks=true
         for p in $PROGRAMS; do
+            case $W/$p in maps/c | maps_same_hash/chidoli) continue ;; esac # no such program
             # shellcheck disable=SC2086 # empty words must go away.
             case $p in
             c | cpp)
@@ -154,7 +166,7 @@ for SOURCE in main pool_test; do
                 ;;
             zig)
                 make "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
-                    --dep run -Mroot=$S/$SOURCE.zig -Mrun=$C/run.zig OBJECT_A OBJECT_B
+                    $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B
                 ;;
             odin)
                 make "odin-$class" "$ODIN" build "$S/$SOURCE.odin" -file -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks \
@@ -171,11 +183,21 @@ for SOURCE in main pool_test; do
         done
     done
 done
+# The hash function inside the map of Chidoli, for the test of its values.
+case $W/$PROGRAMS in maps/*chidoli*)
+    LOG=$O/log/chidoli_hash.commands
+    {
+        run env "CC=$P/clang" "$CHIDOLI" build "$S/main.chi" -o "$P/unused" --emit-c "$P/chidoli_main.c" --link "$P/measure.o" --link "$P/bias.o" &&
+            run "$CLANG" -std=c17 -O2 -w "-DGENERATED=\"$P/chidoli_main.c\"" "$S/chidoli_hash.c" "$P/measure.o" "$P/bias.o" -o "$O/chidoli_hash"
+    } &
+    pids="$pids $!"
+    ;;
+esac
 bad=0
 for p in $pids; do wait "$p" || bad=1; done
 cat "$O"/log/*.commands >"$O/commands.txt"
 for b in $BACK_ENDS; do
-    for SOURCE in main pool_test; do
+    for SOURCE in main pool_test map_test; do
         f=$P/chidoli_$b.$SOURCE.txt
         [ ! -f "$f" ] || sed "s/^/# called by chidoli_$b-both, $SOURCE: /" "$f" >>"$O/commands.txt"
     done
