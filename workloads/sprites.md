@@ -56,8 +56,9 @@ The screen is opened once and never cleared.
 Some sprites begin inside a wall and only turn around there. That is wanted.
 
 **Results of a frame:** the `u64` that `sprites_draw` returns, a sum over all
-rectangles. Without it nobody would notice a frame that is not drawn, since
-later ones hide it. The correctness run also compares the screen after every
+rectangles. It is part of the checksum, so that a frame that is not
+drawn changes the checksum of a measured run too, although later frames hide
+it on the screen. The correctness run also compares the screen after every
 frame.
 
 **The list itself** is compared too, since two lists in a different order can

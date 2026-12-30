@@ -11,7 +11,7 @@
 # and the maps have one from map_test.*:
 #   <name>.map      does the steps of map_steps.c with the map of the program
 # The programs of sprites are linked with the drawing function too, one object file for all.
-# In <name>.check it has other names, and draw_check.h stands between it and the program.
+# In <name>.check draw_check.h stands between it and the program.
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
@@ -95,8 +95,7 @@ part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias sh
     part check $C/run_check.c ${draw:+-DDRAWS} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
 
 if [ "$draw" ]; then
-    part draw shared/sprites_draw.c && part draw_check shared/sprites_draw.c -Dsprites_open=real_open -Dsprites_draw=real_draw \
-        -Dsprites_hash=real_hash -Dsprites_copy=real_copy -Dsprites_close=real_close || exit 1
+    part draw shared/sprites_draw.c || exit 1
 fi
 
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
@@ -118,7 +117,7 @@ each() { # name, command
         c=$P/draw.o
         case $kind in
         measure) out=$O/$n a=$P/measure.o b=$P/bias.o ;;
-        check) out=$O/$n.check a=$P/check.o b=$P/none.o c=$P/draw_check.o ;; # check.o has a bias of its own
+        check) out=$O/$n.check a=$P/check.o b=$P/none.o c=$P/none.o ;; # check.o has a bias and a drawing function of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
         map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;

@@ -27,7 +27,9 @@ programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
 output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong times or another checksum"
 
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
-case $got in "same: 1050 frames of "*) ;; *) fail "no comparison" ;; esac
+case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac
+got=$(BENCH_STOP=last programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
+case $got in "same: 1050 frames, "*" values at the end") ;; *) fail "no comparison at the end" ;; esac
 
 for b in $biases $LARGEST; do
     start=$(date +%s)

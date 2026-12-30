@@ -37,7 +37,8 @@ and every push to `main`, and on a Mac once a day.
 A program is linked with one of two files. With `run_measure.c` it prints the time
 of each frame and the checksum. With `run_check.c` the reference program runs
 beside it, and all bits of every result and of every value of the state are compared
-after each of the 1,050 frames. The source and the options are the same, so the tested program
+after each of the 1,050 frames. A second run asks for the results only after the last
+frame, as the measurement does, and compares all of them and the last state. The source and the options are the same, so the tested program
 is the measured one. `test.sh` also tests that
 
 - the times are numbers from 0 on, not all 0, and together at most about a second

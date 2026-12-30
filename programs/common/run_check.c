@@ -1,5 +1,8 @@
 // Runs the reference program beside the program and compares every value of the
 // results and the state after every frame, all bits of it. REFERENCE names the source.
+// With BENCH_STOP=last bench_stop answers as in run_measure.c, 0 until the last frame. Then all
+// results and the last state are compared at the end, so a program that did other work
+// after such an answer is found.
 enum { items = 0 }; // sprites.c gives single results only if it is set; none are needed here
 #ifdef DRAWS
 #include "draw_check.h"
@@ -12,6 +15,7 @@ static int running;
 
 static uint64_t *expected;
 static int64_t count, space, position, frames;
+static int at_end; // BENCH_STOP=last
 
 static void fail(const char *what) {
     printf("after %" PRId64 " whole frames, value %" PRId64 ": %s\n", frames, position, what);
@@ -57,13 +61,16 @@ static void check_floats(void) {
 // In place of shared/bias.c.
 int64_t bench_bias(void) {
     check_floats();
+    const char *when = getenv("BENCH_STOP");
+    if (when && strcmp(when, "last")) fail("BENCH_STOP can only be last");
+    at_end = when != NULL;
     return 0;
 }
 
 // There is no clock.
 void bench_start(int64_t number) {
     if (running) fail("a frame was not stopped");
-    if (position != count) fail("values are missing");
+    if (!at_end && position != count) fail("values are missing");
     if (number != frames || frames == FRAMES) fail("a wrong number of a frame");
     check_floats();
     running = 1;
@@ -74,17 +81,19 @@ int32_t bench_stop(void) {
     running = 0;
     check_floats();
     if (frames == 0) setup();
-    count = position = 0;
+    if (!at_end) count = position = 0;
     frame(frames);
 #ifdef DRAWS
     compare_drawing();
 #endif
-    state();
     frames++;
-    return 1;
+    if (at_end && frames < FRAMES) return 0;
+    state();
+    return at_end ? FRAMES : 1;
 }
 
 static void put(uint64_t v) {
+    if (running || (at_end && frames != FRAMES)) fail("a value at a wrong time");
     if (position == count) fail("too many values");
     if (v != expected[position]) {
         printf("%016" PRIx64 " and must be %016" PRIx64 "\n", v, expected[position]);
@@ -109,6 +118,6 @@ void bench_finish(void) {
     if (running) fail("a frame was not stopped");
     if (position != count) fail("values are missing");
     if (frames != FRAMES) fail("frames are missing");
-    printf("same: %" PRId64 " frames of %" PRId64 " values\n", frames, count);
+    printf("same: %" PRId64 " frames, %" PRId64 " values %s\n", frames, count, at_end ? "at the end" : "after each");
     if (fflush(stdout) || ferror(stdout)) exit(1);
 }

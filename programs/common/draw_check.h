@@ -1,14 +1,24 @@
 // For run_check.c with the workload sprites. The program calls these functions in place of
-// those of shared/sprites_draw.c, which draw_check.o has under other names. They pass each
-// call on, and see to it that the program has one screen and draws once in each frame,
-// between bench_start and bench_stop. Then the list and all pixels are compared with
-// those of the reference program.
+// those of shared/sprites_draw.c. They pass each call on, and see to it that the program
+// has one screen and draws once in each frame, between bench_start and bench_stop. Then the
+// list and all pixels are compared with those of the reference program.
+#include <stdint.h>
 #define sprites_open real_open
 #define sprites_draw real_draw
 #define sprites_hash real_hash
 #define sprites_copy real_copy
 #define sprites_close real_close
+// Static, so that no program can reach the functions behind the checks: a declaration
+// without that word, as in sprites_draw.h, keeps it from the one before.
+struct Screen;
+struct Rect;
+static struct Screen *real_open(int32_t width, int32_t height);
+static uint64_t real_draw(struct Screen *screen, const struct Rect *rects, int64_t count);
+static uint32_t real_hash(const struct Screen *screen);
+static void real_copy(const struct Screen *screen, uint32_t *pixels);
+static void real_close(struct Screen *screen);
 #include REFERENCE
+#include "../../shared/sprites_draw.c"
 #undef sprites_open
 #undef sprites_draw
 #undef sprites_hash
@@ -18,11 +28,12 @@
 enum { PIXELS = WIDTH * TILE * HEIGHT * TILE };
 static struct Screen *program_screen;
 static struct Rect drawn[COUNT];
-static int draws, running;
+static int draws, running, opened;
 static void fail(const char *what);
 
 struct Screen *sprites_open(int32_t width, int32_t height) {
-    if (program_screen || running) fail("the screen was opened again, or in a frame");
+    if (opened || running) fail("the screen was opened again, or in a frame");
+    opened = 1;
     if (width != WIDTH * TILE || height != HEIGHT * TILE) fail("a screen of another size");
     program_screen = real_open(width, height);
     if (!program_screen) fail("no screen");

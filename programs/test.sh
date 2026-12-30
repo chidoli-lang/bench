@@ -5,7 +5,8 @@
 #      of the system. That is rough, so the file that takes the times, run_measure.c, is
 #      also tested alone with known times, each of which must come out exactly.
 #   2. After every frame the state is that of the reference program, all bits of it;
-#      rounding is to nearest, and very small numbers are kept.
+#      rounding is to nearest, and very small numbers are kept. In a second run the
+#      program is asked for its results only after the last frame, as when it is measured.
 #   3. With another bias the checksum is that of the reference program with it, so the
 #      result depends on a number that no compiler knows.
 #   4. With the largest bias that the page allows, one operation just fits into an i64.
