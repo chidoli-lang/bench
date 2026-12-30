@@ -34,7 +34,8 @@ for p in ${PROGRAMS:-c cpp rust zig odin chidoli}; do
     *) echo "$p-checked" && echo "$p-practical" ;;
     esac
 done | LC_ALL=C sort >"$T/names"
-LC_ALL=C sort "$O/names.txt" >"$T/built" && diff "$T/names" "$T/built" || { echo "other programs than expected" >&2; exit 1; }
+LC_ALL=C sort "$O/names.txt" >"$T/built" || exit 1
+diff "$T/names" "$T/built" || { echo "other programs than expected" >&2; exit 1; }
 [ -s "$T/names" ] || exit 1
 count=$(wc -l <"$T/names" | tr -d ' ')
 xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/test_one.sh "$W" <"$T/names" || exit 1
