@@ -61,11 +61,10 @@ is the measured one. `test.sh` also tests that
   message, or it takes that key and 99,999 others, grows and keeps all;
 - in the second table of `maps` each map gets the hash values of the page. Chidoli's
   function is taken from the C code that the compiler makes;
-- in `sprites` each of the 1,050 lists that is drawn is the one of the reference program,
-  every field of every rectangle in order. For this the program is linked with the
-  drawing function that writes the list down first. After each frame the hash value of the
-  screen is compared, not every pixel; the same lists in the same function give the same
-  pixels;
+- in `sprites` the program draws exactly once in each frame, between the two readings of
+  the clock, and always on the one screen that it opened. Every field of every
+  rectangle in the list, in order, and all 15,360 pixels are compared after each of the 1,050
+  frames ([`common/draw_check.h`](common/draw_check.h));
 - the whole executable, also what no frame reaches, contains no instruction that
   joins a multiplication and an addition. Dynamic libraries are not read; no frame
   calls one in its source;
@@ -258,12 +257,13 @@ removed, so no pool is needed.
 | C++ | `std::vector`: `push_back` | grows |
 | Rust | `Vec`: `extend` | grows |
 | Zig | `std.ArrayList`: `appendAssumeCapacity` | stops with checks |
-| Odin | `[dynamic]Rect`: `append` | grows |
+| Odin | `[dynamic]Rect`: `append` | grows; without memory it reports that, and the program stops |
 
 Every list is made once with room for 64,000 rectangles and is emptied in each frame, so
 none grows in the measured time. `sprites_draw` is one object file, compiled by Clang, for
-all programs. The three kinds of tiles are an `enum` of one byte in C, C++, Odin, Rust and
-Zig, and a `union` of four bytes in Chidoli, which has no smaller one.
+all programs. The kinds of tiles are bytes with the values of an `enum` in C, an `enum` of
+one byte in C++ and Odin, an `enum` in Rust and Zig, whose size the compiler chooses, and a
+`union` in Chidoli, which always begins with four bytes for the kind.
 
 | Language | Integer overflow | Bounds |
 | --- | --- | --- |
@@ -278,13 +278,17 @@ Not checked by hand in C, C++ and Odin, since their range is certain: the counte
 loops, which end at 64,000, 1,050 and 240; the index of a tile, where the row is from 0 to
 11 and the column from 0 to 19 after the comparisons before it, so it is at most 239
 (the access itself is checked); and `16 + rng % 128` and `16 + rng % 64`, at most 143.
+The results to be given out are those from `frame + 1 - due` to `frame`, where `due` is 1 when
+the state after every frame is compared, or 1,050 after
+frame 1,049, so they begin at 0 or later. The sum that `sprites_draw` returns
+is below 64,000 * 2^25 * 24,480, which is less than 2^56, so it also fits into an `i64`.
 Shifts drop bits on purpose, as the page says.
 
 No sprite ever comes to a place outside the room, since a wall runs all around and a sprite moves by one
-pixel. So the comparisons with the edge of the room are made in each frame, but no test
-can show that one of them is wrong.
+pixel. So the comparisons with the edge of the room are made in each frame, but the
+workload does not show whether one of them is wrong.
 
-**Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
+**Not done yet:** a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows

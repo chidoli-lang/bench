@@ -22,8 +22,8 @@
 #      those of the 1,050 frames, each lookup too. With one key more than the room asked
 #      for it stops, or takes it and grows with 99,999 others. In maps_same_hash it gets the hash values of the page, and in maps the
 #      function inside Chidoli's map gives them.
-#   8. The lists that a program of sprites draws are those of the reference program, every
-#      field of every rectangle in order, in all frames.
+#   8. A program of sprites draws once in each frame, in the measured time. In step 2 every
+#      field of every rectangle of the list, in order, and all pixels are compared too.
 # JOBS programs are tested at once, by default as many as there are processors.
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
@@ -33,12 +33,8 @@ mkdir -p "$T" || exit 1
 R=${W%_same_hash} # both tables of maps have one reference program
 sed -n "s/^$R //p" workloads/checksums.txt >"$T/want"
 [ -s "$T/want" ] || { echo "no checksum for $W" >&2; exit 2; }
-draw=""
-if [ "$W" = sprites ]; then
-    draw=shared/sprites_draw.c
-    reference/build.sh >"$T/reference.log" 2>&1 || { cat "$T/reference.log" >&2; exit 1; } # for compare_rects.sh
-fi
-${CC:-cc} -std=c17 -O2 -ffp-contract=off "reference/$R.c" $draw programs/common/test_bias.c -o "$T/reference" || exit 1
+[ "$W" = sprites ] && draw=shared/sprites_draw.c || draw=""
+${CC:-cc} -std=c17 -O2 -ffp-contract=off "reference/$R.c" ${draw:+"$draw"} programs/common/test_bias.c -o "$T/reference" || exit 1
 ${CC:-cc} -std=c17 -O2 -Wall -Wextra programs/common/measure_test.c -o "$T/measure_test" || exit 1
 "$T/measure_test" >"$T/times" || { echo "measure_test: status $?" >&2; exit 1; }
 { awk 'BEGIN { for (i = 0; i < 1050; i++) print 1000000025 + i }' && echo 12638149817160282822; } | cmp - "$T/times" || exit 1

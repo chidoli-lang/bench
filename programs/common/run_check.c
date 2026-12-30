@@ -1,16 +1,20 @@
 // Runs the reference program beside the program and compares every value of the
 // results and the state after every frame, all bits of it. REFERENCE names the source.
 enum { items = 0 }; // sprites.c gives single results only if it is set; none are needed here
+#ifdef DRAWS
+#include "draw_check.h"
+#else
 #include REFERENCE
+static int running;
+#endif
 #include "run.h"
 #include <float.h>
 
 static uint64_t *expected;
 static int64_t count, space, position, frames;
-static int running;
 
 static void fail(const char *what) {
-    printf("frame %" PRId64 ", value %" PRId64 ": %s\n", frames - 1, position, what);
+    printf("after %" PRId64 " whole frames, value %" PRId64 ": %s\n", frames, position, what);
     fflush(stdout);
     exit(1);
 }
@@ -72,6 +76,9 @@ int32_t bench_stop(void) {
     if (frames == 0) setup();
     count = position = 0;
     frame(frames);
+#ifdef DRAWS
+    compare_drawing();
+#endif
     state();
     frames++;
     return 1;

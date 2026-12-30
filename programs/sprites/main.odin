@@ -117,7 +117,8 @@ step :: proc(sprites: []Sprite, room: ^Room, rects: ^[dynamic]Rect, screen: ^Scr
 	for &s in sprites do update(&s, room)
 	clear(rects)
 	for s in sprites {
-		append(rects, Rect{x = s.x, y = s.y, width = 1, height = 1, color = s.color})
+		n, err := append(rects, Rect{x = s.x, y = s.y, width = 1, height = 1, color = s.color})
+		if n != 1 || err != nil do panic("no memory")
 	}
 	return sprites_draw(screen, raw_data(rects^), i64(len(rects)))
 }

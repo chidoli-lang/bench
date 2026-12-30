@@ -10,9 +10,8 @@
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
 # and the maps have one from map_test.*:
 #   <name>.map      does the steps of map_steps.c with the map of the program
-# The programs of sprites are linked with the drawing function too, one object file for all,
-# and have one executable more:
-#   <name>.record   like the first, but writes down each list that it draws
+# The programs of sprites are linked with the drawing function too, one object file for all.
+# In <name>.check it has other names, and draw_check.h stands between it and the program.
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
@@ -90,14 +89,14 @@ part() { # name, source, more arguments
     shift 2
     run "$CLANG" -std=c17 -O2 -ffp-contract=off $CPU -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
 }
+[ "$W" = sprites ] && draw=yes || draw=""
 echo "typedef int nothing;" >"$P/none.c"
 part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
-    part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
+    part check $C/run_check.c ${draw:+-DDRAWS} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
 
-draw=""
-if [ "$W" = sprites ]; then
-    draw=yes
-    part draw shared/sprites_draw.c && part draw_record shared/sprites_draw.c -DSPRITES_RECORD || exit 1
+if [ "$draw" ]; then
+    part draw shared/sprites_draw.c && part draw_check shared/sprites_draw.c -Dsprites_open=real_open -Dsprites_draw=real_draw \
+        -Dsprites_hash=real_hash -Dsprites_copy=real_copy -Dsprites_close=real_close || exit 1
 fi
 
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
@@ -118,9 +117,8 @@ each() { # name, command
     for kind in $KINDS; do
         c=$P/draw.o
         case $kind in
-        record) out=$O/$n.record a=$P/measure.o b=$P/bias.o c=$P/draw_record.o ;;
         measure) out=$O/$n a=$P/measure.o b=$P/bias.o ;;
-        check) out=$O/$n.check a=$P/check.o b=$P/none.o ;; # check.o has a bias of its own
+        check) out=$O/$n.check a=$P/check.o b=$P/none.o c=$P/draw_check.o ;; # check.o has a bias of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
         map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;
@@ -148,7 +146,7 @@ make() {
 # The tests that a workload must have; without the source of one the build fails.
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; *) SOURCES=main ;; esac
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) KINDS="measure check bias${draw:+ record}" ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
