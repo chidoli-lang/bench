@@ -82,7 +82,7 @@ jobs:
             echo "RUSTC=$(rustup which --toolchain $RUST rustc)"
             echo "CHIDOLI=$PWD/out/tools/chidoli"
           } >>"$GITHUB_ENV"
-      - run: shellcheck programs/*.sh
+      - run: shellcheck programs/*.sh measure/*.sh
         if: runner.os == 'Linux'
       - run: |
           case $WORKLOADS in *:*) export PROGRAMS="${WORKLOADS#*: }" ;; esac
@@ -99,5 +99,8 @@ jobs:
       - run: |
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
         if: startsWith(matrix.workloads, 'sprites')
+      # The control and the program that records the state of the processor.
+      - run: measure/test.sh
+        if: startsWith(matrix.workloads, 'spawn')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always() && !startsWith(matrix.workloads, 'faults')

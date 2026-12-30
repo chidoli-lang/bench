@@ -28,12 +28,15 @@ different() {
 one_line() { printf %s "$1" | tr '\n' ' '; }
 # Three questions about an output, so that a missing one is not taken for a wrong result.
 output() { # file, seconds that the run took, checksum, what to add to a message
-    [ "$(awk 'NR <= 1051 && /^[0-9]+$/ { n++ } END { print NR, n }' "$1")" = "1051 1051" ] || { fail "the output is not 1,050 times and a checksum$4"; return; }
+    [ "$(awk '(NR <= 1050 && /^[0-9]+ [0-9]+$/) || (NR == 1051 && /^[0-9]+$/) { n++ } END { print NR, n }' "$1")" = "1051 1051" ] || { fail "the output is not 1,050 times and a checksum$4"; return; }
     right_times "$1" "$2" || fail "wrong times$4"
     [ "$(tail -1 "$1")" = "$3" ] || fail "another checksum: $(tail -1 "$1") and must be $3$4"
 }
 right_times() {
-    awk -v seconds="$2" 'NR <= 1050 { sum += $0 } END { exit !(sum > 0 && sum <= (seconds + 1) * 1e9) }' "$1"
+    # No frame begins before the one before it has ended.
+    awk -v seconds="$2" '
+        NR <= 1050 { sum += $2; if (NR > 1 && $1 + 0 < end) bad = 1; end = $1 + $2; if (NR == 1) first = $1 }
+        END { exit !(!bad && sum > 0 && end - first <= (seconds + 1) * 1e9) }' "$1"
 }
 
 if [ $# = 5 ]; then

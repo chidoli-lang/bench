@@ -44,8 +44,8 @@ is made of
 The digest `d` is a `u64` and begins with 14695981039346656037. For each value,
 `d = (d xor v) *w 1099511628211`, where `v` is a `u64`: a signed integer as its
 64-bit two's complement, an unsigned one as it is, an `f32` or `f64` as its
-bits, the upper half 0 for an `f32`. The program prints the times of the frames
-and then `d` as a decimal number. The expected ones are in
+bits, the upper half 0 for an `f32`. The program prints for each frame when it
+began and how long it took, and then `d` as a decimal number. The expected ones are in
 [checksums.txt](checksums.txt).
 
 **Room.** Each page says for how many elements a program may ask before the
