@@ -1,6 +1,6 @@
 # How the languages are measured
 
-Rules of 2026-12-30, open for comments. Fairness, repeatability and reliable
+Rules of 2026-12-30, rule 8 of 2026-12-31, open for comments. Fairness, repeatability and reliable
 figures come first, whatever they mean for Chidoli. The rules carry out the plan
 in
 [chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994).
@@ -107,7 +107,7 @@ off, with the reason. Another measurement needs an error that is named and
 corrected, or is a new comparison; the earlier result stays.
 
 The limits here and in the next section are first guesses. They are settled
-before the programs are opened for improvements.
+before the programs are reviewed (rule 8).
 
 ## The machine
 
@@ -424,36 +424,49 @@ compiler named in `CC`, so `CC` names a script of two lines that adds
 `-march=x86-64-v3`. That works with v0.4.0, and the page says so. On the Mac,
 every compiler is told `apple-m1`, the first of these processors.
 
-Before the programs are opened, a small program per compiler and machine shows
+Before the programs are reviewed (rule 8), a small program per compiler and machine shows
 which instructions the compiler really used, and the result is published with
 the exact option. A compiler that cannot be told so gets a row that says so.
 Libraries that come ready built keep the target they were built for; the page
 names them.
 
-### 8. How long the programs are open
+### 8. Who looks at the programs before the measurement
 
-Proposals are accepted for 28 full days. These begin when all programs of all
-languages, the descriptions, the scripts, the limits and the versions of the
-compilers, Chidoli's too, are published and build in the checks of this
-repository. The README gives the end as a time in UTC.
+One author wrote the programs of all languages with the help of an AI. The first
+measurement does not wait for proposals from outside: few people know this
+repository, so a period in which nobody answers would only look like a check.
+Each program is reviewed instead, before any figure of it is seen.
 
-**A late change gives everyone more time.** If a material change is accepted
-within the last 7 days or after the end, the end moves to 7 full days after its
-acceptance, and the README says so at once, in UTC. In the added days, proposals
-for all programs are accepted, and the same rule holds for them. After three
-such moves, further material changes wait for the next measurement. Only the
-repair of an error that would make a result wrong is still accepted, and each
-such repair moves the end again.
+- **The reviewer** is an AI of another maker than the one that helped to write
+  the programs. It is no expert from outside, and it knows some languages better
+  than others. The page of the results says both, beside the results: no outside
+  expert has looked at the programs.
+- **The question** is the same for every language and workload: would an
+  experienced user of this language write the program so, and is there a usual
+  way that is faster and keeps the rules of this page? The reviewer gets the
+  description of the workload, this page, the program with its options, and a
+  link to the official documentation of the language, Chidoli's too.
+- **The same chance for all:** each language of each workload gets a review of
+  its own by the same version of the reviewer with the same settings, and a
+  second one after the changes. There is no third. A review that ends without an
+  answer is repeated. If one language gets another way of writing that would help
+  others too, it is checked for all of them.
+- **No figures:** until everything is frozen, nobody measures or looks at the
+  speed, the memory, the size or the compile time of these programs, neither the
+  author nor the reviewer. A change is accepted because it is the usual way or
+  repairs an error, never because of a figure.
+- **Published:** the questions, all answers, and for each proposal whether it was
+  accepted and why. Proposals from people that arrive before the freeze are
+  answered in the same way.
 
-Material is every change that can alter a figure, its meaning or who may take
-part: a description, an option, a version, a script, a limit, or the code of a
-program. Only corrections of wording and formatting that cannot do so are not.
-In doubt a change is material. Each accepted change is listed with its time in
-UTC and whether it was material.
+Then the programs, the descriptions, the scripts, the limits and the versions of
+the compilers are frozen under one tag and measured together. After that only an
+error that would make a result wrong is repaired. The repair is published with
+its reason under a new tag, and all programs are measured again.
 
-Every proposal received by the end gets an answer. Then everything is frozen
-under one tag and measured together. A later improvement is welcome at any time
-and counts from the next measurement, in which all programs are measured again.
+**Proposals are welcome at any time.** One that arrives after the freeze gets an
+answer too and counts from the next measurement, in which all programs are
+measured again. The page of the results asks for them.
 
 ### 9. Floating-point numbers
 

@@ -5,8 +5,8 @@ One directory per workload, with one main file per language. There are
 [`particles_lanes`](particles_lanes), [`sprites`](sprites), [`orders`](orders), which is built
 with room for 64 orders as `orders_64` and for 4,096 as `orders_4096`, and `maps`, whose two
 tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
-measured with them**, and the 28 days for proposals have not begun; comments are
-welcome now.
+measured with them**, and their review by rule 8 of [METHOD.md](../METHOD.md) has not begun;
+comments are welcome now.
 
     programs/build.sh WORKLOAD      builds its programs, with Chidoli v0.4.0
     programs/test.sh WORKLOAD       tests them, without measuring
@@ -398,4 +398,4 @@ comparisons with the edge decide where a sprite turns. Without any one of them i
 
 **Not done yet:** the inputs of rule 9 of [METHOD.md](../METHOD.md) that show joined or rearranged
 operations one by one, and the program that shows which instructions each compiler uses. They
-come before the programs are opened.
+come before the programs are reviewed.
