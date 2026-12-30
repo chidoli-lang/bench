@@ -1,6 +1,6 @@
 # How the languages are measured
 
-Rules of 2026-12-30, open for comments. Fairness, repeatability and reliable
+Rules of 2026-12-30, rule 8 of 2026-12-31, open for comments. Fairness, repeatability and reliable
 figures come first, whatever they mean for Chidoli. The rules carry out the plan
 in
 [chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994).
@@ -107,7 +107,7 @@ off, with the reason. Another measurement needs an error that is named and
 corrected, or is a new comparison; the earlier result stays.
 
 The limits here and in the next section are first guesses. They are settled
-before the programs are opened for improvements.
+before the programs are reviewed (rule 8).
 
 ## The machine
 
@@ -424,36 +424,84 @@ compiler named in `CC`, so `CC` names a script of two lines that adds
 `-march=x86-64-v3`. That works with v0.4.0, and the page says so. On the Mac,
 every compiler is told `apple-m1`, the first of these processors.
 
-Before the programs are opened, a small program per compiler and machine shows
+Before the programs are reviewed (rule 8), a small program per compiler and machine shows
 which instructions the compiler really used, and the result is published with
 the exact option. A compiler that cannot be told so gets a row that says so.
 Libraries that come ready built keep the target they were built for; the page
 names them.
 
-### 8. How long the programs are open
+### 8. Who looks at the programs before the measurement
 
-Proposals are accepted for 28 full days. These begin when all programs of all
-languages, the descriptions, the scripts, the limits and the versions of the
-compilers, Chidoli's too, are published and build in the checks of this
-repository. The README gives the end as a time in UTC.
+The programs of all languages were written with the help of one AI. The first
+measurement does not wait for proposals from outside: few people know this
+repository, so a period in which nobody answers would only look like a check.
+Each program is reviewed instead, before those who work on the comparison see
+any figure of it.
 
-**A late change gives everyone more time.** If a material change is accepted
-within the last 7 days or after the end, the end moves to 7 full days after its
-acceptance, and the README says so at once, in UTC. In the added days, proposals
-for all programs are accepted, and the same rule holds for them. After three
-such moves, further material changes wait for the next measurement. Only the
-repair of an error that would make a result wrong is still accepted, and each
-such repair moves the end again.
+**The reviewer** is an AI of another maker than the one that helped to write the
+programs. **The question** is the same for every language and workload: would an
+experienced user of this language write the program so, and is there a usual way
+that is faster and keeps the rules of this page? The reviewer gets the
+description of the workload, this page, the program with its options, and links
+to the official documentation of the language, Chidoli's too.
 
-Material is every change that can alter a figure, its meaning or who may take
-part: a description, an option, a version, a script, a limit, or the code of a
-program. Only corrections of wording and formatting that cannot do so are not.
-In doubt a change is material. Each accepted change is listed with its time in
-UTC and whether it was material.
+**The same conditions:** before the first review, one model with its version and
+settings, the text of the question, the tools it may use and the rule for
+choosing the documentation are published. They hold for every language in both
+rounds. A review covers all that the language has for the workload: both maps,
+both sizes of the book, both classes, and the variants for each compiler and
+processor. The published answer begins with the list of files and options that it
+covers.
 
-Every proposal received by the end gets an answer. Then everything is frozen
-under one tag and measured together. A later improvement is welcome at any time
-and counts from the next measurement, in which all programs are measured again.
+**The steps** are the same for all languages at the same time:
+
+1. The reviews begin when all programs of all languages, the descriptions, the
+   scripts, the options, the limits and the versions of the compilers, Chidoli's
+   too, are published in one commit and pass the checks of this repository.
+2. The first round: one review for each language of each workload, all of this
+   commit. No program changes before the round is complete.
+3. The accepted proposals are carried out, also those of people that arrived by
+   then. One that would help other languages is carried out there too. All
+   decisions are published with the new commit.
+4. The second round: one review for each language of each workload, all of the
+   new commit. Now only errors that would make a result wrong are repaired, in
+   every program that has them, and the repair is published and tested. Other
+   proposals are listed on the page of the results and wait for the next
+   measurement.
+5. Everything is frozen under one tag and measured together. An error found
+   later that makes a result wrong is repaired under a new tag, with its reason,
+   and all programs are measured again.
+
+From step 1 on, the descriptions, the options, the limits, the versions and the
+measuring scripts stay as they are. If one of them has to change, the reason is
+published and step 1 begins again for all languages.
+
+**No figures before the freeze.** Until step 5 nobody who works on the
+comparison collects or looks at a performance figure of one of these programs,
+of a variant or of a part of its workload, profiles included. The reviewer does
+not either. If it happens by accident, the page of the results says so. A
+proposal is accepted because it is the usual way or repairs an error, never
+because of a figure. The tests run the programs with their clock, but only check
+that the times are numbers that fit the length of the run, and delete them. The
+limits and the test of the machine come from the control program and other
+programs made for it; none of them holds the task of a workload. The programs of
+rule 7 show instructions, not times.
+
+**What is published:** for each review the maker, the name and the version of
+the model, its settings, the commit, all that it was given and its whole answer;
+and for each proposal whether it was accepted and why. Each review is a session
+of its own. A request is repeated only if it failed without an answer, and every
+attempt is listed. An answer without a proposal is an answer.
+
+**What such a review does not show.** The page of the results says beside them:
+no review by an independent human expert was arranged; the reviews were made by
+an AI, which knows some languages better than others; they do not show that every
+program is equally well written or as fast as it could be. What people from
+outside contributed is listed separately.
+
+**Proposals are welcome at any time**, and each gets an answer. One that arrives
+after step 3 counts from the next measurement, in which all programs are
+measured again. The page of the results asks for them.
 
 ### 9. Floating-point numbers
 
