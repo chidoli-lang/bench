@@ -53,8 +53,13 @@ message, not an error of the program.
 So is how it finds an order, as long as it holds the orders in containers that
 follow rule 1.
 
-**Inside a map** the hash function may wrap, and so may the distance from one place to
-another, taken with the mask of the table.
+**Inside a map** that a program writes by hand two operations wrap on purpose, and no others:
+
+- The product of the hash function is taken modulo 2^64: the number of the order as a `u64`
+  times a constant `u64`. The place is given by its highest bits.
+- The distance from one place to another is their difference as `u32`, modulo 2^32, and of it
+  the lowest bits: `(a - b) & mask`. The number of places is a power of two, 2^k with k at most
+  31, and `mask` is 2^k - 1, so this is the difference modulo the number of places.
 
 **Results of a frame:** `answers`, `accepted`, `cash`, `traded` and the number
 of open orders. `answers` is a `u64` that begins each frame with 0, and for each

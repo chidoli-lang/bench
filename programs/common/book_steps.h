@@ -15,10 +15,12 @@ enum {
     STEP_STATE,   // step_sums, then step_order for each order in the order in which the book lists them
     STEP_FIND,    // step_order for the order with the number step_number, if it is there
 };
-// Checks the last step and gives the next one.
+// Checks the last step and gives the next one. It is called first, and the others only for
+// the step that they belong to; book_steps.c ends the program if they are not.
 int32_t step_next(void);
 int32_t step_book(void); // which book, 0 or 1
-// Writes the message, and its parts somewhere in `parts`, which has room for STEP_PARTS.
+// Writes the message, and its parts somewhere in `parts`, which has room for STEP_PARTS and
+// is the same each time.
 void step_message(struct Message *m, struct Part *parts);
 int64_t step_number(void);
 void step_answer(int64_t answer);

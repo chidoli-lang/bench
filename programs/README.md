@@ -78,7 +78,7 @@ is the measured one. `test.sh` also tests that
   fits, in `spawn` and `particles_lanes` the first step of `rng`, in
   `sprites` the `u32` that `rng` starts with. In `orders` no `bias` does that, since only the
   messages depend on it; the book gets a message with an amount beyond the limits of the
-  page instead, of which 8 times does not fit. In `maps` it is the `u32` of the last key that
+  page instead, of which 8 times does not fit, after one with an amount smaller by 1 that it must answer. In `maps` it is the `u32` of the last key that
   is not there.
 
 ## Who makes the checks in `particles_columns`
@@ -338,25 +338,33 @@ of the handling of messages as the measured program, and the same options. It ge
   by field after each wrong message and at the end of a list, and after each right one by their number
   and a sum of 64 bits over all fields of all orders.
 - After a wrong message the book must list the same orders in the same order as before it. Before
-  and after it each number in the book must find its order, and the numbers of the message and the last
-  256 that left the book must find what they find in the reference program. After a right message
-  this is asked for its own numbers and the last 8 that left; at the end for every number that ever left.
+  and after it each number in the book must find its order, and the numbers of the message and every
+  number that ever left the book must find what they find in the reference program. After a right
+  message this is asked for its own numbers and the last 8 that left.
 - A second book gets only the right messages. It must give the same answers, and after each wrong
   message and at the end it must hold and find the same orders as the first. So the first book goes on as
   if the wrong message had not been.
-- The lists `cases` add, fill and cancel after each kind of wrong message until the book is full and
-  refuses one order more. They are played a second time, in which the second book gets these refused
-  orders too, so that both go on with the same messages.
-- After each list both books get the same further messages: some orders are cancelled; for each n from
-  2 to 8, n orders are added again and one basket uses all of them up, for n up to 7 with two parts for
-  the same order; then the book is filled and refuses one order more. In `limits` these baskets are
-  refused, since `cash` is full.
-- The 1,050,000 messages of the frames are played as well. Each answer is compared, not only the
-  digest of a frame, and after each frame all of both books.
+- Each list is played a second time. Then both books get the same series of messages after every
+  wrong message, which only the first book got: up to 16 orders are cancelled and added again with
+  their old numbers, new orders fill the book, it refuses one more and one that is there, and the new ones are
+  cancelled. Everything is compared when the book is full and at the end of the series. So what a wrong
+  message broke is seen before another one can hide it.
+- At the end of each list everything is compared again, and both books get the same further messages:
+  some orders are cancelled, so that 40 are free; for each n from 2 to 8, n orders are added again and one
+  basket uses all of them up, for n up to 7 with two parts for the same order; then the book is filled and
+  refuses one order more. In `limits` these baskets are refused, since `cash` is full, and all 35 orders
+  stay.
+- The 1,050,000 messages of the frames are played as well, with the parts of the baskets at the same
+  places as when the workload is measured. Each answer is compared, not only the digest of a frame, and
+  after each frame all of both books.
+- For the overflow a program gets two orders with amounts beyond the limits of the page. 8 times the
+  first is just below 2^63 and must be answered. The second is larger by 1, and the class "same
+  checks" must stop in the multiplication of the answer.
 
-`programs/faults.sh` tests this test. It puts each of the 29 errors of [`faults.txt`](faults.txt) into a
+`programs/faults.sh` tests this test. It puts each of the 32 errors of [`faults.txt`](faults.txt) into a
 copy of the programs with room for 64 orders, at least three in each language, and requires that the test
-finds it and says what the list says: a step of the undoing left out, a sum written before the check or
+finds it in every program that has it, with the list of messages and by the comparison that `faults.txt`
+names; a program that does not end or does not start is not an error found. They are: a step of the undoing left out, a sum written before the check or
 changed by a refused message, an order moved by a wrong message, a place that is lost, and others. With
 nothing changed the copy must pass. It runs for every pull request. The errors put into the other
 workloads are not in the list yet.
@@ -377,7 +385,8 @@ holds only numbers of rows; it has room for at most 2^30 orders, so rows, places
 fit in 32 bits. Its hash function and the distance between two places wrap on purpose, as the page of
 the workload says.
 
-**Not done yet:** the errors on purpose of the other workloads in `faults.txt`; a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
+**Not done yet:** the functions of the tests of `maps` and `spawn` can be called in a wrong order from
+safe Rust, which the test programs do not do; the errors on purpose of the other workloads in `faults.txt`; a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows

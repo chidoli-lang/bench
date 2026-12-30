@@ -16,26 +16,30 @@ bad=0
 # kill, and it was there.
 refused() { case $1 in 0 | 124 | 126 | 127 | 137 | 143) return 1 ;; esac; }
 fail() { echo "$n: $1" >&2; bad=1; }
-output() { # file, seconds that the run took, checksum
-    awk -v seconds="$2" -v want="$3" '
-        NR <= 1050 { if ($0 !~ /^[0-9]+$/) wrong = 1; sum += $0 }
-        # As text: awk would compare numbers as f64 and miss the last digits.
-        NR == 1051 { if (("x" $0) != ("x" want)) wrong = 1 }
-        END { exit !(NR == 1051 && !wrong && sum > 0 && sum <= (seconds + 1) * 1e9) }' "$1"
+one_line() { printf %s "$1" | tr '\n' ' '; }
+# Three questions about an output, so that a missing one is not taken for a wrong result.
+output() { # file, seconds that the run took, checksum, what to add to a message
+    [ "$(awk 'NR <= 1051 && /^[0-9]+$/ { n++ } END { print NR, n }' "$1")" = "1051 1051" ] || { fail "the output is not 1,050 times and a checksum$4"; return; }
+    right_times "$1" "$2" || fail "wrong times$4"
+    [ "$(tail -1 "$1")" = "$3" ] || fail "another checksum: $(tail -1 "$1") and must be $3$4"
+}
+right_times() {
+    awk -v seconds="$2" 'NR <= 1050 { sum += $0 } END { exit !(sum > 0 && sum <= (seconds + 1) * 1e9) }' "$1"
 }
 
 if [ $# = 5 ]; then
-    case $3 in frames) modes=frames ;; cases_*) modes="list refill" ;; *) modes=list ;; esac
+    case $3 in frames) modes=frames ;; *) modes="list each" ;; esac
     for mode in $modes; do
-        got=$(BOOK_TEST=${mode#list} BOOK_LIST=$T/lists/${1#orders_}_$3 programs/limited.sh "$O/$n.book" 2>&1) || fail "$3 ($mode): status $?: $got"
-        case $got in "same: $4 messages, $5 wrong, "[1-9]*" more, "[1-9]*) ;; *) fail "$3 ($mode): the messages were not compared" ;; esac
+        got=$(BOOK_TEST=${mode#list} BOOK_LIST=$T/lists/${1#orders_}_$3 programs/limited.sh "$O/$n.book" 2>&1) || fail "$3 ($mode): status $?: $(one_line "$got")"
+        [ "$mode" = each ] && series=$5 || series=0
+        case $got in "same: $4 messages, $5 wrong, $series series after a wrong one, "[1-9]*" more, "[1-9]*) ;; *) fail "$3 ($mode): the messages were not compared" ;; esac
     done
     exit $bad
 fi
 
 start=$(date +%s)
 programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
-output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong times or another checksum"
+output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" ""
 
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
 case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac
@@ -45,7 +49,7 @@ case $got in "same: 1050 frames, "*" values at the end") ;; *) fail "no comparis
 for b in $biases $LARGEST; do
     start=$(date +%s)
     BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
-    output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" || fail "wrong times or another checksum with bias $b"
+    output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" " with bias $b"
 done
 
 case $n in
@@ -54,17 +58,32 @@ case $n in
     if [ "$OVER" = - ]; then
         BOOK_TEST=over programs/limited.sh "$O/$n.book" >"$T/$n.out" 2>"$T/$n.stop"
         over_status=$?
-        grep -q '^given$' "$T/$n.stop" || fail "the message was not given"
-        ! grep -q '^answered$' "$T/$n.stop" || fail "the message was answered"
+        grep -q '^given$' "$T/$n.stop" || fail "the message with an overflow was not given: $(one_line "$(cat "$T/$n.out")")"
+        ! grep -q '^answered$' "$T/$n.stop" || fail "the message with an overflow was answered: status $over_status"
         (exit $over_status)
     else
         BENCH_BIAS=$OVER programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"
     fi
     status=$?
     refused $status || fail "no stop at an overflow: status $status"
-    # The attempt of Chidoli's book catches the stop and writes its line.
-    case $1/$n in orders_*/chidoli_*) stop=R0101 ;; *) stop=R0104 ;; esac
-    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|$stop|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
+    names='integer overflow|attempt to (add|multiply) with overflow|R0104|integer does not fit in destination type'
+    if [ "$OVER" = - ]; then
+        # It must be the multiplication of the answer. Rust and Chidoli say its line; the hand
+        # written checks say that it is a multiplication, the only one for an ADD. Zig says
+        # neither, but the message before, whose amount is smaller by 1, was answered.
+        line() { grep -n "$2" "programs/orders/$1" | cut -d : -f 1; }
+        case $n in
+        c_* | cpp_*) names='^integer overflow in a multiplication$' ;;
+        odin-*) names='panic: integer overflow in a multiplication$' ;;
+        rust-*)
+            names='^attempt to multiply with overflow$'
+            grep -q "panicked at programs/orders/book.rs:$(line book.rs '^ *amount \* 8$'):" "$T/$n.stop" || fail "another line overflowed"
+            ;;
+        zig-*) names='^thread [0-9]+ panic: integer overflow$' ;;
+        chidoli_*) names="^stop\\[R0101\\] programs/orders/book.chi:$(line book.chi '^ *return amount \* 8$'):[0-9]+: integer overflow\$" ;;
+        esac
+    fi
+    grep -Eq "$names" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac

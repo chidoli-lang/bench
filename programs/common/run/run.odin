@@ -32,7 +32,7 @@ add :: #force_inline proc(a, b: i64) -> i64 {
 mul :: #force_inline proc(a, b: i64) -> i64 {
 	when CHECKS {
 		r, over := intrinsics.overflow_mul(a, b)
-		if over do panic("integer overflow")
+		if over do panic("integer overflow in a multiplication")
 		return r
 	} else {
 		return a * b
