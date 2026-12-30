@@ -20,9 +20,11 @@ struct Screen *sprites_open(int32_t width, int32_t height) {
     return s;
 }
 
-void sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count) {
+uint64_t sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count) {
+    uint64_t sum = 0;
     for (int64_t i = 0; i < count; i++) {
         struct Rect r = rects[i];
+        sum += (uint64_t)r.color * (uint64_t)(256 * (int64_t)r.y + r.x + 1);
         for (int64_t y = r.y; y < (int64_t)r.y + r.height; y++) {
             for (int64_t x = r.x; x < (int64_t)r.x + r.width; x++) {
                 if (x >= 0 && y >= 0 && x < screen->width && y < screen->height) {
@@ -31,6 +33,7 @@ void sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count
             }
         }
     }
+    return sum;
 }
 
 uint32_t sprites_hash(const struct Screen *screen) {

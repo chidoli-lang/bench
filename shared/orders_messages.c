@@ -4,9 +4,12 @@
 
 // The generator keeps its own list of the open orders, so that it knows which
 // messages are right. A wrong message leaves this list as it was.
+struct Open {
+    int64_t number, price, amount;
+};
 struct Orders {
     int64_t capacity, low, count, next, rng, hold, up;
-    struct Part *open, *saved;
+    struct Open *open, *saved;
 };
 
 static int64_t draw(struct Orders *o, int64_t n) { // 0 to n - 1
@@ -15,6 +18,7 @@ static int64_t draw(struct Orders *o, int64_t n) { // 0 to n - 1
 }
 
 struct Orders *orders_open(int64_t capacity, int64_t bias) {
+    if (capacity != 64 && capacity != 4096) return NULL;
     struct Orders *o = calloc(1, sizeof *o);
     if (!o) return NULL;
     o->open = calloc((size_t)capacity, sizeof *o->open);
@@ -32,11 +36,13 @@ struct Orders *orders_open(int64_t capacity, int64_t bias) {
 }
 
 static struct Message add(struct Orders *o) {
-    struct Part p = {o->next, 100 + draw(o, 1000)};
+    struct Open p = {o->next, 0, 0};
+    p.amount = 100 + draw(o, 1000);
+    p.price = 90 + draw(o, 21);
     // Numbers grow in uneven steps, as when several books share one counter.
     o->next += 1 + draw(o, 7);
     o->open[o->count++] = p;
-    return (struct Message){ORDERS_ADD, p.number, 90 + draw(o, 21), p.amount};
+    return (struct Message){ORDERS_ADD, p.number, p.price, p.amount};
 }
 
 static void close_at(struct Orders *o, int64_t i) { o->open[i] = o->open[--o->count]; }
@@ -44,7 +50,8 @@ static void close_at(struct Orders *o, int64_t i) { o->open[i] = o->open[--o->co
 // Takes from a random open order, all of it if `whole` or if only 1 is left.
 static struct Part take(struct Orders *o, int whole) {
     int64_t i = draw(o, o->count);
-    struct Part *p = &o->open[i], out = {p->number, p->amount};
+    struct Open *p = &o->open[i];
+    struct Part out = {p->number, p->amount};
     if (whole || p->amount < 2) {
         close_at(o, i);
         return out;
@@ -57,9 +64,10 @@ static struct Part take(struct Orders *o, int whole) {
 
 static struct Part bad_part(struct Orders *o, int64_t kind) {
     if (kind == 0) return (struct Part){o->next + draw(o, 100), 1}; // never added
-    struct Part p = o->open[draw(o, o->count)];
-    p.amount = kind == 1 ? p.amount + 1 + draw(o, 100) : 1000000000000000000;
-    return p;
+    struct Open p = o->open[draw(o, o->count)];
+    if (kind == 1) return (struct Part){p.number, p.amount + 1 + draw(o, 100)}; // too much
+    if (kind == 2) return (struct Part){p.number, 1000000000000000000}; // times the price it does not fit
+    return (struct Part){p.number, INT64_MAX / p.price}; // it fits, but not with the cash
 }
 
 static struct Message fill(struct Part p) { return (struct Message){ORDERS_FILL, p.number, 0, p.amount}; }
@@ -69,7 +77,7 @@ static struct Message basket(struct Orders *o, struct Part *parts, int64_t *used
     int64_t count = o->count;
     if (wrong) memcpy(o->saved, o->open, (size_t)count * sizeof *o->open);
     for (int64_t i = 0; i < n; i++) {
-        parts[(*used)++] = i == bad ? bad_part(o, draw(o, 3)) : take(o, wrong && draw(o, 4) == 0);
+        parts[(*used)++] = i == bad ? bad_part(o, draw(o, 4)) : take(o, wrong && draw(o, 4) == 0);
     }
     if (wrong) {
         memcpy(o->open, o->saved, (size_t)count * sizeof *o->open);
@@ -79,7 +87,7 @@ static struct Message basket(struct Orders *o, struct Part *parts, int64_t *used
 }
 
 static struct Message wrong(struct Orders *o, struct Part *parts, int64_t *used) {
-    switch (draw(o, 6)) {
+    switch (draw(o, 7)) {
     case 0: // a number that is there already
         return (struct Message){ORDERS_ADD, o->open[draw(o, o->count)].number, 100, 100};
     case 1: // more orders than fit; if there is room, one that is not there
@@ -88,6 +96,7 @@ static struct Message wrong(struct Orders *o, struct Part *parts, int64_t *used)
     case 2: return fill(bad_part(o, 0));
     case 3: return fill(bad_part(o, 1));
     case 4: return fill(bad_part(o, 2));
+    case 5: return fill(bad_part(o, 3));
     default: return basket(o, parts, used, 1);
     }
 }

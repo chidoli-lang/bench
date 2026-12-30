@@ -10,7 +10,11 @@ The workload runs with room for 64 orders (`orders_64`) and for 4,096
 - `cash`, `traded` and `accepted` (`i64`), all 0 at the start.
 
 The book is empty at the start. **Room:** 64 or 4,096 orders, and never more
-open ones than that.
+open ones than that. Everything that a program needs besides, such as a table to
+find orders or a copy of the book, may be asked for before the first frame too.
+Its size may depend on the room only, never on how large the numbers of the
+orders are: they grow without a limit, so a table with one place per number is
+not allowed.
 
 **Messages.** The functions in
 [`shared/orders_messages.h`](../shared/orders_messages.h) make them, the same
@@ -33,6 +37,12 @@ amount to `traded` and takes it from the order. An order with nothing left is
 gone. Several parts of a basket can fill the same order; one that an earlier
 part has used up is not open any more.
 
+**What a wrong message must leave as it was** is what METHOD.md lists under rule
+3, where the test for it is described. The order in which a program lists its
+orders and the handles that it gives are its own, so they are compared with
+those of the same program before the message, and not with the reference
+program.
+
 **The answer** to a message is an `i64`: 8 times the amount if the message is
 right, otherwise the reason, 1 to 5. A right message adds 1 to `accepted`.
 
@@ -44,9 +54,9 @@ So is how it finds an order, as long as it holds the orders in containers that
 follow rule 1.
 
 **Results of a frame:** `answers`, `accepted`, `cash`, `traded` and the number
-of open orders. `answers` begins each frame with 0, and for each answer `a` in
-order `answers = (answers *w 31) +w a`. The others are the values after the
-frame.
+of open orders. `answers` is a `u64` that begins each frame with 0, and for each
+answer `a` in order `answers = (answers *w 31) +w u64(a)`. The others are the
+values after the frame.
 
 **Last state:** `orders_count` and `orders_number` give the numbers of the
 orders that must be open. For each of them in that order `number`, `price`,
@@ -54,10 +64,12 @@ orders that must be open. For each of them in that order `number`, `price`,
 
 **What the messages are like.** In the measured frames about one in five is
 wrong: most often an order that is not there, and about equally often a number
-that is there already, an amount that does not fit, one that is too large, and a
-basket with one bad part. The bad part stands at any place, so up to seven parts
-before it are right. The book fills up, is full for a while, in which an order
-too many is one of the wrong messages, and empties a little: `orders_64` holds
-44 to 64 orders after each measured frame, `orders_4096` 3,967 to 4,096.
+that is there already, a product that does not fit, a sum with `cash` that does
+not fit, an amount that is too large, and a basket with one bad part. In the
+measured million it is 200,163 messages for `orders_64` and 200,309 for
+`orders_4096`. The bad part stands at any place, so up to seven parts before it
+are right. The book fills up, is full for a while, in which an order too many is
+one of the wrong messages, and empties a little: `orders_64` holds 46 to 64
+orders after each measured frame, `orders_4096` 3,965 to 4,096.
 
 **Build after a change:** the 31 in `answers` becomes 33, 35, 37 and so on.

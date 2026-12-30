@@ -53,7 +53,8 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 
 - Same input and number of steps, and the same algorithm. Only in `maps` and
   `orders` may the algorithm differ, as rules 3 and 4 say. The input depends
-  on a value read at the start, so that no compiler can compute the result.
+  on a value that a function compiled separately gives at the start, so that no
+  compiler can compute the result.
 - Each program prints a checksum of all its results. A checksum that differs
   from the expected one makes the run invalid. A checksum alone can hide an
   error, so each program also passes a correctness run without a clock, with the
@@ -267,8 +268,8 @@ Three things are added, and nothing else:
 - `-std=c17` and `-std=c++20`, and the same C and C++ libraries for Clang and
   GCC.
 
-The programs of the first class get the same options plus their checks: `-C
-overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
+The programs of the first class get the same options plus their checks:
+`-C overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
 `-D_GLIBCXX_ASSERTIONS` for C++, whose library is the one of GCC with both
 compilers on Linux.
 
@@ -295,7 +296,7 @@ digest over these results is made after the last frame.
 | `maps` | with 100,000 keys: as many lookups, a quarter without a hit; a tenth of the values replaced; a tenth of the keys removed and put back; every value changed |
 | `particles_lanes` | one step of 500,003 particles that bounce off two posts, written with SIMD types, or the compiler's own SIMD functions where its stable version has no types |
 | `sprites` | 64,000 sprites move in a room with walls, are put into a list and drawn |
-| `orders` | 1,000 messages, one in five of them wrong |
+| `orders` | 1,000 messages, about one in five of them wrong |
 
 [One page per workload](workloads/README.md) describes the frame without naming
 a language: order of the steps, types, random numbers, what counts toward the
@@ -360,11 +361,11 @@ The page says that this workload compares maps, not one algorithm. The rules:
   its library, so it has no row here.
 - **Second table: the same hash function**, which is the one built into
   Chidoli's map for these keys, given in the description of the workload with
-  test values. A map qualifies if this is its own function or if it takes one
-  from outside. A language whose map does neither (Odin), or that has none (C),
-  gets a map written by hand after the one of Chidoli, and the row says so. The
-  page also says that the function was chosen because Chidoli's map takes no
-  other.
+  test values and with the form for maps that use other bits of it. A map
+  qualifies if this is its own function or if it takes one from outside. A
+  language whose map does neither (Odin), or that has none (C), gets a map
+  written by hand after the one of Chidoli, and the row says so. The page also
+  says that the function was chosen because Chidoli's map takes no other.
 - The checksum does not depend on the order in which a map gives its keys.
 - Beside the first table stands what the documentation of each hash function
   says about keys chosen by an attacker. Some maps mix in a random number at

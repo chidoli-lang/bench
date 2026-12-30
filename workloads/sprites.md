@@ -55,7 +55,9 @@ The screen is opened once and never cleared.
 
 Some sprites begin inside a wall and only turn around there. That is wanted.
 
-**Results of a frame:** none. The correctness run compares the state after every
+**Results of a frame:** the `u64` that `sprites_draw` returns, a sum over all
+rectangles. Without it nobody would notice a frame that is not drawn, since
+later ones hide it. The correctness run also compares the screen after every
 frame.
 
 **Last state:** for each sprite in order `x`, `y`, `vx`, `vy`, `timer`, `color`,

@@ -4,6 +4,10 @@
 #define SPRITES_DRAW_H
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct Screen;
 struct Rect {
     int32_t x, y, width, height;
@@ -11,7 +15,12 @@ struct Rect {
 };
 
 struct Screen *sprites_open(int32_t width, int32_t height); // NULL if it fails
-void sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count);
+// Returns the sum of color * (256 * y + x + 1) over the rectangles, modulo 2^64,
+// so that a call left out is noticed even if later ones hide what it drew.
+uint64_t sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count);
 uint32_t sprites_hash(const struct Screen *screen);
 void sprites_close(struct Screen *screen);
+#ifdef __cplusplus
+}
+#endif
 #endif

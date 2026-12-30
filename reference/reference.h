@@ -4,8 +4,13 @@
 //
 //   <program>            prints the checksum
 //   <program> trace      prints the digest of the state after each frame
-//   <program> state N    writes the state after N frames, 8 bytes per value,
-//                        lowest byte first
+//   <program> state N    writes the state after N frames
+//   <program> results    writes the results of all frames
+//   <program> items N    writes what the frame N found one by one: each lookup in
+//                        maps, each answer in orders; nothing in the others
+// What is written has 8 bytes per value, lowest byte first.
+#include "../shared/bias.h"
+#include <errno.h>
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -15,19 +20,26 @@
 enum { WARMUP = 50, MEASURED = 1000, FRAMES = WARMUP + MEASURED };
 
 static uint64_t digest = UINT64_C(14695981039346656037);
-static int writing;
+static enum { DIGEST, WRITE, SKIP } mode;
+static int items; // whether put_item writes
 
+static void write_u64(uint64_t v) {
+    unsigned char b[8];
+    for (int i = 0; i < 8; i++) b[i] = (unsigned char)(v >> (8 * i));
+    if (fwrite(b, 1, 8, stdout) != 8) exit(1);
+}
 // One value: into the digest, or to the output.
 static void put_u64(uint64_t v) {
-    if (writing) {
-        unsigned char b[8];
-        for (int i = 0; i < 8; i++) b[i] = (unsigned char)(v >> (8 * i));
-        if (fwrite(b, 1, 8, stdout) != 8) exit(1);
-    } else {
+    if (mode == WRITE) {
+        write_u64(v);
+    } else if (mode == DIGEST) {
         digest = (digest ^ v) * UINT64_C(1099511628211);
     }
 }
 static inline void put_i64(int64_t v) { put_u64((uint64_t)v); }
+static inline void put_item(int64_t v) {
+    if (items) write_u64((uint64_t)v);
+}
 static inline void put_f32(float v) {
     uint32_t b;
     memcpy(&b, &v, 4);
@@ -48,12 +60,33 @@ static void setup(void);
 static void frame(int64_t number); // does one frame and puts its results
 static void state(void);           // puts the state
 
+static int64_t number_of(const char *s, int64_t max) {
+    char *end;
+    errno = 0;
+    long long n = strtoll(s, &end, 10);
+    if (errno || end == s || *end || n < 0 || n > max) {
+        fprintf(stderr, "a number from 0 to %" PRId64 " is needed\n", max);
+        exit(2);
+    }
+    return n;
+}
+
 int main(int argc, char **argv) {
-    int trace = argc == 2 && strcmp(argv[1], "trace") == 0;
-    int64_t frames = argc == 3 && strcmp(argv[1], "state") == 0 ? atoll(argv[2]) : FRAMES;
-    if (argc != 1 && !trace && argc != 3) return 2;
+    const char *what = argc > 1 ? argv[1] : "";
+    int trace = argc == 2 && strcmp(what, "trace") == 0;
+    int results = argc == 2 && strcmp(what, "results") == 0;
+    int want_state = argc == 3 && strcmp(what, "state") == 0;
+    int want_items = argc == 3 && strcmp(what, "items") == 0;
+    if (argc != 1 && !trace && !results && !want_state && !want_items) {
+        fprintf(stderr, "usage: %s [trace | results | state N | items N]\n", argv[0]);
+        return 2;
+    }
+    int64_t frames = want_state ? number_of(argv[2], FRAMES) : want_items ? number_of(argv[2], FRAMES - 1) + 1 : FRAMES;
+    if (results) mode = WRITE;
+    if (want_state || want_items) mode = SKIP;
     setup();
     for (int64_t i = 0; i < frames; i++) {
+        items = want_items && i == frames - 1;
         frame(i);
         if (trace) {
             uint64_t kept = digest;
@@ -63,8 +96,8 @@ int main(int argc, char **argv) {
             digest = kept;
         }
     }
-    writing = argc == 3;
-    state();
+    if (want_state) mode = WRITE;
+    if (argc == 1 || want_state) state();
     if (argc == 1) printf("%" PRIu64 "\n", digest);
-    return 0;
+    return fflush(stdout) || ferror(stdout) ? 1 : 0;
 }

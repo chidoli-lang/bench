@@ -25,9 +25,11 @@ Everything about floating-point numbers is in rule 9 of METHOD.md.
 integers never overflows with the given input; the programs with checks check
 it.
 
-**`bias`.** At its start each program reads the clock of the frames once. `bias`
-is 1 if the time is negative and 0 otherwise, so it is always 0, but no compiler
-can know that. Each page says where it is added.
+**`bias`** is an `i64` that each program gets once, at its start, from
+`bench_bias` in [`shared/bias.h`](../shared/bias.h). It is always 0. A compiler
+does not know that, since the function is compiled alone, as one object file for
+all languages, and is never optimized together with a program. Each page says
+where `bias` is added.
 
 **Results and checksum.** A frame has results, which the page lists. The program
 keeps them, for example in an array made before the first frame; that belongs to
@@ -52,6 +54,12 @@ frame or asked for anew; the page then says that this is free.
 memory, in which order independent elements are visited, how the work is divided
 into functions, and which instructions are used. One thread does all of it.
 
+**Not free** is leaving out work by hand because the input is known. Every field
+of the state is really stored, also one that no frame reads. Every frame
+computes each step that the page lists, from the values in the state, and keeps
+no product or answer of an earlier frame. What a compiler finds out by itself is
+allowed.
+
 **The number for the build after a change** is the one that a page names for the
 measurement of compile time (rule 5).
 
@@ -61,15 +69,21 @@ measurement of compile time (rule 5).
 They are made to be right, not fast: `maps` uses no map, `spawn` no pool, and
 `orders` copies the whole book for each message. They are never measured.
 
-    reference/build.sh        builds them and compares the checksums
-    reference/build.sh -s     the same, with a stop at undefined behavior
-    out/reference/spawn trace      prints the digest of the state after each frame
-    out/reference/spawn state 3    writes the state after 3 frames, 8 bytes per
-                                   value, lowest byte first
+    reference/build.sh       builds them and compares what they print
+    reference/build.sh -s    the same, with a stop at undefined behavior
 
-The correctness run of a program (METHOD.md) compares its results with them:
-`trace` finds the first frame that differs, `state` the value. The digest in
-`trace` begins anew for each frame and holds the state only.
+Each program, for example `out/reference/spawn`, can also print more:
+
+| Argument | Output |
+| --- | --- |
+| `trace` | the digest of the state after each frame; it begins anew for each |
+| `state N` | the state after `N` frames |
+| `results` | the results of all frames |
+| `items N` | each lookup of `maps` or each answer of `orders` in frame `N` |
+
+The last three write 8 bytes per value, lowest byte first. The correctness run
+of a program (METHOD.md) compares its state and its results after each frame
+with them, and each lookup and each answer.
 
 Each checksum was found by two programs written separately: the reference
 program and one in Chidoli, for `orders` one in a scripting language that checks

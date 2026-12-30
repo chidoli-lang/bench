@@ -49,24 +49,36 @@ as an `i64`.
     h = (k xor 0x83348E50) *w (k xor 0xEA583743)
 
 It is the function that Chidoli's map uses for keys of at most 32 bits. That map
-takes the upper bits of `h` as the place, since the lower ones are poor: the
-lowest is always 0. Other maps take the lowest bits as the place and the highest
-ones as a mark. So a map that wants 64 bits gets `r * (2^32 + 1)`, where `r` is
-`h` with its four bytes in reverse order; both halves are `r`. A map that wants
-32 bits gets `r` if it uses the lowest bits, and `h` if it uses the highest.
-Which one a program gives is written beside its row.
+takes the highest bits of `h` as the place, since the lower ones are poor: the
+lowest is always 0. Other maps take other bits, so a map gets the form that
+suits it. `r` is `h` with its four bytes in reverse order.
 
-With the 100,000 keys and 2^17 or 2^18 places, the lowest bits of that number
-fill as many places as random numbers do, within 0.1%. `h` itself would fill
-about a quarter and a sixth fewer.
-
-| `k` | `h` | `r` |
+| The map finds the place by | 32 bits wanted | 64 bits wanted |
 | --- | --- | --- |
-| 0x00000000 | 0xACD46EF0 | 0xF06ED4AC |
-| 0x00000001 | 0x13F817E2 | 0xE217F813 |
-| 0x00003039 | 0x666F9D0A | 0x0A9D6F66 |
-| 0x7FFFFFFF | 0x9A613484 | 0x8434619A |
-| 0x80000000 | 0x2CD46EF0 | 0xF06ED42C |
-| 0xFFFFFFFF | 0x1A613484 | 0x8434611A |
+| the highest bits | `h` | `h * (2^32 + 1)` |
+| the lowest bits, or the remainder of a division | `r` | `r * (2^32 + 1)` |
+
+Both halves of the 64 bits are the same, so a map that combines the halves with
+`xor` cannot be used in this table. The row of each program says which bits its
+map uses, for the place and for a mark if it has one, with the place in the
+source of the library, and which form it gets.
+
+How many different places the 100,000 keys get, beside random numbers:
+
+| Places | Random | Lowest bits of `r` | Highest bits of `h` | Lowest bits of `h` | Highest bits of `r` |
+| --- | --- | --- | --- | --- | --- |
+| 2^17 | 69,953 | 70,007 | 70,086 | 51,371 | 51,178 |
+| 2^18 | 83,123 | 83,090 | 83,319 | 69,971 | 69,797 |
+
+The first two pairs are what the table above gives; the last two show why it
+matters. With the remainder by 107,897, a prime number, it is 65,243 places, and
+65,109 with random numbers. Before a program is measured, the same count is made
+with the number of places that its own map has, and published.
+
+**Test.** The checksum does not depend on the hash function, so each program of
+the second table is tested alone: the function that it gives to its map, or the
+one built into the map, must give the values in [maps_hash.txt](maps_hash.txt).
+Each line there has a key, `h`, `r` and `r * (2^32 + 1)`, the last three in
+hexadecimal.
 
 **Build after a change:** the 7 in step 2 becomes 9, 11, 13 and so on.

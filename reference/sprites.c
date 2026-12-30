@@ -28,16 +28,17 @@ static uint32_t next(uint32_t *rng) {
 }
 
 static void setup(void) {
+    int64_t bias = bench_bias();
     screen = sprites_open(WIDTH * TILE, HEIGHT * TILE);
     if (!screen) exit(1);
-    uint32_t rng = UINT32_C(2463534242);
+    uint32_t rng = (uint32_t)(2463534242 + bias);
     for (int64_t i = 0; i < COUNT; i++) {
         struct Sprite *s = &sprites[i];
         s->x = 16 + (int32_t)(next(&rng) % 128);
         s->y = 16 + (int32_t)(next(&rng) % 64);
-        s->vx = i % 2 == 0 ? -1 : 1;
-        s->vy = i % 3 == 0 ? -1 : 1;
-        s->timer = (int32_t)(i % 16);
+        s->vx = (i + bias) % 2 == 0 ? -1 : 1;
+        s->vy = (i + bias) % 3 == 0 ? -1 : 1;
+        s->timer = (int32_t)((i + bias) % 16);
         s->color = (uint32_t)(0x204060 + ((i * 2654435761) & 0x00ffffff));
     }
 }
@@ -63,7 +64,7 @@ static void frame(int64_t number) {
         }
         rects[i] = (struct Rect){s->x, s->y, 1, 1, s->color};
     }
-    sprites_draw(screen, rects, COUNT);
+    put_u64(sprites_draw(screen, rects, COUNT));
 }
 
 static void state(void) {

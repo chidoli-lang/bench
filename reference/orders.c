@@ -14,7 +14,7 @@ static struct Part parts[ORDERS_MESSAGES * ORDERS_PARTS_MAX];
 enum { EXISTS = 1, FULL = 2, UNKNOWN = 3, TOO_LARGE = 4, TOO_MUCH = 5 };
 
 static void setup(void) {
-    source = orders_open(CAPACITY, 0);
+    source = orders_open(CAPACITY, bench_bias());
     if (!source) exit(1);
 }
 
@@ -78,6 +78,7 @@ static void frame(int64_t number) {
         int64_t answer = handle(messages[i]);
         if (answer < 8) book = before;
         else book.accepted++;
+        put_item(answer);
         answers = answers * 31 + (uint64_t)answer;
     }
     put_u64(answers);

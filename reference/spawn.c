@@ -5,21 +5,28 @@ struct Entity { float x, y, vx, vy; int64_t hp; };
 
 // Place i holds the object that handle i finds, so no pool is needed.
 static struct Entity objects[COUNT];
-static int64_t order[COUNT];
+static int64_t order[COUNT], turn[BATCH];
+
+static void shuffle(int64_t *a, int64_t count, int64_t *rng) {
+    for (int64_t s = count - 1; s > 0; s--) {
+        *rng = (*rng * 1103515245 + 12345) % 2147483647;
+        int64_t j = *rng % (s + 1), kept = a[s];
+        a[s] = a[j];
+        a[j] = kept;
+    }
+}
 
 static void setup(void) {
+    int64_t bias = bench_bias();
     for (int64_t i = 0; i < COUNT; i++) {
-        float f = (float)((i * 13) % 1000 + 1) * 0.04f;
-        objects[i] = (struct Entity){f, f * 0.5f, (float)(i % 9 - 4) * 0.1f, (float)(i % 7 - 3) * 0.1f, i % 50 + 10};
+        float f = (float)((i * 13) % 1000 + 1 + bias) * 0.04f;
+        objects[i] = (struct Entity){f, f * 0.5f, (float)(i % 9 - 4 + bias) * 0.1f, (float)(i % 7 - 3 + bias) * 0.1f, i % 50 + 10 + bias};
         order[i] = i;
     }
-    int64_t rng = 987654321;
-    for (int64_t s = COUNT - 1; s > 0; s--) {
-        rng = (rng * 1103515245 + 12345) % 2147483647;
-        int64_t j = rng % (s + 1), kept = order[s];
-        order[s] = order[j];
-        order[j] = kept;
-    }
+    for (int64_t k = 0; k < BATCH; k++) turn[k] = k;
+    int64_t rng = 987654321 + bias;
+    shuffle(order, COUNT, &rng);
+    shuffle(turn, BATCH, &rng);
 }
 
 static void frame(int64_t number) {
@@ -32,7 +39,7 @@ static void frame(int64_t number) {
     }
     int64_t base = removed_hp % 100 + 10;
     for (int64_t k = 0; k < BATCH; k++) {
-        int64_t i = order[(offset + (BATCH - 1 - k)) % COUNT];
+        int64_t i = order[(offset + turn[k]) % COUNT];
         float f = (float)((i + number) % 1000) * 0.05f;
         objects[i] = (struct Entity){f, f * 0.5f, 0.25f, -0.125f, base + k % 17};
     }

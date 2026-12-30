@@ -6,10 +6,15 @@ odd on purpose, so that some are left over beside every width.
 
 **Room:** 500,003 particles.
 
-**First state.** For `i` from 0 to 500,002:
+**First state.** `rng = 246813579 + bias` (`i64`). `draw(m)` makes the step
+`rng = (rng * 1103515245 + 12345) % 2147483647` and gives
+`f32(rng % m) * 0.0009765625`, which is exact. For `i` from 0 to 500,002, in
+this order:
 
-- `x = f32(i % 16 + bias)`, `y = f32(i % 16 + bias) * 0.5`
-- `vx = f32(i % 7 + 1 + bias) * 0.5`, `vy = f32(i % 5 + 1 + bias) * 0.25`
+- `x = draw(16384)`, `y = draw(8192)`
+- `vx = draw(4096) + 0.25`, `vy = draw(1024) + 0.25`
+
+No two particles are the same.
 
 **Each frame**, for every particle:
 

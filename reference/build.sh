@@ -1,28 +1,36 @@
 #!/bin/sh
-# Builds the reference programs into out/reference/ and compares their
-# checksums with workloads/checksums.txt.
+# Builds the reference programs into out/reference/ and compares what they print
+# with workloads/checksums.txt and workloads/maps_hash.txt.
 # With -s they stop at undefined behavior (slower).
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p out/reference || exit 1
+O=out/reference
+rm -rf $O && mkdir -p $O/print || exit 1
 F="-std=c17 -O2 -ffp-contract=off -Wall -Wextra -Werror"
 [ "${1:-}" = -s ] && F="$F -fsanitize=undefined,address -fno-sanitize-recover=all"
+# shellcheck disable=SC2086 # F holds several options.
 one() { # name, source, more arguments
     n=$1; s=$2; shift 2
-    # shellcheck disable=SC2086 # F holds several options.
-    ${CC:-cc} $F "$@" "reference/$s.c" -o "out/reference/$n" && c=$("out/reference/$n") && echo "$n $c"
+    ${CC:-cc} $F "$@" "reference/$s.c" shared/bias.c -o "$O/$n" &&
+        c=$("$O/$n") && echo "$n $c" >"$O/print/$n"
 }
-{
-    one spawn spawn &
-    one particles_columns particles_columns &
-    one maps maps &
-    one particles_lanes particles_lanes &
-    one sprites sprites shared/sprites_draw.c &
-    one orders_64 orders -DCAPACITY=64 shared/orders_messages.c &
-    one orders_4096 orders -DCAPACITY=4096 shared/orders_messages.c &
-    wait
-} | LC_ALL=C sort >out/reference/checksums.txt
-if ! diff workloads/checksums.txt out/reference/checksums.txt; then
-    echo 'the checksums differ' >&2
-    exit 1
-fi
-echo 'all checksums as expected'
+# shellcheck disable=SC2086
+hash() {
+    ${CC:-cc} $F reference/maps_hash.c -o $O/maps_hash && $O/maps_hash >$O/maps_hash.txt
+}
+pids=
+one spawn spawn & pids="$pids $!"
+one particles_columns particles_columns & pids="$pids $!"
+one maps maps & pids="$pids $!"
+one particles_lanes particles_lanes & pids="$pids $!"
+one sprites sprites shared/sprites_draw.c & pids="$pids $!"
+one orders_64 orders -DCAPACITY=64 shared/orders_messages.c & pids="$pids $!"
+one orders_4096 orders -DCAPACITY=4096 shared/orders_messages.c & pids="$pids $!"
+hash & pids="$pids $!"
+bad=0
+for p in $pids; do wait "$p" || bad=1; done
+[ $bad = 0 ] || { echo 'a program was not built or failed' >&2; exit 1; }
+cat $O/print/* >$O/checksums.txt || exit 1
+diff workloads/checksums.txt $O/checksums.txt || bad=1
+diff workloads/maps_hash.txt $O/maps_hash.txt || bad=1
+[ $bad = 0 ] || { echo 'the output differs' >&2; exit 1; }
+echo 'all as expected'

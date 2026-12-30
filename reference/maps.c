@@ -33,13 +33,15 @@ static void shuffle(int64_t *a, int64_t *rng) {
 }
 
 static void setup(void) {
+    int64_t bias = bench_bias();
+    if (bias != 0) exit(1); // the numbers i stand for the keys here
     for (int64_t i = 0; i < COUNT; i++) {
         value[i] = i * 17 % 1000 + 1;
         there[i] = 1;
         live[i] = i;
         lookup[i] = i % 4 == 0 ? COUNT + i : i;
     }
-    int64_t rng = 123456789;
+    int64_t rng = 123456789 + bias;
     shuffle(lookup, &rng);
     shuffle(live, &rng);
 }
@@ -50,7 +52,9 @@ static void frame(int64_t number) {
     for (int64_t n = 0; n < COUNT; n++) {
         int64_t i = lookup[n];
         int hit = i < COUNT && there[i];
-        looked = looked * 31 + (uint64_t)(hit ? value[i] : number);
+        int64_t v = hit ? value[i] : number;
+        put_item(v);
+        looked = looked * 31 + (uint64_t)v;
         found += hit;
     }
     for (int64_t k = 0; k < BATCH; k++) {

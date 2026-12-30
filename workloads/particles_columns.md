@@ -16,6 +16,10 @@ matters how they lie in memory; that is free, but each particle has all seven.
 **Each frame**, for every particle: `px = px + (vx * 0.016)`,
 `py = py + (vy * 0.016)`.
 
+The two products are computed in every frame. A list of `vx * 0.016` made before
+is not allowed, nor is leaving out `mass`, `kind` or `tag` because they can be
+computed from `i`.
+
 **Results of a frame:** none.
 
 **Last state:** for each particle in order `px`, `py`, `vx`, `vy`, `mass`,
