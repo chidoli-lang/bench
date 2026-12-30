@@ -15,7 +15,7 @@ one() { # name, source, more arguments
 }
 # shellcheck disable=SC2086
 hash() {
-    ${CC:-cc} $F "reference/$1.c" -o "$O/$1" && "$O/$1" >"$O/$1.txt"
+    ${CC:-cc} $F "reference/$1.c" ${2:+"$2"} ${3:+"$3"} -o "$O/$1" && "$O/$1" >"$O/$1.txt"
 }
 # shellcheck disable=SC2086
 tools() {
@@ -37,6 +37,8 @@ for size in 64 4096; do # for reference/check.sh, which compares them with the t
 done
 hash maps_hash & pids="$pids $!"
 hash maps_hash_quality & pids="$pids $!"
+# It changes the rounding mode, which a compiler must be told.
+hash floats -lm -frounding-math & pids="$pids $!"
 tools & pids="$pids $!"
 bad=0
 for p in $pids; do wait "$p" || bad=1; done
@@ -48,6 +50,7 @@ done
 cat $O/print/* >$O/checksums.txt || exit 1
 diff workloads/checksums.txt $O/checksums.txt || bad=1
 diff workloads/maps_hash.txt $O/maps_hash.txt || bad=1
+diff workloads/floats.txt $O/floats.txt || bad=1
 diff workloads/maps_hash_quality.txt $O/maps_hash_quality.txt || bad=1
 [ $bad = 0 ] || { echo 'the output differs' >&2; exit 1; }
 echo 'all as expected'

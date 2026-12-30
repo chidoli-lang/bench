@@ -396,6 +396,12 @@ request for room of the workloads: [guarantees.md](guarantees.md). `programs/edg
 `programs/test.sh sprites` calls, takes away the walls at the edge of the room, so that the
 comparisons with the edge decide where a sprite turns. Without any one of them it fails.
 
-**Not done yet:** the inputs of rule 9 of [METHOD.md](../METHOD.md) that show joined or rearranged
-operations one by one, and the program that shows which instructions each compiler uses. They
-come before the programs are reviewed.
+**Floating-point numbers, one way at a time.** `programs/floats.sh`, which `programs/test.sh` calls for
+`particles_columns`, `particles_lanes` and `spawn`, gives the programs the inputs of
+[workloads/floats.md](../workloads/floats.md) in place of their first state. All else stays: the
+function that does a frame, the options and the number of particles. That page
+says for each input which other way to compute changes its result: joined or rearranged operations, a
+wider type, other rounding, very small numbers that become 0, or another comparison. The other workloads compute with integers only.
+
+**Not done yet:** the program that shows which instructions each compiler uses. It comes before the
+programs are reviewed.

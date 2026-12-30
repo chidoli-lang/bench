@@ -23,6 +23,7 @@
 # one build, which stands in both classes.
 # The compilers: CLANG, CLANGXX, GCC, GXX, RUSTC, ZIG, ODIN, CHIDOLI; all are needed. Without one,
 # PROGRAMS can name the ones to build: "c cpp rust zig odin chidoli".
+# ONLY=check builds only the second of the three, for programs/floats.sh.
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
 S=programs/$W
@@ -162,8 +163,9 @@ make() {
 }
 # The tests that a workload must have; without the source of one the build fails.
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; orders_*) SOURCES="main book_test" ;; *) SOURCES=main ;; esac
+[ -z "${ONLY:-}" ] || SOURCES=main
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) [ "$W" = guarantees ] && KINDS=guarantee || KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) [ "$W" = guarantees ] && KINDS=guarantee || KINDS=${ONLY:-measure check bias} ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
