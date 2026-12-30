@@ -54,8 +54,10 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 - Same input and number of steps, and the same algorithm. Only in `maps` and
   `orders` may the algorithm differ, as rules 3 and 4 say. The input depends
   on a value read at the start, so that no compiler can compute the result.
-- Each program prints a checksum of all its results. Different checksums make
-  the run invalid.
+- Each program prints a checksum of all its results. A checksum that differs
+  from the expected one makes the run invalid. A checksum alone can hide an
+  error, so each program also passes a correctness run without a clock, with the
+  source and options of the measurement, that compares the single results.
 - Written as users of the language would write it, with its own features.
 - No program is tuned after results are seen, unless every language gets the
   same chance.
@@ -65,10 +67,10 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 | Measure | How |
 | --- | --- |
 | Speed | the time of each frame: median and 99th percentile |
-| Memory | largest resident memory of the process |
+| Memory | largest resident memory of the process, in bytes, as the system reports it at its end (`getrusage`) |
 | Compile time | without a cache of the program; and after a change of one constant in the main file |
 | Size | the stripped executable, and what it links dynamically |
-| Amount of code | tokens after the usual formatter, without shared parts; for information |
+| Amount of code | tokens after the usual formatter; for information |
 
 Reading the clock is the same call in every language, and its cost is reported.
 
@@ -78,19 +80,31 @@ Reading the clock is the same call in every language, and its cost is reported.
 2. Ten rounds. Each round runs every program once, in a new random order, so
    that heat and other slow changes hit all languages alike. The seed is kept.
 3. The figure of a program is the median of its ten medians, with the lowest and
-   highest beside it. The 99th percentile is treated the same way.
-4. Before the programs of a round, a fixed C program runs. It is a control, not
-   an entry. If the highest of its ten medians is more than 3% above the lowest,
-   the machine was not steady.
-5. Two medians that differ by less than 5% of the smaller one are reported as
-   not told apart by this method. That does not say that they are equal.
+   highest beside it. The 99th percentile of the ten runs, and the memory, are
+   treated the same way. The median of an even number of values is the mean of
+   the two in the middle. The 99th percentile of 1,000 frames is the 990th in
+   rising order.
+4. Before the programs of a round, a fixed C program runs for about a second. It
+   is a control, not an entry. Its medians must stay within 3% of its own median
+   from the test of the machine in the next section, so that a slow decline over
+   all rounds shows too.
+5. Two programs count as told apart only if their figures differ by more than 5%
+   of the smaller one **and** the same one is faster in each of the ten rounds.
+   Otherwise the page says that this method does not tell them apart. That does
+   not say that they are equal.
 
-If the machine was not steady, by 4 or by the rules in the next section, **all
-rounds of all programs are repeated**, at most twice. No single run and no
-single program is ever repeated or left out alone, since that would remove the
-slow runs of just that program. Every attempt is kept and published with the
-reason for repeating. If the third one fails too, it is published as unsteady.
-The limits here and in the next section are first guesses; they are settled
+**Which attempt counts.** Before the first run, the frozen tag, the machine, the
+seeds and all limits are published. If the control or one single run breaks a
+limit, here or in the next section, the whole attempt is unsteady, and all
+rounds of all programs are repeated, at most twice. No single run and no single
+program is ever repeated or left out alone, since that would remove the slow
+runs of just that program. The first complete steady attempt is the result, and
+no other follows it. If the third one is unsteady too, it is published as
+unsteady. Every attempt that was begun is published, also one that was broken
+off, with the reason. Another measurement needs an error that is named and
+corrected, or is a new comparison; the earlier result stays.
+
+The limits here and in the next section are first guesses. They are settled
 before the programs are opened for improvements.
 
 ## The machine
@@ -105,8 +119,8 @@ Before a measurement on Linux, checked by the script and written to the result:
 - each measured program bound to one fast core (builds are not), since the cores
   can differ.
 
-**During every run**, a second program on another core writes down every 50 ms,
-with the time from the clock that the frames use:
+**During every run**, a second program on another core writes down, with the
+time from the clock that the frames use:
 
 - the clock rate of the measured core;
 - the temperature of the processor;
@@ -114,26 +128,38 @@ with the time from the clock that the frames use:
   limit, where the system reports it.
 
 So a slow frame can be set beside what the processor did at that moment. The
-samples of all runs are published with the raw data. The same values are read
-once before and once after each run.
+same values are read once before and once after each run. All samples are
+published, with the kernel, the driver, the name of each sensor and file, the
+unit, and whether a value is measured or estimated.
 
-What the system does not report is named in the result as "not recorded", never
-as "did not happen". The Linux laptop reports the clock rate and the temperature
-to every user, but no count of slowdowns; there, a slowdown can only be
-concluded from the other two. The Mac reports without administrator rights only
-whether the system has a warning about heat or speed.
+| Machine | Clock rate | Temperature | Slowed down |
+| --- | --- | --- | --- |
+| Linux laptop | `cpuinfo_avg_freq`, an average that the kernel takes from counters of the processor | `k10temp`, `Tctl`: the value that the cooling is steered by, not exactly the temperature of the chip | not reported |
+| Mac | not reported without administrator rights | not reported without them | only a warning of the whole system (`pmset -g therm`) |
 
-A run shows a slowdown if a reported count grows during its measured frames, or
-if the median clock rate in them is more than 5% below the median of the same
-program over all ten rounds. Each program is compared with itself, since some
-instructions lower the clock rate by their nature; that is part of the result.
-The page shows for each program the clock rate and the temperature, lowest,
-median and highest.
+What a system does not report is "not recorded" in the result, never "did not
+happen". That heat or a power limit slowed the processor is only said where the
+system says so. Elsewhere the page gives the change of the clock rate and calls
+its cause unknown.
 
-Reading these values must not change the figures. Before each measurement the
-control runs ten times with and ten times without the second program, in random
-order; if the two medians differ by more than 1%, the pause between samples is
-made longer until they do not, and the pause is written down.
+**Limits.** An attempt is unsteady if, in the measured frames of any run,
+
+- a reported count or duration of slowing down grows, or the warning of the Mac
+  appears;
+- the median clock rate is more than 5% below the median of the ten medians of
+  the same program. Each program is compared with itself, since some
+  instructions lower the clock rate by their nature; that is part of the result.
+
+A run needs at least five samples in its measured frames. With fewer, the clock
+rate of that run is "not recorded". If that happens to more than one run in ten,
+the attempt counts as unsteady. The page shows for each program the clock rate
+and the temperature, lowest, median and highest.
+
+**Test of the machine.** Reading these values must not change the figures.
+Before each measurement the control runs ten times with and ten times without
+the second program, in random order. The pause between samples is 10 ms; if the
+medians differ by more than 1%, the test is repeated with 20 ms. If that fails
+too, nothing is measured until the cause is found. All tests are published.
 
 A laptop is not a server: it has fewer cores and less cooling. The results speak
 about one thread on such a machine, and the page says so.
@@ -167,43 +193,51 @@ A check that the compiler can prove and leaves out still counts as made. For
 each language and each check, a table says one or more of these: *language*,
 *option* (which one), *by hand* (code of the program, with the functions the
 compiler or the library offers for it), or *before the program runs* (the
-compiler refuses the program). C and C++ do all three by hand, with the same
-source for Clang and GCC. Odin has no option that checks overflow, so its
-programs of this class check that by hand.
+compiler refuses the program). C and C++ may use the functions of the compiler
+and the library or code of their own, with the same source for Clang and GCC.
+Odin has no option that checks overflow, so its programs of this class check
+that by hand.
 
-A test shows each entry of the table, with the options of the measurement. For a
-check at run time, one executable must refuse a forbidden value that is only
-known then, and accept a permitted one. For a check before the program runs, the
-forbidden source must not compile, and its permitted counterpart must compile
-and run.
+Tests show that the table is true. They cover every kind of access, computation
+and allocation that the measured program uses, SIMD and pointers included, and
+call the same functions with the same types and options. A list says for each
+kind which test covers it, or why its range is certain. An option alone is no
+proof. For a check at run time, one executable must refuse a forbidden value
+that is only known then, and accept a permitted one. For a check before the
+program runs, the forbidden source must not compile, and its permitted
+counterpart must compile and run.
 
 **Libraries and code written by hand give the same guarantees.** What counts is
 what a caller can observe, not how the inside is built. For every pool, map and
 list, whether it comes from a library, belongs to the language or is written by
 hand:
 
-- an access outside the elements, or with a key that is not there, is refused or
-  reported, and never gives another value;
-- a handle to a removed object finds nothing;
+- a lookup of a key that is not there answers "not there", and the program goes
+  on, since such lookups belong to the workloads;
+- an access by an index outside the elements is refused and never gives another
+  value;
+- a handle to a removed object answers "not there", and the program goes on;
 - a request for more room than can exist or was given is refused, and never
   leads to a smaller room than asked for without a report;
 - after a refusal that lets the program go on, the content is as it was before.
 
-One list of tests, the same for all languages, calls each pool, map and list
-only from outside and compares the answers. The means to reach the same
-guarantees are free: the checked function of a library where it has two, an
-option of the library, or a check in front of the call. For C++ that is `at()`
-and `-D_GLIBCXX_ASSERTIONS`.
+For each operation the description of the workload says what it answers, whether
+the program goes on or stops, and the state after a refusal. One list of tests,
+the same for all languages, calls each pool, map and list only from outside and
+compares the answers. The means are free: the checked function of a library
+where it has two (`at()` in C++, for example), an option of the library, or a
+check in front of the call.
 
-If a guarantee cannot be reached that way, the program stays out of the table of
-this class. It is shown in a separate table with the title "other guarantees",
-which names the difference in each row, and no text compares its figure with
-those of the first table. The same holds in both directions: a guarantee that
-only Chidoli lacks puts Chidoli there.
+**Different guarantees never share a table.** The main table of this class holds
+only programs that give all guarantees required above. If one of them cannot be
+reached, the program goes to a separate table for exactly the set of guarantees
+that it does give. The page names what is missing there and compares no figure
+across tables. This holds for Chidoli like for every other language.
 
-What a language checks beyond this list, such as the depth of the stack, races
-between threads, or the use of a reference after its list has grown, is listed
-under the table. Its cost is part of the results and is not separated.
+What a program guarantees beyond the list, such as a limit to the depth of the
+stack, no races between threads, or no use of a reference after its list has
+grown, is marked in its row. Its cost is part of the figure and is not
+separated.
 
 ### 2. How "practical settings" are chosen
 
@@ -231,9 +265,12 @@ Three things are added, and nothing else:
 
 The programs of the first class get the same options plus their checks: `-C
 overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
-`-D_GLIBCXX_ASSERTIONS` for C++.
+`-D_GLIBCXX_ASSERTIONS` for C++, whose library is the one of GCC with both
+compilers on Linux.
 
-The complete commands, as they ran, are published.
+The complete commands, as they ran, are published, with the environment
+variables and settings files that can change them. Cargo runs without settings
+of the user.
 
 Programs use the standard library of their language and no other package. What
 is missing there is written by hand and counted as code of the program.
@@ -286,19 +323,26 @@ with the options of each class, and
   reader can observe: every field of every order, the order in which they are
   listed, what each number finds in the map, the list of trades, the sums and
   counters, how many more orders fit, and what each handle finds, those to
-  removed orders too. Places in memory and unused room do not count, since
-  nobody can observe them;
+  removed orders too;
+- then goes on from both states with the same further messages, which add,
+  remove and use places again until the book is full. All answers must be the
+  same, and the handles given out too. So a difference that shows only later is
+  found as well. Addresses in memory do not count;
 - does so for every kind of wrong message, at every point where it can fail,
   with an empty, a half full and a full book, at both sizes, and with 100,000
-  messages made from published seeds;
+  messages made from published seeds. A table shows what was covered; a
+  combination that cannot occur is named with the reason;
 - plays each list of messages also without the wrong ones: the answers to all
   right messages and the final state must be the same;
 - compares every answer and every state with those of a simple program written
   only for this test, which copies everything and makes no use of the measured
-  programs.
+  programs. Handles are compared with it by what they find, since each program
+  numbers its places in its own way.
 
-The test itself is tested: with one step of the undoing removed on purpose, it
-must fail. A program that does not pass is not measured.
+The test itself is tested in each program, with errors put in on purpose: a step
+of the undoing left out, where there is one; a change written before the check;
+a sum that is changed by a refused message. It must find each. A program that
+does not pass is not measured.
 
 ### 4. What may differ in `maps`
 
@@ -314,8 +358,8 @@ The page says that this workload compares maps, not one algorithm. The rules:
 - **Second table: the same hash function**, which is the one built into
   Chidoli's map for these keys, given in the description of the workload with
   test values. A map qualifies if this is its own function or if it takes one
-  from outside; the map of Odin does neither and has no row. C has a row here,
-  with a map written by hand after the one of Chidoli, and the row says so. The
+  from outside. A language whose map does neither (Odin), or that has none (C),
+  gets a map written by hand after the one of Chidoli, and the row says so. The
   page also says that the function was chosen because Chidoli's map takes no
   other.
 - The checksum does not depend on the order in which a map gives its keys.
@@ -339,6 +383,9 @@ The page says that this workload compares maps, not one algorithm. The rules:
 - Ten rounds, each with all programs in a new random order. One round before
   them is not counted. Shown are the median, the lowest and the highest.
 - Every build may use all cores.
+- A fixed C file is built before the programs of each round as a control. If its
+  times differ by more than 10% between the slowest and the fastest round, the
+  attempt is unsteady, and the rule on which attempt counts holds here too.
 
 ### 6. How size and code are counted
 
@@ -351,9 +398,12 @@ The page says that this workload compares maps, not one algorithm. The rules:
   count as one each. Comments, brackets, commas, semicolons and line ends do
   not, since languages differ in them by habit. The script has a test for each
   language.
-- Four numbers are given: the task itself, checks written by hand, pools and
-  maps written by hand, and parts shared by all programs (clock, output, the
-  drawing function). The page says what a language brings along instead.
+- Each token belongs to exactly one of four groups, the first that fits: parts
+  shared by all (clock, output, the drawing function), only if they are the same
+  for every language; checks written by hand; pools and maps written by hand;
+  the task itself. What a language needs to use a shared part counts as the
+  task. All four numbers and the sum of the last three are given. The page says
+  what a language brings along instead.
 
 ### 7. Which instructions may be used
 
@@ -364,6 +414,12 @@ compiler named in `CC`, so `CC` names a script of two lines that adds
 `-march=x86-64-v3`. That works with v0.4.0, and the page says so. On the Mac,
 every compiler is told `apple-m1`, the first of these processors.
 
+Before the programs are opened, a small program per compiler and machine shows
+which instructions the compiler really used, and the result is published with
+the exact option. A compiler that cannot be told so gets a row that says so.
+Libraries that come ready built keep the target they were built for; the page
+names them.
+
 ### 8. How long the programs are open
 
 Proposals are accepted for 28 full days. These begin when all programs of all
@@ -372,20 +428,20 @@ compilers, Chidoli's too, are published and build in the checks of this
 repository. The README gives the end as a time in UTC.
 
 **A late change gives everyone more time.** If a material change is accepted
-within the last 7 days, the end moves to 7 full days after its acceptance, and
-the README says so at once. In the added days, proposals for all programs are
-accepted. The same rule holds for them, but the end moves at most three times. A
-material change that would need a fourth waits for the next measurement, unless
-it repairs an error that would make a result wrong. Then the end moves once
-more.
+within the last 7 days or after the end, the end moves to 7 full days after its
+acceptance, and the README says so at once, in UTC. In the added days, proposals
+for all programs are accepted, and the same rule holds for them. After three
+such moves, further material changes wait for the next measurement. Only the
+repair of an error that would make a result wrong is still accepted, and each
+such repair moves the end again.
 
-Material is every change that can alter a figure or its meaning: a description,
-an option, a version, a script, a limit, or the code of a program. Texts,
-comments and formatting are not. In doubt a change is material. Each accepted
-change is listed with its date and whether it was material.
+Material is every change that can alter a figure, its meaning or who may take
+part: a description, an option, a version, a script, a limit, or the code of a
+program. Only corrections of wording and formatting that cannot do so are not.
+In doubt a change is material. Each accepted change is listed with its time in
+UTC and whether it was material.
 
-Every proposal received by the end gets an answer. If a material one is accepted
-only after the end, the end moves in the same way. Then everything is frozen
+Every proposal received by the end gets an answer. Then everything is frozen
 under one tag and measured together. A later improvement is welcome at any time
 and counts from the next measurement, in which all programs are measured again.
 
@@ -404,9 +460,13 @@ C made from Chidoli.
   with two roundings. Neither a compiler nor a program joins them (FMA),
   although the processors could.
 - **Order:** the description gives the order of the operations with parentheses.
-  Compilers may not rearrange them: no `-ffast-math`, nor any part of it, nor a
-  mode of this kind in another language. A compiler may use SIMD instructions or
-  leave a step out only if every bit of the result stays the same.
+  Compilers may not rearrange them or compute them less exactly: no
+  `-ffast-math`, no single option that allows joining, rearranging, approximate
+  division, another sign of zero or subnormal numbers turned into zero, and no
+  mode of this kind in another language. Options that only concern unused error
+  reports, such as `-fno-math-errno`, are allowed. A compiler may use SIMD
+  instructions or leave a step out only if every bit of the result stays the
+  same.
 - **Sums** over many elements are taken from the first to the last, in one
   variable. If a workload is to add in several lanes, the description fixes
   their number and how they are joined at the end, and every language does the
@@ -416,11 +476,19 @@ C made from Chidoli.
   libraries and are not used.
 - Workloads produce no NaN, whose bits may differ.
 
-Two checks show that the rules are kept. The results are compared bit by bit:
-numbers are printed with enough digits to tell every `f64` apart, and one
-different bit makes the run invalid. And a script searches the machine code of
-the measured functions for fused instructions, on both kinds of processors. In
-the trial on Linux no program contained one.
+Three checks show that the rules are kept. A program that fails one is not
+measured.
+
+- **Bit by bit:** in the correctness run without a clock, every floating-point
+  result that the description names is compared with that of a separate, simple
+  reference program, as the raw 32 or 64 bits, the sign of zero included.
+- **Cases that tell the difference:** the functions of the program run on
+  published inputs whose result changes if operations are joined or rearranged,
+  computed in a wider type, rounded in another way, or if subnormal numbers
+  become zero. The rounding mode is read at the start and the end.
+- **Machine code:** a script searches all code of the program that the frames
+  can reach, helpers included, for fused instructions. In the trial on Linux no
+  executable contained one.
 
 These rules cost speed that a program could gain otherwise, for all languages
 alike. The page says so.
