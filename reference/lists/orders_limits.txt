@@ -1,19 +1,40 @@
-# A right message at each limit, then a wrong one just beyond it.
+# Right messages at each limit, and wrong ones just beyond it.
 ADD 9223372036854775807 9223372036854775807 100000000000000000
 ADD 1 1 100
 ADD 2 9223372036854775707 2
+ADD 4 1 101
+# It fits alone, and no longer after the part before.
+# wrong 4
+BASKET 2 4 101 2 1
+# wrong 5
+BASKET 2 1 99 1 2
+# wrong 4
+BASKET 2 1 99 2 2
+# wrong 4
+BASKET 3 1 50 1 49 9223372036854775807 1
 BASKET 2 1 50 1 49
 FILL 1 1
+# wrong 3
 FILL 1 1
+# cash becomes 2^63 - 1
 FILL 2 1
+# wrong 4
 FILL 2 1
+# wrong 4
 FILL 9223372036854775807 1
+# wrong 4
 FILL 9223372036854775807 9223372036854775807
 ADD 3 1 1
+# wrong 4
 FILL 3 2
 CANCEL 9223372036854775807
+# wrong 3
 CANCEL 9223372036854775807
+# wrong 3
 CANCEL 1
 CANCEL 2
+CANCEL 4
 CANCEL 3
+# wrong 3
 CANCEL 3
+ADD 3 1 1

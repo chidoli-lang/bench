@@ -8,21 +8,31 @@ L=out/lists
 rm -rf $L && mkdir -p $L || exit 1
 export LC_ALL=C
 
+# The complete states are compared inside the reference program (verify). What it
+# writes for others is tested here: the lines of `replay`, and for the small book
+# and the shorter lists of the large one also the complete `states`.
+#
 # After each message the reference program copies everything back that a wrong
 # message changed. Here this is looked at from outside: the reason is the expected
-# one, a wrong message changes nothing, and without the wrong messages all others
+# one where the list has one (all wrong messages but those of the seeds), a wrong message changes nothing, and without the wrong messages all others
 # have the same answers and leave the same states.
 list() { # size, name
     p=$O/orders_$1 f=$L/$1_$2
     "$p" replay "$f" >"$f.replay" & first=$!
     "$p" right "$f" >"$f.right" && "$p" replay "$f.right" >"$f.right_replay" || return 1
     wait $first || return 1
+    "$p" verify "$f" >"$f.verify" || { echo "$f: $(cat "$f.verify")" >&2; return 1; }
+    case $1_$2 in 4096_cases*) ;; *)
+        "$p" states "$f" 1 9999999 | "$O/orders_states" "$1" "$f.replay" >"$f.states" &&
+            [ "$(cat "$f.states")" = "$(cut -d' ' -f1 "$f.verify")" ] || { echo "$f: states: $(cat "$f.states")" >&2; return 1; }
+    esac
     awk '
         FILENAME == ARGV[1] { if ($1 != "#") n++; else if ($2 == "wrong") want[n + 1] = $3 + 0; next }
         FILENAME == ARGV[2] {
             count++
             state = $3 " " $4 " " $5 " " $6 " " $7 " " $8
             if ($1 in want && want[$1] != $2) { print "message " $1 ": the reason is " $2 ", not " want[$1]; bad = 1 }
+            if ($1 in want == 0 && $2 < 8 && FILENAME !~ /_seed_/) { print "message " $1 ": wrong without an expected reason"; bad = 1 }
             if ($2 < 8) { wrong++; if (count > 1 && state != last) { print "message " $1 " is wrong and changed the book"; bad = 1 } }
             else right[++rights] = $2 " " state
             last = state
@@ -34,6 +44,7 @@ list() { # size, name
             if (!bad) print count, wrong
             exit bad
         }' "$f" "$f.replay" "$f.right_replay" >"$f.result" || { echo "$f: $(cat "$f.result")" >&2; return 1; }
+    [ "$(cat "$f.result")" = "$(cat "$f.verify")" ] || { echo "$f: verify counts otherwise" >&2; return 1; }
     echo "$1 $2 $(cat "$f.result") $(cksum <"$f" | cut -d' ' -f1) $(cksum <"$f.replay" | cut -d' ' -f1)" >"$f.line"
     rm -f "$f.right_replay" "$f.right"
 }

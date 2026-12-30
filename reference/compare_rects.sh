@@ -12,10 +12,22 @@ trap 'rm -rf "$d"' EXIT
 mkfifo "$d/a" "$d/b" || exit 1
 SPRITES_RECORD=$d/a "$tools/sprites_record" >"$d/a.out" 2>&1 & a=$!
 SPRITES_RECORD=$d/b "$1" >"$d/b.out" 2>&1 & b=$!
-# A program that ends without a call never opens its pipe; this ends the waiting.
-( wait_for() { while kill -0 "$1" 2>/dev/null; do sleep 1; done; : <>"$2"; }
-  wait_for $a "$d/a" & wait_for $b "$d/b" & wait ) 2>/dev/null & w=$!
-"$tools/compare_rects" "$d/a" "$d/b" || { kill $a $b $w 2>/dev/null; cat "$d/b.out" >&2; exit 1; }
+"$tools/compare_rects" "$d/a" "$d/b" & c=$!
+# A program that ends without a call never opens its pipe, and the comparison would
+# wait for it. So the pipe is opened and closed for it, again and again, since the
+# other side may not have come to it yet. "<>" does not wait (Linux, macOS).
+for i in a b; do
+    [ $i = a ] && p=$a || p=$b
+    ( while kill -0 $c 2>/dev/null; do
+        kill -0 "$p" 2>/dev/null || : <>"$d/$i"
+        sleep 1
+    done ) 2>/dev/null &
+done
+if ! wait $c; then
+    kill $a $b 2>/dev/null
+    cat "$d/b.out" >&2
+    exit 1
+fi
 if ! wait $a || ! wait $b; then
     echo 'a program failed' >&2
     cat "$d/a.out" "$d/b.out" >&2

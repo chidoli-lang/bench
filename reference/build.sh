@@ -20,6 +20,7 @@ hash() {
 # shellcheck disable=SC2086
 tools() {
     ${CC:-cc} $F reference/orders_cases.c -o $O/orders_cases &&
+        ${CC:-cc} $F reference/orders_states.c -o $O/orders_states &&
         ${CC:-cc} $F reference/compare_rects.c -o $O/compare_rects &&
         ${CC:-cc} $F -DSPRITES_RECORD reference/sprites.c shared/sprites_draw.c shared/bias.c -o $O/sprites_record
 }

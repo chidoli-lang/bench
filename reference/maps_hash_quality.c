@@ -1,6 +1,7 @@
 // Prints workloads/maps_hash_quality.txt: how well the forms of the hash function in
 // workloads/maps.md spread the 100,000 keys over places and marks, beside random
-// numbers. It counts only whole numbers, so that every compiler gives the same.
+// numbers. It counts in whole numbers, so that every compiler gives the same. It
+// ends with 1 if a form that is used misses a limit of that page.
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -117,18 +118,28 @@ static struct Numbers count(enum Form f, uint64_t seed, int bits, int top) {
     return n;
 }
 
-// 128 * part / whole in hundredths: 100 means one in 128, as with random marks.
-static int64_t rate(int64_t part, int64_t whole) { return whole ? (part * 12800 + whole / 2) / whole : 0; }
+enum { PLACES, LEAST, MOST, PLACE_RATE, MISSING_RATE, FALSE_RATE, FIGURES };
 
-static void line(const char *name, int bits, int top, struct Numbers n) {
-    printf("%-22s 2^%d %6" PRId64, name, bits, n.places);
-    if (!top) {
-        printf(" %5" PRId64 " %5" PRId64 " %6" PRId64 " %6" PRId64 " %6" PRId64, n.least, n.most, rate(n.same, n.pairs),
-               rate(n.msame, n.mpairs), rate(n.false_marks, n.seen));
-    } else {
-        printf("     -     -      -      -      -");
+// 128 * part / whole in millionths: 1000000 means one in 128, as with random marks.
+static int64_t rate(int64_t part, int64_t whole) { return whole ? (part * 128000000 + whole / 2) / whole : 0; }
+
+static void figures(struct Numbers n, int64_t *f) {
+    f[PLACES] = n.places;
+    f[LEAST] = n.least;
+    f[MOST] = n.most;
+    f[PLACE_RATE] = rate(n.same, n.pairs);
+    f[MISSING_RATE] = rate(n.msame, n.mpairs);
+    f[FALSE_RATE] = rate(n.false_marks, n.seen);
+}
+
+// `twice` holds two times each figure, so that a median of 20 stays whole.
+static void line(const char *name, int bits, int marks, const int64_t *twice) {
+    printf("%-22s 2^%d", name, bits);
+    for (int i = 0; i < FIGURES; i++) {
+        if (i > 0 && !marks) printf("        -");
+        else if (i < PLACE_RATE) printf(" %6" PRId64 ".%d", twice[i] / 2, twice[i] % 2 ? 5 : 0);
+        else printf(" %8" PRId64, (twice[i] + 10000) / 20000); // hundredths
     }
-    printf("\n");
 }
 
 static int by_size(const void *a, const void *b) {
@@ -136,28 +147,53 @@ static int by_size(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
-int main(void) {
-    printf("form                 places   used least  most  place missing false\n");
-    for (int bits = 17; bits <= 18; bits++) {
-        int64_t v[6][SEEDS];
-        for (int s = 0; s < SEEDS; s++) {
-            struct Numbers n = count(RANDOM, (uint64_t)s, bits, 0);
-            int64_t all[6] = {n.places, n.least, n.most, rate(n.same, n.pairs), rate(n.msame, n.mpairs), rate(n.false_marks, n.seen)};
-            for (int i = 0; i < 6; i++) v[i][s] = all[i];
-        }
-        for (int i = 0; i < 6; i++) qsort(v[i], SEEDS, sizeof v[i][0], by_size);
-        const char *names[] = {"random, least of 20", "random, median", "random, most of 20"};
-        const int which[] = {0, SEEDS / 2, SEEDS - 1};
-        for (int k = 0; k < 3; k++) {
-            int s = which[k];
-            printf("%-22s 2^%d %6" PRId64 " %5" PRId64 " %5" PRId64 " %6" PRId64 " %6" PRId64 " %6" PRId64 "\n", names[k], bits, v[0][s], v[1][s],
-                   v[2][s], v[3][s], v[4][s], v[5][s]);
-        }
-        line("r, r: lowest bits", bits, 0, count(LOW, 0, bits, 0));
-        line("h, h: highest bits", bits, 1, count(HIGH, 0, bits, 1));
-        line("not used: h, h lowest", bits, 0, count(HIGH, 0, bits, 0));
-        line("not used: h, r lowest", bits, 0, count(MIXED, 0, bits, 0));
-        line("not used: r, r highest", bits, 1, count(LOW, 0, bits, 1));
+// The limits: at least 99% of the places, no mark rarer than 0.9 or commoner than 1.1
+// times, no rate above 1.25 times the median of random numbers.
+static int good(int marks, const int64_t *f, const int64_t *median) {
+    if (f[PLACES] * 100 < median[PLACES] * 99) return 0;
+    if (!marks) return 1;
+    if (f[LEAST] * 10 < median[LEAST] * 9 || f[MOST] * 10 > median[MOST] * 11) return 0;
+    for (int i = PLACE_RATE; i < FIGURES; i++) {
+        if (f[i] * 4 > median[i] * 5) return 0;
     }
-    return 0;
+    return 1;
+}
+
+int main(void) {
+    static const struct { const char *name; enum Form form; int top, used; } forms[] = {
+        {"r, r: lowest bits", LOW, 0, 1},       {"h, h: highest bits", HIGH, 1, 1},       {"not used: h, h lowest", HIGH, 0, 0},
+        {"not used: h, r lowest", MIXED, 0, 0}, {"not used: r, r highest", LOW, 1, 0},
+    };
+    int bad = 0;
+    printf("form                   size   places   rarest  commonest  place  missing    false  within the limits\n");
+    for (int bits = 17; bits <= 18; bits++) {
+        int64_t v[FIGURES][SEEDS], least[FIGURES], median[FIGURES], most[FIGURES];
+        for (int s = 0; s < SEEDS; s++) {
+            int64_t f[FIGURES];
+            figures(count(RANDOM, (uint64_t)s, bits, 0), f);
+            for (int i = 0; i < FIGURES; i++) v[i][s] = f[i];
+        }
+        for (int i = 0; i < FIGURES; i++) {
+            qsort(v[i], SEEDS, sizeof v[i][0], by_size);
+            least[i] = 2 * v[i][0];
+            median[i] = v[i][SEEDS / 2 - 1] + v[i][SEEDS / 2];
+            most[i] = 2 * v[i][SEEDS - 1];
+        }
+        line("random, least of 20", bits, 1, least);
+        printf("\n");
+        line("random, median", bits, 1, median);
+        printf("\n");
+        line("random, most of 20", bits, 1, most);
+        printf("\n");
+        for (size_t k = 0; k < sizeof forms / sizeof *forms; k++) {
+            int64_t f[FIGURES];
+            figures(count(forms[k].form, 0, bits, forms[k].top), f);
+            for (int i = 0; i < FIGURES; i++) f[i] *= 2;
+            line(forms[k].name, bits, !forms[k].top, f);
+            int ok = good(!forms[k].top, f, median);
+            if (forms[k].used && !ok) bad = 1;
+            printf("  %s\n", ok ? "yes" : "no");
+        }
+    }
+    return bad;
 }

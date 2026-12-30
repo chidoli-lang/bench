@@ -82,7 +82,8 @@ order; lines that begin with `#` are skipped:
 | `replay LIST` | a line for each message: its place in the list from 1, the answer, `accepted`, `cash`, `traded`, the number of open orders, how many more fit, and a digest |
 | `states LIST A B` | the complete state after each of the messages `A` to `B`, 8 bytes per value, lowest byte first: the answer, the five numbers above, then `number`, `price` and `amount` of each open order, by rising number |
 | `right LIST` | the list without the wrong messages |
-| `messages SEED N` | the messages that the generator makes for a seed in `N` frames, as a list |
+| `verify LIST` | the numbers of all and of wrong messages, or the first message that breaks the rules below |
+| `messages SEED N` | as a list, the messages that the generator makes for a seed in `N` frames, and the ones that fill the book |
 
 The digest begins anew for each message and is made as in the [common
 part](README.md), from the same values as in `states` but without the answer. So
@@ -97,16 +98,43 @@ own before the message.
 | List | What is in it |
 | --- | --- |
 | `limits` | right messages at each limit, `cash` of exactly 2^63 - 1 among them, and wrong ones just beyond |
-| `cases` | with an empty, a half full and a full book: every kind of wrong message, and baskets of 2 to 8 parts that fail at every part, for every reason, after parts that took something from other orders, used other orders up, or took from the same order. After each the book is filled until one order more is refused, and emptied again. Before each stands the expected reason. |
-| `seed` | 50,000 messages of the generator for each of the seeds 1 and 2 |
+| `cases` | every kind of wrong message at every point where it can fail, see below; in four lists by the number of parts |
+| `seed` | 50,000 messages of the generator for each of the seeds 1 and 2, then some that empty a quarter of the book and fill it completely |
 
-In an empty book only the first part of a basket can fail, and only since its
-order is not there, so that is the only case of a basket there.
+After each message of `cases` an order is changed, two are cancelled, the book
+is filled until one order more is refused, and it goes back to the number of
+orders that it had. How often each wrong message occurs, for each of the two
+sizes:
+
+| Wrong message | Reason | Empty book | Half full | Full |
+| --- | --- | --- | --- | --- |
+| `ADD` of a number that is there | 1 | cannot occur | 1 | 1 |
+| `ADD` of one order too many | 2 | cannot occur | cannot occur | 1, and 1,070 after a change |
+| `CANCEL` of an order that is not there | 3 | 1 | 1 | 1 |
+| `FILL`: never added; product; sum with `cash`; too much | 3, 4, 4, 5 | 1, others cannot occur | 1 each | 1 each |
+| `BASKET`, part 1 fails: never added; product; sum; too much | 3, 4, 4, 5 | 7, others cannot occur | 7 each | 7 each |
+| `BASKET`, a later part fails: never added; product; sum; sum only with the parts before; too much | 3, 4, 4, 4, 5 | cannot occur | 84 each | 84 each |
+| `BASKET`, a later part fails: used up by the part before it | 3 | cannot occur | 70 | 70 |
+
+A basket has 2 to 8 parts, so there are 7 with a wrong first part and 28 with a
+wrong later one. The 28 are made three times: the parts before take something
+from other orders, use other orders up, or all take from one order, which is the
+one of the wrong part if that is there. Where the part before uses the order up,
+a wrong second part has no other part before it, so it is made once: 7 and 3
+times 21. In an empty book no order is there, so every message but an `ADD`
+fails for that reason at once.
+
 [orders_lists.txt](orders_lists.txt) gives for each size and list the number of
 messages, how many are wrong, and `cksum` of the list and of the output of
-`replay`. The script also makes sure that each reason is the expected one, that
-no wrong message changes the state, and that without the wrong messages all
-others have the same answers and states.
+`replay`. In `limits` and `cases` the expected reason stands before each wrong
+message, and the script compares it.
+
+`verify LIST` compares complete states, field by field, inside the reference
+program: a wrong message must leave the state as it was, and a second book that
+gets only the right messages must give the same answers and the same state after
+each. The script does this for every list. It also reads the complete `states`
+with a separate program and compares them with `replay`, except for `cases` with
+4,096 orders, where they would be more than 100 GB.
 
 **What the messages are like.** In the measured frames about one in five is
 wrong: most often an order that is not there, and about equally often a number

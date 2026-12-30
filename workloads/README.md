@@ -41,8 +41,8 @@ is made of
 2. the last state, in the order that the page gives.
 
 The digest `d` is a `u64` and begins with 14695981039346656037. For each value,
-`d = (d xor v) *w 1099511628211`, where `v` is a `u64`: a signed integer as
-its 64-bit two's complement, an unsigned one as it is, an `f32` or `f64` as its
+`d = (d xor v) *w 1099511628211`, where `v` is a `u64`: a signed integer as its
+64-bit two's complement, an unsigned one as it is, an `f32` or `f64` as its
 bits, the upper half 0 for an `f32`. The program prints the times of the frames
 and then `d` as a decimal number. The expected ones are in
 [checksums.txt](checksums.txt).
@@ -90,9 +90,9 @@ with them, and each lookup, each answer, each rectangle and each pixel.
 
 It replays the lists of messages for the test of [`orders`](orders.md) and
 compares the recorded rectangles of [`sprites`](sprites.md). Both scripts run
-for every change of this repository, with GCC and Clang on Linux and with Clang
-on a Mac, and once more on Linux with a stop at undefined behavior and wrong use
-of memory.
+for every pull request and every push to `main`, with GCC and Clang on Linux and
+with Clang on a Mac, and once more on Linux with a stop at undefined behavior
+and wrong use of memory.
 
 Each checksum was found by two programs written separately: the reference
 program and one in Chidoli, for `orders` one in a scripting language that checks

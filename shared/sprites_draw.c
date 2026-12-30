@@ -15,7 +15,8 @@ static void record(const struct Rect *rects, int64_t count) {
         file = name ? fopen(name, "wb") : NULL;
     }
     _Static_assert(sizeof *rects == 20, "no padding");
-    if (!file || count < 0 || fwrite(&count, sizeof count, 1, file) != 1 ||
+    // The count of the workload, so that a wrong one never reads beyond the list.
+    if (!file || count != 64000 || fwrite(&count, sizeof count, 1, file) != 1 ||
         fwrite(rects, sizeof *rects, (size_t)count, file) != (size_t)count || fflush(file)) {
         fputs("the list of rectangles cannot be recorded\n", stderr);
         exit(1);

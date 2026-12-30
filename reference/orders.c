@@ -4,8 +4,13 @@
 //                        each a line with the state and a digest of all orders
 //   states LIST A B      writes the complete state after each of the messages A to
 //                        B, counted from 1
+//   verify LIST          compares complete states, field by field: a wrong message must
+//                        leave the state as it was, and a second book that gets
+//                        only the right messages must give the same answers and
+//                        states; prints the numbers of messages and wrong ones
 //   right LIST           prints the list without the wrong messages
-//   messages SEED N      prints the messages of the first N frames for a seed
+//   messages SEED N      prints the messages of the first N frames for a seed, then
+//                        some that empty a part of the book and fill it completely
 //
 // The form of a list and of the output is in workloads/orders.md. "-" as LIST is
 // the standard input.
@@ -17,7 +22,8 @@ struct Order { int64_t number, price, amount; };
 // The orders stand in one array by rising number and are searched from its start. Before each
 // message the whole book is copied, and a wrong message gets the copy back.
 struct Book { struct Order orders[CAPACITY]; int64_t count, cash, traded, accepted; };
-static struct Book book, before;
+static struct Book books[2], before;
+static struct Book *book = &books[0]; // the other one is for `verify` only
 static struct Orders *source;
 static struct Message messages[ORDERS_MESSAGES];
 static struct Part parts[ORDERS_MESSAGES * ORDERS_PARTS_MAX];
@@ -30,19 +36,19 @@ static void setup(void) {
 }
 
 static struct Order *find(int64_t number) {
-    for (int64_t i = 0; i < book.count; i++) {
-        if (book.orders[i].number == number) return &book.orders[i];
+    for (int64_t i = 0; i < book->count; i++) {
+        if (book->orders[i].number == number) return &book->orders[i];
     }
     return NULL;
 }
 static void drop(struct Order *o) {
-    struct Order *end = book.orders + book.count--;
+    struct Order *end = book->orders + book->count--;
     memmove(o, o + 1, (size_t)(end - o - 1) * sizeof *o);
 }
 static void insert(struct Order o) {
-    int64_t i = book.count++;
-    for (; i > 0 && book.orders[i - 1].number > o.number; i--) book.orders[i] = book.orders[i - 1];
-    book.orders[i] = o;
+    int64_t i = book->count++;
+    for (; i > 0 && book->orders[i - 1].number > o.number; i--) book->orders[i] = book->orders[i - 1];
+    book->orders[i] = o;
 }
 
 // 0, or the reason why the part is wrong.
@@ -50,9 +56,9 @@ static int64_t fill(int64_t number, int64_t amount) {
     struct Order *o = find(number);
     int64_t cost;
     if (!o) return UNKNOWN;
-    if (__builtin_mul_overflow(o->price, amount, &cost) || __builtin_add_overflow(book.cash, cost, &book.cash)) return TOO_LARGE;
+    if (__builtin_mul_overflow(o->price, amount, &cost) || __builtin_add_overflow(book->cash, cost, &book->cash)) return TOO_LARGE;
     if (amount > o->amount) return TOO_MUCH;
-    book.traded += amount;
+    book->traded += amount;
     o->amount -= amount;
     if (o->amount == 0) drop(o);
     return 0;
@@ -65,7 +71,7 @@ static int64_t handle(struct Message m) {
     switch (m.kind) {
     case ORDERS_ADD:
         if (find(m.number)) return EXISTS;
-        if (book.count == CAPACITY) return FULL;
+        if (book->count == CAPACITY) return FULL;
         insert((struct Order){m.number, m.price, m.amount});
         return m.amount * 8;
     case ORDERS_FILL:
@@ -90,10 +96,10 @@ static int64_t handle(struct Message m) {
 
 // Handles one message completely.
 static int64_t step(struct Message m) {
-    before = book;
+    before = *book;
     int64_t answer = handle(m);
-    if (answer < 8) book = before;
-    else book.accepted++;
+    if (answer < 8) *book = before;
+    else book->accepted++;
     return answer;
 }
 
@@ -107,15 +113,15 @@ static void frame(int64_t number) {
         answers = answers * 31 + (uint64_t)answer;
     }
     put_u64(answers);
-    put_i64(book.accepted);
-    put_i64(book.cash);
-    put_i64(book.traded);
-    put_i64(book.count);
+    put_i64(book->accepted);
+    put_i64(book->cash);
+    put_i64(book->traded);
+    put_i64(book->count);
 }
 
 static void state(void) {
-    if (orders_count(source) != book.count) exit(1);
-    for (int64_t i = 0; i < book.count; i++) {
+    if (orders_count(source) != book->count) exit(1);
+    for (int64_t i = 0; i < book->count; i++) {
         struct Order *o = find(orders_number(source, i));
         if (!o) exit(1);
         put_i64(o->number);
@@ -125,16 +131,25 @@ static void state(void) {
 }
 
 static void put_book(void) {
-    put_i64(book.accepted);
-    put_i64(book.cash);
-    put_i64(book.traded);
-    put_i64(book.count);
-    put_i64(CAPACITY - book.count);
-    for (int64_t i = 0; i < book.count; i++) {
-        put_i64(book.orders[i].number);
-        put_i64(book.orders[i].price);
-        put_i64(book.orders[i].amount);
+    put_i64(book->accepted);
+    put_i64(book->cash);
+    put_i64(book->traded);
+    put_i64(book->count);
+    put_i64(CAPACITY - book->count);
+    for (int64_t i = 0; i < book->count; i++) {
+        put_i64(book->orders[i].number);
+        put_i64(book->orders[i].price);
+        put_i64(book->orders[i].amount);
     }
+}
+
+static int same_book(const struct Book *a, const struct Book *b) {
+    if (a->count != b->count || a->cash != b->cash || a->traded != b->traded || a->accepted != b->accepted) return 0;
+    for (int64_t i = 0; i < a->count; i++) {
+        const struct Order *x = &a->orders[i], *y = &b->orders[i];
+        if (x->number != y->number || x->price != y->price || x->amount != y->amount) return 0;
+    }
+    return 1;
 }
 
 static void print_message(struct Message m) {
@@ -216,18 +231,25 @@ static int read_message(FILE *f, struct Message *m) {
 static int extra(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
     if (argc == 4 && strcmp(what, "messages") == 0) {
+        int64_t highest = 0;
         source = orders_open(CAPACITY, number_of(argv[2], 1000000000));
         if (!source) return 1;
         for (int64_t n = number_of(argv[3], 1000000); n > 0; n--) {
             orders_frame(source, messages, parts);
-            for (int64_t i = 0; i < ORDERS_MESSAGES; i++) print_message(messages[i]);
+            for (int64_t i = 0; i < ORDERS_MESSAGES; i++) {
+                print_message(messages[i]);
+                if (step(messages[i]) >= 8 && messages[i].kind == ORDERS_ADD) highest = messages[i].number;
+            }
         }
+        for (int64_t n = book->count / 4; n > 0; n--) print_message((struct Message){ORDERS_CANCEL, book->orders[n * 3].number, 0, 0});
+        for (int64_t n = CAPACITY - book->count + book->count / 4; n > 0; n--) print_message((struct Message){ORDERS_ADD, ++highest, 100, 100});
         return 0;
     }
     int replay = argc == 3 && strcmp(what, "replay") == 0;
     int right = argc == 3 && strcmp(what, "right") == 0;
     int states = argc == 5 && strcmp(what, "states") == 0;
-    if (!replay && !right && !states) return -1;
+    int verify = argc == 3 && strcmp(what, "verify") == 0;
+    if (!replay && !right && !states && !verify) return -1;
     int64_t from = states ? number_of(argv[3], INT64_MAX) : 0, to = states ? number_of(argv[4], INT64_MAX) : 0;
     FILE *f = strcmp(argv[2], "-") == 0 ? stdin : fopen(argv[2], "r");
     if (!f) {
@@ -235,13 +257,31 @@ static int extra(int argc, char **argv) {
         return 1;
     }
     struct Message m;
-    for (int64_t i = 1; read_message(f, &m); i++) {
+    int64_t i = 1, wrong = 0;
+    static struct Book kept;
+    for (; read_message(f, &m); i++) {
+        if (verify) kept = *book;
         int64_t answer = step(m);
-        if (replay) {
+        if (verify) {
+            const char *error = NULL;
+            if (answer < 8) {
+                wrong++;
+                if (!same_book(book, &kept)) error = "is wrong and changed the book";
+            } else {
+                book = &books[1];
+                if (step(m) != answer) error = "has another answer without the wrong messages before";
+                book = &books[0];
+            }
+            if (!error && !same_book(&books[0], &books[1])) error = "leaves another state without the wrong messages before";
+            if (error) {
+                printf("message %" PRId64 " %s\n", i, error);
+                return 1;
+            }
+        } else if (replay) {
             digest = UINT64_C(14695981039346656037);
             put_book();
             printf("%" PRId64 " %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64 " %" PRIu64 "\n", i, answer,
-                   book.accepted, book.cash, book.traded, book.count, CAPACITY - book.count, digest);
+                   book->accepted, book->cash, book->traded, book->count, CAPACITY - book->count, digest);
         } else if (right) {
             if (answer >= 8) print_message(m);
         } else if (i >= from && i <= to) {
@@ -250,5 +290,6 @@ static int extra(int argc, char **argv) {
             put_book();
         }
     }
+    if (verify) printf("%" PRId64 " %" PRId64 "\n", i - 1, wrong);
     return 0;
 }

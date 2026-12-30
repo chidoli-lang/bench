@@ -1,17 +1,17 @@
-form                 places   used least  most  place missing false
-random, least of 20    2^17  69804   710   838     92     85     97
-random, median         2^17  69975   716   852    100    103    100
-random, most of 20     2^17  70165   724   883    109    111    102
-r, r: lowest bits      2^17  70007   693   845    107    107    100
-h, h: highest bits     2^17  70086     -     -      -      -      -
-not used: h, h lowest  2^17  51371   719   851    102     94    101
-not used: h, r lowest  2^17  70007   719   851  12800  12800   1227
-not used: r, r highest 2^17  51178     -     -      -      -      -
-random, least of 20    2^18  82958   710   838     88     71     97
-random, median         2^18  83130   716   852    100     99    100
-random, most of 20     2^18  83325   724   883    108    130    103
-r, r: lowest bits      2^18  83090   693   845    110    111     99
-h, h: highest bits     2^18  83319     -     -      -      -      -
-not used: h, h lowest  2^18  69971   719   851    103     91    101
-not used: h, r lowest  2^18  83090   719   851  12800  12800   1270
-not used: r, r highest 2^18  69797     -     -      -      -      -
+form                   size   places   rarest  commonest  place  missing    false  within the limits
+random, least of 20    2^17  69804.0    710.0    838.0       92       85       97
+random, median         2^17  69971.0    715.5    852.0       99      103      100
+random, most of 20     2^17  70165.0    724.0    883.0      109      111      102
+r, r: lowest bits      2^17  70007.0    693.0    845.0      107      107      100  yes
+h, h: highest bits     2^17  70086.0        -        -        -        -        -  yes
+not used: h, h lowest  2^17  51371.0    719.0    851.0      102       94      101  no
+not used: h, r lowest  2^17  70007.0    719.0    851.0    12800    12800     1227  no
+not used: r, r highest 2^17  51178.0        -        -        -        -        -  no
+random, least of 20    2^18  82958.0    710.0    838.0       88       71       97
+random, median         2^18  83129.0    715.5    852.0       99       99      100
+random, most of 20     2^18  83325.0    724.0    883.0      108      130      103
+r, r: lowest bits      2^18  83090.0    693.0    845.0      110      111       99  yes
+h, h: highest bits     2^18  83319.0        -        -        -        -        -  yes
+not used: h, h lowest  2^18  69971.0    719.0    851.0      103       91      101  no
+not used: h, r lowest  2^18  83090.0    719.0    851.0    12800    12800     1270  no
+not used: r, r highest 2^18  69797.0        -        -        -        -        -  no

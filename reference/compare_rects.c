@@ -48,8 +48,8 @@ int main(int argc, char **argv) {
         }
     }
     for (int i = 0; i < 2; i++) {
-        if (fgetc(f[i]) != EOF) {
-            printf("%s: more than %d frames\n", i == 0 ? "reference" : "program", FRAMES);
+        if (fgetc(f[i]) != EOF || ferror(f[i])) {
+            printf("%s: more than %d frames, or an error\n", i == 0 ? "reference" : "program", FRAMES);
             return 1;
         }
     }

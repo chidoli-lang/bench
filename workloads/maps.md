@@ -65,12 +65,13 @@ Both halves of the 64 bits are the same, so a map that combines the halves with
 map uses, for the place and for a mark if it has one, with the place in the
 source of the library, and which form it gets.
 
-How many different places the 100,000 keys get, beside random numbers:
+How many different places the 100,000 keys get, beside the median of random
+numbers made 20 times:
 
 | Places | Random | Lowest bits of `r` | Highest bits of `h` | Lowest bits of `h` | Highest bits of `r` |
 | --- | --- | --- | --- | --- | --- |
-| 2^17 | 69,953 | 70,007 | 70,086 | 51,371 | 51,178 |
-| 2^18 | 83,123 | 83,090 | 83,319 | 69,971 | 69,797 |
+| 2^17 | 69,971 | 70,007 | 70,086 | 51,371 | 51,178 |
+| 2^18 | 83,129 | 83,090 | 83,319 | 69,971 | 69,797 |
 
 The first two pairs are what the table above gives; the last two show why it
 matters. With the remainder by 107,897, a prime number, it is 65,243 places, and
@@ -90,7 +91,7 @@ marks give (100):
 
 | 2^17 places, lowest bits, mark from the highest 7 | Rarest and commonest mark | Place | Missing | False |
 | --- | --- | --- | --- | --- |
-| random numbers, 20 times: least, median, most | 710, 716, 724 and 838, 852, 883 | 92, 100, 109 | 85, 103, 111 | 97, 100, 102 |
+| random numbers, 20 times: least, median, most | 710, 715.5, 724 and 838, 852, 883 | 92, 99, 109 | 85, 103, 111 | 97, 100, 102 |
 | `r * (2^32 + 1)` | 693 and 845 | 107 | 107 | 100 |
 | `h * 2^32 + r`, **not used** | 719 and 851 | 12,800 | 12,800 | 1,227 |
 
@@ -103,11 +104,13 @@ counted before it gets a form.
 
 **Before a program of the second table is measured**, all of this is counted
 with the number of places, the bits and the size of the groups of its own map,
-and published. The form is good enough if it uses at least 99% of the places
-that random numbers use (median of 20), and if none of the three rates is more
-than 1.25 times that of random numbers. Otherwise the map gets another form,
-which is written here, or no row. Like the other limits of METHOD.md, these two
-are settled before the review begins.
+and published. The form is good enough if, compared with the median of random
+numbers made 20 times, it uses at least 99% of the places, no mark is rarer than
+0.9 times or commoner than 1.1 times, and none of the three rates is more than
+1.25 times as high. Otherwise the map gets another form, which is written here,
+or no row. `reference/maps_hash_quality.c` fails if a form of the table above
+misses one of these limits. Like the other limits of METHOD.md, these are
+settled before the review begins.
 
 **Test.** The checksum does not depend on the hash function, so each program of
 the second table is tested alone: the function that it gives to its map, or the
