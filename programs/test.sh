@@ -43,6 +43,7 @@ done
 case $W in
 particles_columns) echo 9223372036853775808 9223372036853775809 ;; # 999,999 + bias, the last i
 spawn) echo 7370519323 7370519324 ;; # the first step of rng: (987654321 + bias) * 1103515245 + 12345
+particles_lanes) echo 8111360065 8111360066 ;; # the first step of rng: (246813579 + bias) * 1103515245 + 12345
 maps*) echo 4294767299 4294767300 ;; # u32(i + bias) of the last key that is not there
 *) echo "no largest bias for $W" >&2; exit 2 ;;
 esac >"$T/limits"

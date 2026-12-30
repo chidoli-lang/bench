@@ -1,7 +1,8 @@
 # The programs
 
 One directory per workload, with one main file per language. So far there are
-[`particles_columns`](particles_columns), [`spawn`](spawn) and `maps`, whose two
+[`particles_columns`](particles_columns), [`spawn`](spawn),
+[`particles_lanes`](particles_lanes) and `maps`, whose two
 tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
 measured with them**, and the 28 days for proposals have not begun; comments are
 welcome now.
@@ -64,7 +65,7 @@ is the measured one. `test.sh` also tests that
 - with the largest `bias` that the workload allows each program runs to the end, and
   with one more those of the class "same checks" stop with a message about an
   overflow. In `particles_columns` it is `i + bias` of the last `i` that no longer
-  fits, in `spawn` the first step of `rng`, and in `maps` the `u32` of the last key that
+  fits, in `spawn` and `particles_lanes` the first step of `rng`, and in `maps` the `u32` of the last key that
   is not there.
 
 ## Who makes the checks in `particles_columns`
@@ -192,6 +193,40 @@ and without checks it would write past the room instead of growing.
 | Rust | option, as above; the conversion to `u32` by the library: `try_from` | language | library |
 | Zig | option, as above | option, as above | library |
 | Odin | by hand: `run.add`, `run.mul`, `run.to_u32` | language | library, or by hand: `table.odin` |
+
+## The lanes of `particles_lanes`
+
+All programs do eight particles at once, load and store by columns, and do the last
+three one by one. They always write both velocities, with the sign changed where the
+particle touches a post.
+
+| Language | Eight `f32` | Where from |
+| --- | --- | --- |
+| Chidoli | `f32x8`, `load8`, `store8`, `select` | language |
+| C, C++ | `__attribute__((vector_size(32)))`, in `lanes.h` | GCC and Clang; the same source for both, and for both processors |
+| Rust | `lanes.rs`: `__m256`, or two `float32x4_t` on the Mac | functions for each processor in the library (`std::arch`) |
+| Zig | `@Vector(8, f32)` | language |
+| Odin | `simd.f32x8` | language and library |
+
+C and C++ have no such types in their stable standards; those of `<experimental/simd>`
+in C++ are experimental, and not whole in every library. The types of Rust, `std::simd`, are not in
+its stable version. So these use what their compilers offer, as METHOD.md says.
+
+On x86-64 every compiler makes instructions for eight numbers at once, but for Chidoli:
+v0.4.0 builds an `f32x8` from two vectors of four, so its program has only
+instructions for four. That is how this version is, and it is not changed for the
+comparison. On the Mac no instruction takes more than four.
+
+| Language | Integer overflow | Bounds of a load or store of eight | Bounds of one element |
+| --- | --- | --- | --- |
+| Chidoli | language | language | language |
+| C | by hand: `add`, `mul` | by hand: `at_lanes` | by hand: `at` |
+| C++ | by hand: `add`, `mul` | by hand: `at_lanes` | option, for `[]`, as above |
+| Rust | option, as above | library: `as_chunks_mut` gives arrays of eight, so no index is needed | language |
+| Zig | option, as above | option, as above | option, as above |
+| Odin | by hand: `run.add`, `run.mul` | language: the slice of eight elements | language |
+
+The counter of the loop stays below the number of particles plus 8.
 
 **Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index

@@ -35,6 +35,11 @@ static inline int64_t at(int64_t i, int64_t n) {
     if (i < 0 || i >= n) stop("index outside");
     return i;
 }
+// The same for `lanes` elements from i on, which are read or written at once.
+static inline int64_t at_lanes(int64_t i, int64_t lanes, int64_t n) {
+    if (i < 0 || n < lanes || i > n - lanes) stop("index outside");
+    return i;
+}
 #else
 static inline int64_t add(int64_t a, int64_t b) { return a + b; }
 static inline int64_t mul(int64_t a, int64_t b) { return a * b; }
@@ -42,6 +47,10 @@ static inline uint32_t add_u32(uint32_t a, uint32_t b) { return a + b; }
 static inline uint32_t to_u32(int64_t a) { return (uint32_t)a; }
 static inline int64_t at(int64_t i, int64_t n) {
     (void)n;
+    return i;
+}
+static inline int64_t at_lanes(int64_t i, int64_t lanes, int64_t n) {
+    (void)lanes, (void)n;
     return i;
 }
 #endif
