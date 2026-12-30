@@ -67,7 +67,7 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 | Measure | How |
 | --- | --- |
 | Speed | the time of each frame: median and 99th percentile |
-| Memory | largest resident memory of the process, in bytes, as the system reports it at its end (`getrusage`) |
+| Memory | largest resident memory of the process: `ru_maxrss` of `getrusage` at its end, turned into bytes (Linux gives units of 1,024 bytes, the Mac gives bytes) |
 | Compile time | without a cache of the program; and after a change of one constant in the main file |
 | Size | the stripped executable, and what it links dynamically |
 | Amount of code | tokens after the usual formatter; for information |
@@ -85,9 +85,10 @@ Reading the clock is the same call in every language, and its cost is reported.
    the two in the middle. The 99th percentile of 1,000 frames is the 990th in
    rising order.
 4. Before the programs of a round, a fixed C program runs for about a second. It
-   is a control, not an entry. Its medians must stay within 3% of its own median
-   from the test of the machine in the next section, so that a slow decline over
-   all rounds shows too.
+   is a control, not an entry. Its median in every round must lie within 3% of
+   the reference, so that a slow decline over all rounds shows too. The
+   reference is the median of its ten medians with the second program running,
+   at the pause accepted in the test of the machine (next section).
 5. Two programs count as told apart only if their figures differ by more than 5%
    of the smaller one **and** the same one is faster in each of the ten rounds.
    Otherwise the page says that this method does not tell them apart. That does
@@ -146,14 +147,17 @@ its cause unknown.
 
 - a reported count or duration of slowing down grows, or the warning of the Mac
   appears;
-- the median clock rate is more than 5% below the median of the ten medians of
-  the same program. Each program is compared with itself, since some
-  instructions lower the clock rate by their nature; that is part of the result.
+- the median clock rate is more than 5% below the median of all recorded run
+  medians of the same program in this attempt. Each program is compared with
+  itself, since some instructions lower the clock rate by their nature; that is
+  part of the result.
 
-A run needs at least five samples in its measured frames. With fewer, the clock
-rate of that run is "not recorded". If that happens to more than one run in ten,
-the attempt counts as unsteady. The page shows for each program the clock rate
-and the temperature, lowest, median and highest.
+Where the clock rate is available, a run needs at least five samples of it in
+its measured frames. With fewer, the clock rate of that run is "not recorded",
+and a program with fewer than nine recorded runs makes the attempt unsteady.
+Where it is not available, neither rule about the clock rate applies. The page
+shows for each program the clock rate and the temperature, lowest, median and
+highest.
 
 **Test of the machine.** Reading these values must not change the figures.
 Before each measurement the control runs ten times with and ten times without
@@ -383,9 +387,9 @@ The page says that this workload compares maps, not one algorithm. The rules:
 - Ten rounds, each with all programs in a new random order. One round before
   them is not counted. Shown are the median, the lowest and the highest.
 - Every build may use all cores.
-- A fixed C file is built before the programs of each round as a control. If its
-  times differ by more than 10% between the slowest and the fastest round, the
-  attempt is unsteady, and the rule on which attempt counts holds here too.
+- A fixed C file is built before the programs of each round as a control. If the
+  slowest of its ten builds takes more than 1.10 times as long as the fastest,
+  the attempt is unsteady, and the rule on which attempt counts holds here too.
 
 ### 6. How size and code are counted
 
