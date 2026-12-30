@@ -53,6 +53,14 @@ message, not an error of the program.
 So is how it finds an order, as long as it holds the orders in containers that
 follow rule 1.
 
+**Inside a map** that a program writes by hand two operations wrap on purpose, and no others:
+
+- The product of the hash function is taken modulo 2^64: the number of the order as a `u64`
+  times a constant `u64`. The place is given by its highest bits.
+- The distance from one place to another is their difference as `u32`, modulo 2^32, and of it
+  the lowest bits: `(a - b) & mask`. The number of places is a power of two, 2^k with k at most
+  31, and `mask` is 2^k - 1, so this is the difference modulo the number of places.
+
 **Results of a frame:** `answers`, `accepted`, `cash`, `traded` and the number
 of open orders. `answers` is a `u64` that begins each frame with 0, and for each
 answer `a` in order `answers = (answers *w 31) +w u64(a)`. The others are the
@@ -89,9 +97,10 @@ The digest begins anew for each message and is made as in the [common
 part](README.md), from the same values as in `states` but without the answer. So
 the state after every message of a long list can be compared by it, and `states`
 shows all orders where a digest differs, or for a complete comparison
-everywhere. A program under test prints the same. The order in which it lists
-its orders and its handles are not in there; the test compares those with its
-own before the message.
+everywhere. The order in which a program lists its orders and its handles are not
+in there; the test compares those with its own before the message. The test of the
+programs ([`programs/common/book_steps.c`](../programs/common/book_steps.c)) has
+the reference program inside and reads the same lists.
 
 `reference/check.sh` makes these lists and replays them:
 

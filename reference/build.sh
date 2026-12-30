@@ -32,12 +32,19 @@ one particles_lanes particles_lanes & pids="$pids $!"
 one sprites sprites shared/sprites_draw.c & pids="$pids $!"
 one orders_64 orders -DCAPACITY=64 shared/orders_messages.c & pids="$pids $!"
 one orders_4096 orders -DCAPACITY=4096 shared/orders_messages.c & pids="$pids $!"
+for size in 64 4096; do # for reference/check.sh, which compares them with the two above
+    one orders_${size}_quick orders -DCAPACITY=$size -DORDERS_QUICK shared/orders_messages.c & pids="$pids $!"
+done
 hash maps_hash & pids="$pids $!"
 hash maps_hash_quality & pids="$pids $!"
 tools & pids="$pids $!"
 bad=0
 for p in $pids; do wait "$p" || bad=1; done
 [ $bad = 0 ] || { echo 'a program was not built or failed' >&2; exit 1; }
+for size in 64 4096; do
+    [ "$(cut -d ' ' -f 2 $O/print/orders_$size)" = "$(cut -d ' ' -f 2 $O/print/orders_${size}_quick)" ] || { echo "orders_$size: the quick form differs" >&2; exit 1; }
+    rm $O/print/orders_${size}_quick
+done
 cat $O/print/* >$O/checksums.txt || exit 1
 diff workloads/checksums.txt $O/checksums.txt || bad=1
 diff workloads/maps_hash.txt $O/maps_hash.txt || bad=1

@@ -1,0 +1,106 @@
+// The book and the handling of messages, for the measured program and for its test.
+pub struct Message {
+    kind: i64
+    number: i64
+    price: i64
+    amount: i64
+}
+
+pub struct Part {
+    number: i64
+    amount: i64
+}
+
+pub struct Order {
+    price: i64
+    amount: i64
+}
+
+pub struct Book {
+    capacity: i64
+    cash: i64
+    traded: i64
+    accepted: i64
+}
+
+let exists: i64 = 1
+let full: i64 = 2
+let unknown: i64 = 3
+let too_large: i64 = 4
+let too_much: i64 = 5
+
+fn fill(book: mut Book, orders: mut Map[i64, Order], number: i64, amount: i64) -> Result[i64, i64] {
+    var order = ok_or(get(orders, number), unknown)?
+    let cost = ok_or(checked_mul(order.price, amount), too_large)?
+    book.cash = ok_or(checked_add(book.cash, cost), too_large)?
+    if amount > order.amount {
+        return Err(too_much)
+    }
+    book.traded += amount
+    order.amount -= amount
+    if order.amount == 0 {
+        let gone = remove(mut orders, number)
+    } else {
+        let old = put(mut orders, number, order)
+    }
+    return Ok(amount)
+}
+
+fn change(book: mut Book, orders: mut Map[i64, Order], m: Message, parts: ref []Part) -> Result[i64, i64] {
+    book.accepted += 1
+    if m.kind == 0 {
+        if orders.keys.len == book.capacity {
+            match get(orders, m.number) {
+                Some(order) {
+                    return Err(exists)
+                }
+                None {
+                    return Err(full)
+                }
+            }
+        }
+        match put(mut orders, m.number, Order{price: m.price, amount: m.amount}) {
+            Some(old) {
+                return Err(exists)
+            }
+            None {
+                return Ok(m.amount)
+            }
+        }
+    }
+    if m.kind == 1 {
+        return fill(mut book, mut orders, m.number, m.amount)
+    }
+    if m.kind == 2 {
+        let order = ok_or(remove(mut orders, m.number), unknown)?
+        return Ok(order.amount)
+    }
+    assert(m.kind == 3)
+    var total: i64 = 0
+    for i in m.number..(m.number + m.amount) {
+        total += fill(mut book, mut orders, parts[i].number, parts[i].amount)?
+    }
+    return Ok(total)
+}
+
+// The answer: 8 times the amount, or the reason why the message is wrong. A wrong message
+// can leave the book half changed; the attempt then puts everything back.
+pub fn handle(room: mut Arena, book: mut Book, orders: mut Map[i64, Order], m: Message, parts: ref []Part) -> i64 {
+    match attempt(mut room, change(mut book, mut orders, m, parts)) {
+        Ok(result) {
+            match result {
+                Ok(amount) {
+                    return amount * 8
+                }
+                Err(why) {
+                    return why
+                }
+            }
+        }
+        Err(stop) {
+            // No message in the limits of the page gets here.
+            assert(false)
+            return 0
+        }
+    }
+}

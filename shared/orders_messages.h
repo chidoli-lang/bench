@@ -22,7 +22,8 @@ struct Part {
 };
 struct Orders;
 
-// capacity: orders that the book has room for, 64 or 4096. bias: 0 (see workloads/README.md).
+// capacity: orders that the book has room for, 64 or 4096. bias: 0 (see workloads/README.md),
+// at most 8165336179.
 struct Orders *orders_open(int64_t capacity, int64_t bias); // NULL if refused
 // Writes ORDERS_MESSAGES messages and at most ORDERS_MESSAGES * ORDERS_PARTS_MAX parts.
 void orders_frame(struct Orders *o, struct Message *messages, struct Part *parts);

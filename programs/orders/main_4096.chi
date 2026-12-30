@@ -1,0 +1,5 @@
+import play
+
+fn main() {
+    play.play(4096)
+}

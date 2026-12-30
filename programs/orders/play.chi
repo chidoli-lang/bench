@@ -1,0 +1,102 @@
+import book
+
+let frames: i64 = 1050
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_i64" fn bench_put_i64(v: i64)
+
+extern "bench_finish" fn bench_finish()
+
+resource Source
+
+extern "orders_open" fn open_source(capacity: i64, bias: i64) -> Option[Source]
+
+extern "orders_frame" fn next_frame(source: mut Source, messages: mut [1000]book.Message, parts: mut [8000]book.Part)
+
+extern "orders_count" fn count_open(source: ref Source) -> i64
+
+extern "orders_number" fn number_open(source: ref Source, i: i64) -> i64
+
+extern "orders_close" fn close_source(source: move Source)
+
+struct Results {
+    answers: i64
+    accepted: i64
+    cash: i64
+    traded: i64
+    open: i64
+}
+
+fn step(room: mut Arena, b: mut book.Book, orders: mut Map[i64, book.Order], messages: ref []book.Message, parts: ref []book.Part) -> Results {
+    var answers: i64 = 0
+    for i in 0..messages.len {
+        answers = wrapping_add(wrapping_mul(answers, 31), book.handle(mut room, mut b, mut orders, messages[i], parts))
+    }
+    return Results{answers: answers, accepted: b.accepted, cash: b.cash, traded: b.traded, open: orders.keys.len}
+}
+
+fn put_state(orders: ref Map[i64, book.Order], source: ref Source) {
+    let count = count_open(source)
+    assert(count == orders.keys.len)
+    for i in 0..count {
+        let number = number_open(source, i)
+        match get(orders, number) {
+            Some(order) {
+                bench_put_i64(number)
+                bench_put_i64(order.price)
+                bench_put_i64(order.amount)
+            }
+            None {
+                assert(false)
+            }
+        }
+    }
+}
+
+fn run(source: mut Source, capacity: i64) {
+    var messages: [1000]book.Message = zeroed()
+    var parts: [8000]book.Part = zeroed()
+    var results: [frames]Results = zeroed()
+    // The map, and the copy of it and of the book that each attempt makes.
+    arena storage(capacity * 32) {
+        arena room(capacity * 32 + 72) {
+            var b = book.Book{capacity: capacity, cash: 0, traded: 0, accepted: 0}
+            var orders: Map[i64, book.Order] = alloc_map(mut storage, capacity)
+            for frame in 0..frames {
+                next_frame(mut source, mut messages, mut parts)
+                bench_start(frame)
+                results[frame] = step(mut room, mut b, mut orders, messages, parts)
+                let due = i64(bench_stop())
+                if due != 0 {
+                    for r in (frame + 1 - due)..(frame + 1) {
+                        bench_put_i64(results[r].answers)
+                        bench_put_i64(results[r].accepted)
+                        bench_put_i64(results[r].cash)
+                        bench_put_i64(results[r].traded)
+                        bench_put_i64(results[r].open)
+                    }
+                    put_state(orders, source)
+                }
+            }
+        }
+    }
+}
+
+pub fn play(capacity: i64) {
+    match open_source(capacity, bench_bias()) {
+        Some(opened) {
+            var source = move opened
+            defer close_source(move source)
+            run(mut source, capacity)
+        }
+        None {
+            assert(false)
+        }
+    }
+    bench_finish()
+}

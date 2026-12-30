@@ -18,7 +18,7 @@ static inline int64_t add(int64_t a, int64_t b) {
 }
 static inline int64_t mul(int64_t a, int64_t b) {
     int64_t r;
-    if (__builtin_mul_overflow(a, b, &r)) stop("integer overflow");
+    if (__builtin_mul_overflow(a, b, &r)) stop("integer overflow in a multiplication");
     return r;
 }
 static inline uint32_t add_u32(uint32_t a, uint32_t b) {

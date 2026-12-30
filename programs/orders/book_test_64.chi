@@ -1,0 +1,5 @@
+import steps
+
+fn main() {
+    steps.play(64)
+}

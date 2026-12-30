@@ -10,4 +10,5 @@ them before anything is published: [METHOD.md](METHOD.md). Open an issue if one
 of them is unfair to a language. What the programs do is described in
 [workloads/](workloads/README.md), with a simple reference program for each in
 `reference/`. The programs to be measured are being written, in
-[programs/](programs/README.md); five of the six workloads are there.
+[programs/](programs/README.md); all six workloads are there, and some tests are
+still missing.
