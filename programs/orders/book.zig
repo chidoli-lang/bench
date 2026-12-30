@@ -76,9 +76,10 @@ pub const Book = struct {
     fn change(b: *Book, gpa: std.mem.Allocator, m: Message, parts: []const Part) (Wrong || std.mem.Allocator.Error)!i64 {
         switch (m.kind) {
             .add => {
-                if (b.orders.contains(m.number)) return error.Exists;
-                if (b.orders.count() == capacity) return error.Full;
-                try b.orders.put(gpa, m.number, .{ .price = m.price, .amount = m.amount });
+                if (b.orders.count() == capacity) return if (b.orders.contains(m.number)) error.Exists else error.Full;
+                const entry = try b.orders.getOrPut(gpa, m.number);
+                if (entry.found_existing) return error.Exists;
+                entry.value_ptr.* = .{ .price = m.price, .amount = m.amount };
                 return m.amount;
             },
             .fill => return b.fill(&.{.{ .number = m.number, .amount = m.amount }}),

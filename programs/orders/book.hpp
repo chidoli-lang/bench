@@ -37,7 +37,10 @@ class Book {
             if (o.amount == 0) used_up[used++] = p.number;
         }
         if (why) {
-            while (done-- > 0) from[done]->amount = add(from[done]->amount, parts[done].amount);
+            while (done > 0) {
+                done--;
+                from[done]->amount = add(from[done]->amount, parts[done].amount);
+            }
             return why;
         }
         cash = new_cash;
@@ -49,9 +52,8 @@ class Book {
     std::int64_t change(const Message &m, std::span<const Part> parts) {
         switch (m.kind) {
         case ORDERS_ADD:
-            if (orders.contains(m.number)) return exists;
-            if (orders.size() == CAPACITY) return full;
-            orders.emplace(m.number, Order{m.price, m.amount});
+            if (orders.size() == CAPACITY) return orders.contains(m.number) ? exists : full;
+            if (!orders.try_emplace(m.number, Order{m.price, m.amount}).second) return exists;
             return mul(m.amount, 8);
         case ORDERS_FILL: {
             const Part one[] = {{m.number, m.amount}};

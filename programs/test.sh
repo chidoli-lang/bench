@@ -100,7 +100,10 @@ if [ "$CAPACITY" ]; then
     done <"$T/lists.txt" || exit 1
     # Each program with each list is a task of its own, the longest lists first.
     sort -k 2,2nr "$T/lists.txt" | while read -r list all wrong _; do sed "s/\$/ $list $all $wrong/" "$T/names"; done >"$T/tasks" || exit 1
-    [ "$(wc -l <"$T/tasks" | tr -d ' ')" = $((7 * count)) ] || { echo "tasks are missing" >&2; exit 1; }
+    # The messages of the 1,050 frames.
+    all=$("$T/reference" messages 0 1050 2>/dev/null | head -1050000 | "$T/reference" verify -) || exit 1
+    sed "s/\$/ frames $all/" "$T/names" >"$T/frames" && cat "$T/tasks" >>"$T/frames" && mv "$T/frames" "$T/tasks" || exit 1
+    [ "$(wc -l <"$T/tasks" | tr -d ' ')" = $((8 * count)) ] || { echo "tasks are missing" >&2; exit 1; }
     cat "$T/names" >>"$T/tasks" || exit 1
 else
     cp "$T/names" "$T/tasks" || exit 1

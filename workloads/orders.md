@@ -53,6 +53,9 @@ message, not an error of the program.
 So is how it finds an order, as long as it holds the orders in containers that
 follow rule 1.
 
+**Inside a map** the hash function may wrap, and so may the distance from one place to
+another, taken with the mask of the table.
+
 **Results of a frame:** `answers`, `accepted`, `cash`, `traded` and the number
 of open orders. `answers` is a `u64` that begins each frame with 0, and for each
 answer `a` in order `answers = (answers *w 31) +w u64(a)`. The others are the

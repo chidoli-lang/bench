@@ -19,6 +19,8 @@ static int64_t draw(struct Orders *o, int64_t n) { // 0 to n - 1
 
 struct Orders *orders_open(int64_t capacity, int64_t bias) {
     if (capacity != 64 && capacity != 4096) return NULL;
+    // Above it the first step of rng overflows, and below 0 the numbers can be negative.
+    if (bias < 0 || bias > 8165336179) return NULL;
     struct Orders *o = calloc(1, sizeof *o);
     if (!o) return NULL;
     o->open = calloc((size_t)capacity, sizeof *o->open);

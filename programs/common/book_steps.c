@@ -1,17 +1,24 @@
 // Plays the list of messages in the file BOOK_LIST with two books of a program and with the
-// reference program. Book 0 gets all messages, book 1 only the right ones.
+// reference program. Book 0 gets all messages, book 1 only the right ones, and with
+// BOOK_TEST=refill also those that are refused since the book is full.
 //   - Every answer must be that of the reference program, in both books.
 //   - After every message the sums and all orders of book 0 must be those of the reference
 //     program. With 64 orders, and with 4,096 after each wrong message and at the end, they
 //     are compared field by field; after the right messages of the large book by the number
 //     of orders and a sum over all fields of all orders.
 //   - After a wrong message book 0 must list the same orders with the same fields in the
-//     same order as before it. Every number in the book must find its order, and the numbers
-//     of the message and the last 64 that left the book find what the reference program does.
+//     same order as before it. Before and after it every number in the book must find its
+//     order, and the numbers of the message and the last 256 that left the book nothing.
+//     After a right message this is asked for its numbers and the last 8 that left.
 //   - Book 1 is what book 0 would be without the wrong messages. After each of them it must
-//     hold the same as book 0, and it gives the same answers to all messages after it.
+//     hold and find the same as book 0, and it gives the same answers to all messages after it.
+//   - After the list both books get the same further messages, wrong ones too, see further().
+//     At the end every number that ever left is looked for in both.
+// With BOOK_TEST=frames the messages are those of the 1,050 frames of the workload. Every
+// answer is compared, and after each frame everything as at the end of a list.
 // With BOOK_TEST=over the only message has an amount beyond the limits of the page, so that
-// 8 times the amount does not fit. The class "same checks" must stop.
+// 8 times the amount does not fit. The class "same checks" must stop. The error output says
+// when the message was given, and when it was answered.
 #pragma GCC diagnostic ignored "-Wunused-function"
 #define ORDERS_LISTS
 #include "../../reference/orders.c"
@@ -21,22 +28,23 @@ int64_t bench_bias(void) { return 0; }
 static void reference_value(uint64_t v) { (void)v; }
 static void put_item(int64_t v) { (void)v; }
 
-enum { LEFT = 64, PLACES = 4 * CAPACITY, QUEUE = CAPACITY + LEFT + ORDERS_PARTS_MAX + 8 };
+enum { LEFT = 256, PLACES = 4 * CAPACITY };
 
 struct Step {
     int64_t number; // of STEP_FIND
     int8_t what, book, exact, unchanged;
 };
-static struct Step queue[QUEUE];
-static int64_t queued, next, played, wrong, finds;
+static struct Step *queue;
+static int64_t queued, queue_room, next, played, wrong, finds;
 static FILE *list;
-static int over, ended;
+static int over, refill, frames, ended;
+static int64_t more; // messages after the list
 
 static struct Message message;
 static int64_t want_answer;
 static struct Order lists[2][CAPACITY], *now = lists[0], *last = lists[1]; // of book 0
 static int64_t last_count, orders, answers, sums;
-static int64_t left[LEFT], left_count; // numbers that left the book
+static int64_t *left, left_count, left_room; // numbers that left the book
 static uint64_t got_sum, want_sum;
 
 static void fail(const char *what) {
@@ -48,13 +56,10 @@ static void fail(const char *what) {
 }
 
 static uint64_t mixed(struct Order o) {
-    uint64_t z = 0;
-    for (int i = 0; i < 3; i++) {
-        z = (z ^ (uint64_t)(i == 0 ? o.number : i == 1 ? o.price : o.amount)) * UINT64_C(0x9E3779B97F4A7C15);
-        z = (z ^ (z >> 32)) * UINT64_C(0xBF58476D1CE4E5B9);
-        z ^= z >> 29;
-    }
-    return z;
+    uint64_t z = (uint64_t)o.number * UINT64_C(0x9E3779B97F4A7C15);
+    z = ((z ^ z >> 32) + (uint64_t)o.price) * UINT64_C(0xBF58476D1CE4E5B9);
+    z = ((z ^ z >> 32) + (uint64_t)o.amount) * UINT64_C(0x94D049BB133111EB);
+    return z ^ z >> 29;
 }
 
 // The orders of the reference program by number, made again when they are needed.
@@ -75,12 +80,28 @@ static const struct Order **indexed(int64_t number) {
 }
 
 static void push(int what, int which, int64_t number, int exact, int unchanged) {
-    if (queued == QUEUE) exit(2);
+    if (queued == queue_room) {
+        queue_room = 2 * queue_room + 1000;
+        queue = realloc(queue, (size_t)queue_room * sizeof *queue);
+        if (!queue) exit(2);
+    }
     queue[queued++] = (struct Step){number, (int8_t)what, (int8_t)which, (int8_t)exact, (int8_t)unchanged};
 }
-static void find_all(void) {
-    for (int64_t i = 0; i < book->count; i++) push(STEP_FIND, 0, book->orders[i].number, 0, 0);
-    for (int64_t i = 0; i < left_count && i < LEFT; i++) push(STEP_FIND, 0, left[i], 0, 0);
+static void find_left(int which, int64_t most) {
+    for (int64_t i = left_count > most ? left_count - most : 0; i < left_count; i++) push(STEP_FIND, which, left[i], 0, 0);
+}
+static void find_all(int which, int64_t most_left) {
+    for (int64_t i = 0; i < book->count; i++) push(STEP_FIND, which, book->orders[i].number, 0, 0);
+    find_left(which, most_left);
+}
+static void find_numbers(int which, const int64_t *numbers, int64_t n) {
+    for (int64_t i = 0; i < n; i++) push(STEP_FIND, which, numbers[i], 0, 0);
+}
+static void all_of_both(void) {
+    for (int which = 0; which < 2; which++) {
+        push(STEP_STATE, which, 0, 1, 0);
+        find_all(which, INT64_MAX);
+    }
 }
 
 // The order in the reference program, which keeps them by rising number, or NULL.
@@ -108,6 +129,67 @@ static uint64_t named(void) {
     return sum;
 }
 
+// The next number from *number on that no open order has.
+static int64_t fresh(int64_t *number) {
+    while (ordered(*number)) ++*number;
+    return (*number)++;
+}
+
+// The messages after the list. Some orders are cancelled. Then for each n from 2 to 8, n
+// orders are added, with numbers that were used before if there are such, and one basket uses
+// all of them up; for n up to 7 it takes two parts from the first. The book is filled, and
+// refuses one order more and one that is there. 0 at the end.
+static int further(struct Message *m) {
+    enum { FREE = CAPACITY / 4 < 64 ? CAPACITY / 4 : 64 };
+    static int64_t phase, added, number = 1, new_numbers[ORDERS_PARTS_MAX];
+    if (phase == 0) {
+        if (book->count > CAPACITY - FREE) {
+            *m = (struct Message){ORDERS_CANCEL, book->orders[more * 7 % book->count].number, 0, 0};
+            return 1;
+        }
+        phase = 2;
+    }
+    if (phase <= ORDERS_PARTS_MAX) {
+        if (added == 0) number = 1;
+        if (added < phase) {
+            new_numbers[added] = fresh(&number);
+            *m = (struct Message){ORDERS_ADD, new_numbers[added++], 1, 3};
+            return 1;
+        }
+        int64_t n = 0;
+        for (int64_t i = 0; i < phase; i++) parts[n++] = (struct Part){new_numbers[i], i == 0 && phase < ORDERS_PARTS_MAX ? 1 : 3};
+        if (phase < ORDERS_PARTS_MAX) parts[n++] = (struct Part){new_numbers[0], 2};
+        *m = (struct Message){ORDERS_BASKET, 0, 0, n};
+        phase++;
+        added = 0;
+        return 1;
+    }
+    if (phase == ORDERS_PARTS_MAX + 1) {
+        *m = (struct Message){ORDERS_ADD, fresh(&number), 1, 1};
+        if (book->count == CAPACITY) phase++; // this one is refused
+        return 1;
+    }
+    *m = (struct Message){ORDERS_ADD, book->orders[CAPACITY / 2].number, 1, 1};
+    return phase++ == ORDERS_PARTS_MAX + 2;
+}
+
+// The next message of the frames; its parts go to the start of `parts`. 0 at the end.
+static int frame_message(struct Message *m) {
+    static struct Part of_frame[STEP_PARTS];
+    if (played == (int64_t)FRAMES * ORDERS_MESSAGES) return 0;
+    int64_t i = played % ORDERS_MESSAGES;
+    if (i == 0) {
+        if (played == 0) setup();
+        orders_frame(source, messages, of_frame);
+    }
+    *m = messages[i];
+    if (m->kind == ORDERS_BASKET) {
+        memcpy(parts, &of_frame[m->number], (size_t)m->amount * sizeof *parts);
+        m->number = 0;
+    }
+    return 1;
+}
+
 static void plan(void) {
     queued = next = 0;
     if (over) {
@@ -120,15 +202,19 @@ static void plan(void) {
         push(STEP_MESSAGE, 0, 1, 0, 0);
         return;
     }
-    if (!read_message(list, &message)) {
-        if (!ended++) {
-            push(STEP_STATE, 0, 0, 1, 1);
-            push(STEP_STATE, 1, 0, 1, 0);
-            find_all();
+    int after = ended || !(frames ? frame_message(&message) : read_message(list, &message));
+    if (after) {
+        if (ended == 2) return;
+        ended = 1;
+        if (!further(&message)) {
+            ended = 2;
+            all_of_both();
+            return;
         }
-        return;
+        more++;
+    } else {
+        played++;
     }
-    played++;
     int64_t numbers[ORDERS_PARTS_MAX], n = message.kind == ORDERS_BASKET ? message.amount : 1;
     for (int64_t i = 0; i < n; i++) numbers[i] = message.kind == ORDERS_BASKET ? parts[i].number : message.number;
     int there[ORDERS_PARTS_MAX];
@@ -137,18 +223,42 @@ static void plan(void) {
     want_answer = step(message);
     want_sum += named();
     int is_wrong = want_answer < 8;
+    int both = after || !is_wrong || (refill && want_answer == FULL);
+    if (is_wrong && !after) wrong++;
+    for (int64_t i = 0; i < n; i++) {
+        for (int64_t k = 0; k < i; k++) there[i] = there[i] && numbers[k] != numbers[i];
+        if (!there[i] || ordered(numbers[i])) continue;
+        if (left_count == left_room) {
+            left_room = 2 * left_room + 1000;
+            left = realloc(left, (size_t)left_room * sizeof *left);
+            if (!left) exit(2);
+        }
+        left[left_count++] = numbers[i];
+    }
+    if (frames && !after) {
+        push(STEP_MESSAGE, 0, message.number, 0, 0);
+        if (both) push(STEP_MESSAGE, 1, message.number, 0, 0);
+        if (played % ORDERS_MESSAGES == 0) {
+            for (int which = 0; which < 2; which++) {
+                push(STEP_STATE, which, 0, 1, 0);
+                find_all(which, LEFT);
+            }
+        }
+        return;
+    }
+    // A wrong message changes nothing in the reference program, so before it the same is right.
+    if (is_wrong) {
+        find_all(0, LEFT);
+        find_numbers(0, numbers, n);
+    }
     push(STEP_MESSAGE, 0, message.number, 0, 0);
     push(STEP_STATE, 0, 0, is_wrong || CAPACITY == 64, is_wrong);
-    if (is_wrong) {
-        wrong++;
-        push(STEP_STATE, 1, 0, 1, 0);
-        find_all();
-        for (int64_t i = 0; i < n; i++) push(STEP_FIND, 0, numbers[i], 0, 0);
-    } else {
-        push(STEP_MESSAGE, 1, message.number, 0, 0);
-        for (int64_t i = 0; i < n; i++) {
-            if (there[i] && !ordered(numbers[i])) left[left_count++ % LEFT] = numbers[i];
-        }
+    if (both) push(STEP_MESSAGE, 1, message.number, 0, 0);
+    if (is_wrong) push(STEP_STATE, 1, 0, 1, 0);
+    for (int which = 0; which < 2; which++) {
+        if (is_wrong) find_all(which, LEFT);
+        else find_left(which, 8);
+        find_numbers(which, numbers, n);
     }
 }
 
@@ -157,7 +267,7 @@ static void check(struct Step s) {
         if (answers != 1 || orders || sums) fail("not one answer");
     } else if (s.what == STEP_FIND) {
         finds++;
-        const struct Order *o = *indexed(s.number);
+        const struct Order *o = ordered(s.number);
         if (answers || sums || orders != (o != NULL)) fail(o ? "nothing was found" : "something was found");
         if (o && memcmp(o, now, sizeof *o)) fail("another order was found");
     } else {
@@ -184,10 +294,15 @@ static void check(struct Step s) {
 }
 
 int32_t step_next(void) {
-    if (!list && !over) {
+    static int begun;
+    if (!begun++) {
         const char *test = getenv("BOOK_TEST"), *name = getenv("BOOK_LIST");
-        over = test && strcmp(test, "over") == 0;
-        if (!over && (!name || !(list = fopen(name, "r")))) {
+        if (!test) test = "";
+        over = strcmp(test, "over") == 0;
+        refill = strcmp(test, "refill") == 0;
+        frames = strcmp(test, "frames") == 0;
+        if (*test && !over && !refill && !frames) exit(2);
+        if (!over && !frames && (!name || !(list = fopen(name, "r")))) {
             fprintf(stderr, "BOOK_LIST names no list\n");
             exit(2);
         }
@@ -203,25 +318,29 @@ int32_t step_next(void) {
     orders = answers = sums = 0;
     got_sum = 0;
     if (next == queued) {
-        printf("same: %" PRId64 " messages, %" PRId64 " wrong, %" PRId64 " numbers looked up\n", played, wrong, finds);
+        printf("same: %" PRId64 " messages, %" PRId64 " wrong, %" PRId64 " more, %" PRId64 " numbers looked up\n", played, wrong, more, finds);
         if (fflush(stdout) || ferror(stdout)) exit(1);
         return STEP_END;
     }
     return queue[next++].what;
 }
 int32_t step_book(void) { return next > 0 ? queue[next - 1].book : 0; }
-int64_t step_number(void) { return queue[next - 1].number; }
+int64_t step_number(void) { return next > 0 ? queue[next - 1].number : 0; }
 
 void step_message(struct Message *m, struct Part *out) {
+    if (over) fprintf(stderr, "given\n");
     *m = message;
     if (message.kind != ORDERS_BASKET) return;
     // At another place each time, the last one included.
-    m->number = STEP_PARTS - message.amount - played * 8 % (STEP_PARTS - 8);
+    m->number = STEP_PARTS - message.amount - (played + more) * 8 % (STEP_PARTS - 8);
     memcpy(&out[m->number], parts, (size_t)message.amount * sizeof *parts);
 }
 void step_answer(int64_t answer) {
     answers++;
-    if (over) return;
+    if (over) {
+        fprintf(stderr, "answered\n");
+        return;
+    }
     if (answer != want_answer) {
         printf("%" PRId64 " and must be %" PRId64 "\n", answer, want_answer);
         fail("another answer");

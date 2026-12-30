@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests one program; programs/test.sh calls it and says what is tested. With a list of
-# messages, the number of its messages and that of the wrong ones, it tests the book of
-# the program with this list and nothing else.
+# messages, or `frames` for those of the workload, the number of its messages and that of the
+# wrong ones, it tests the book of the program with this list and nothing else.
 cd "$(dirname "$0")/.." || exit 1
 [ $# = 2 ] || [ $# = 5 ] || { echo "use programs/test.sh" >&2; exit 2; }
 O=out/programs/$1
@@ -25,8 +25,11 @@ output() { # file, seconds that the run took, checksum
 }
 
 if [ $# = 5 ]; then
-    got=$(BOOK_LIST=$T/lists/${1#orders_}_$3 programs/limited.sh "$O/$n.book" 2>&1) || fail "$3: status $?: $got"
-    case $got in "same: $4 messages, $5 wrong, "*) ;; *) fail "$3: the messages were not compared" ;; esac
+    case $3 in frames) modes=frames ;; cases_*) modes="list refill" ;; *) modes=list ;; esac
+    for mode in $modes; do
+        got=$(BOOK_TEST=${mode#list} BOOK_LIST=$T/lists/${1#orders_}_$3 programs/limited.sh "$O/$n.book" 2>&1) || fail "$3 ($mode): status $?: $got"
+        case $got in "same: $4 messages, $5 wrong, "[1-9]*" more, "[1-9]*) ;; *) fail "$3 ($mode): the messages were not compared" ;; esac
+    done
     exit $bad
 fi
 
@@ -50,12 +53,18 @@ case $n in
 *)
     if [ "$OVER" = - ]; then
         BOOK_TEST=over programs/limited.sh "$O/$n.book" >"$T/$n.out" 2>"$T/$n.stop"
+        over_status=$?
+        grep -q '^given$' "$T/$n.stop" || fail "the message was not given"
+        ! grep -q '^answered$' "$T/$n.stop" || fail "the message was answered"
+        (exit $over_status)
     else
         BENCH_BIAS=$OVER programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"
     fi
     status=$?
     refused $status || fail "no stop at an overflow: status $status"
-    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0101|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
+    # The attempt of Chidoli's book catches the stop and writes its line.
+    case $1/$n in orders_*/chidoli_*) stop=R0101 ;; *) stop=R0104 ;; esac
+    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|$stop|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac

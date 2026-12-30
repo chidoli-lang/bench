@@ -1,6 +1,7 @@
 // The book and the handling of messages, for the measured program and for its test.
 use crate::messages::*;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 pub const CAPACITY: usize = if cfg!(capacity = "4096") { 4096 } else { 64 };
 
@@ -92,17 +93,19 @@ impl Book {
     fn change(&mut self, m: &Message, parts: &[Part]) -> Result<i64, Wrong> {
         match m.kind {
             ADD => {
-                if self.orders.contains_key(&m.number) {
-                    return Err(Wrong::Exists);
-                }
                 if self.orders.len() == CAPACITY {
-                    return Err(Wrong::Full);
+                    return Err(match self.orders.contains_key(&m.number) {
+                        true => Wrong::Exists,
+                        false => Wrong::Full,
+                    });
                 }
-                let order = Order {
+                let Entry::Vacant(place) = self.orders.entry(m.number) else {
+                    return Err(Wrong::Exists);
+                };
+                place.insert(Order {
                     price: m.price,
                     amount: m.amount,
-                };
-                self.orders.insert(m.number, order);
+                });
                 Ok(m.amount)
             }
             FILL => self.fill(&[Part {

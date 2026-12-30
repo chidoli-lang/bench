@@ -116,16 +116,18 @@ fill :: proc(b: ^Book, parts: []Part) -> (total: i64, why: Reason) {
 change :: proc(b: ^Book, m: Message, parts: []Part) -> (amount: i64, why: Reason) {
 	switch m.kind {
 	case .Add:
-		if m.number in b.orders do return 0, .Exists
-		if len(b.orders) == CAPACITY do return 0, .Full
-		if map_insert(&b.orders, m.number, Order{m.price, m.amount}) == nil do panic("no memory")
+		if len(b.orders) == CAPACITY do return 0, m.number in b.orders ? .Exists : .Full
+		_, o, added, err := map_entry(&b.orders, m.number)
+		if err != nil do panic("no memory")
+		if !added do return 0, .Exists
+		o^ = Order{m.price, m.amount}
 		return m.amount, .None
 	case .Fill:
 		return fill(b, {{m.number, m.amount}})
 	case .Cancel:
-		o, open := b.orders[m.number]
-		if !open do return 0, .Unknown
-		delete_key(&b.orders, m.number)
+		// All zero if it was not there; no open order has the amount 0.
+		_, o := delete_key(&b.orders, m.number)
+		if o.amount == 0 do return 0, .Unknown
 		return o.amount, .None
 	case .Basket:
 		return fill(b, parts[m.number:][:m.amount])

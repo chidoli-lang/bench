@@ -32,7 +32,8 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         # In parallel, since the tests of the maps and of the large book take longest.
-        workloads: [particles_columns particles_lanes spawn, sprites orders_64, orders_4096, maps, maps_same_hash]
+        # `faults` tests the tests with errors put in on purpose.
+        workloads: [particles_columns particles_lanes spawn, sprites orders_64, orders_4096, faults, maps, maps_same_hash]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -83,5 +84,8 @@ jobs:
       - run: shellcheck programs/*.sh
         if: runner.os == 'Linux'
       - run: for w in ${{ matrix.workloads }}; do programs/build.sh $w && programs/test.sh $w || exit 1; done
+        if: matrix.workloads != 'faults'
+      - run: programs/faults.sh
+        if: matrix.workloads == 'faults' && runner.os == 'Linux'
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
-        if: always()
+        if: always() && matrix.workloads != 'faults'

@@ -57,14 +57,14 @@ static inline struct Order *table_find(const struct Table *t, int64_t number) {
     return row == 0 ? NULL : &t->orders[row - 1];
 }
 
-// Adds an order whose number is not there.
-static inline void table_add(struct Table *t, struct Order o) {
+// Adds an order whose number is not there, at the free place where table_place ended.
+static inline void table_add(struct Table *t, uint32_t place, struct Order o) {
     if (t->len == t->room) {
         fprintf(stderr, "the map is full\n");
         abort();
     }
     t->orders[t->len] = o;
-    t->places[table_place(t, o.number)] = (uint32_t)++t->len;
+    t->places[place] = (uint32_t)++t->len;
 }
 
 // Copies the order to *removed. False if it was not there.
@@ -73,7 +73,8 @@ static inline bool table_remove(struct Table *t, int64_t number, struct Order *r
     if (entry == 0) return false;
     uint32_t row = entry - 1, last = (uint32_t)--t->len;
     *removed = t->orders[row];
-    // Close the hole: a number moves there if its search would come across it.
+    // Close the hole: a number moves there if its search would come across it. The
+    // distances wrap on purpose, since a search goes on at the first place after the last.
     for (uint32_t place = (hole + 1) & t->mask; t->places[place] != 0; place = (place + 1) & t->mask) {
         uint32_t home = table_home(t, t->orders[t->places[place] - 1].number);
         if (((hole - home) & t->mask) < ((place - home) & t->mask)) {

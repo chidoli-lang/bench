@@ -1,0 +1,33 @@
+# Errors put into the programs on purpose, for programs/faults.sh. In each line, with ~ between:
+# a name, the workload, the languages to build, the file, what the test must say (a regular
+# expression for grep -E), and the change for sed. The first line changes nothing.
+none~orders_64~c cpp rust zig odin chidoli~programs/orders/main.c~^all 16 programs as expected~s/^static void put_state/static  void put_state/
+c_no_undo~orders_64~c~programs/orders/book.h~other orders$~s/^            o->amount = add(o->amount, parts.*/            (void)o;/
+c_undo_one_short~orders_64~c~programs/orders/book.h~other orders$~s/while (done > 0) {/while (done > 1) {/
+c_cash_before_check~orders_64~c~programs/orders/book.h~other sums$~s/__builtin_add_overflow(cash, cost, &cash)/__builtin_add_overflow(cash, cost, \&cash) || (b->cash = cash, 0)/
+c_used_up_is_open~orders_64~c~programs/orders/book.h~another answer$~s/if (!o || o->amount == 0) why/if (!o) why/
+c_row_moved~orders_64~c~programs/orders/book.h~listed in another way than before$~s/^        return why;/        if (b->orders.len > 1) { struct Order g; table_remove(\&b->orders, b->orders.orders[0].number, \&g); table_add(\&b->orders, table_place(\&b->orders, g.number), g); } return why;/
+c_hole_left~orders_64~c~programs/orders/table.h~(nothing was found|another answer)$~s/t->places\[place\] != 0; place = (place + 1) & t->mask) {/0; place++) {/
+c_unchecked_answer~orders_64~c~programs/orders/book.h~no stop at an overflow~s/^        return mul(m.amount, 8);/        return (int64_t)((uint64_t)m.amount * 8);/
+c_full_first~orders_64~c~programs/orders/book.h~: 2 and must be 1$~s/^        if (b->orders.places\[place\] != 0) return EXISTS;/        if (b->orders.len == CAPACITY) return FULL; if (b->orders.places[place] != 0) return EXISTS;/
+c_results_swapped~orders_64~c~programs/orders/main.c~wrong times or another checksum~s/bench_put_i64(r.cash);/bench_put_i64(r.traded);/
+c_two_used_up_at_most~orders_64~c~programs/orders/book.h~(other orders|other sums|another number of orders is listed)$~s/for (int64_t i = 0; i < used; i++) {/for (int64_t i = 0; i < used \&\& i < 2; i++) {/
+c_found_after_removal~orders_64~c~programs/orders/book_test.c~something was found$~s/^            if (o) step_order(o->number, o->price, o->amount);/            static int64_t asked; if (o) step_order(o->number, o->price, o->amount); else if (++asked % 5000 == 0) step_order(step_number(), 1, 1);/
+c_room_lost~orders_64~c~programs/orders/book.h~: 2 and must be [0-9]+$~s/^        return why;/        lost++; return why;/; s/b->orders.len == CAPACITY/b->orders.len == CAPACITY - (lost > 300)/; s/^static struct Book book_new/static int64_t lost; static struct Book book_new/; s/^static int64_t fill(struct Book/static int64_t lost; static int64_t fill(struct Book/
+cpp_reasons_swapped~orders_64~cpp~programs/orders/book.hpp~: 5 and must be 4$~s/^            if (it == orders.end() || it->second.amount == 0) why = unknown;/& else if (p.amount > it->second.amount) why = too_much;/
+cpp_no_undo~orders_64~cpp~programs/orders/book.hpp~other orders$~s/= add(from\[done\]->amount, parts\[done\].amount)/= add(from[done]->amount, 0)/
+cpp_accepted_wrong~orders_64~cpp~programs/orders/book.hpp~other sums$~s/if (answer >= 8) accepted/if (answer >= 5) accepted/
+cpp_cash_wraps~orders_64~cpp~programs/orders/book.hpp~another answer$~s/__builtin_add_overflow(new_cash, cost, &new_cash))/(__builtin_add_overflow(new_cash, cost, \&new_cash), false))/
+rust_no_undo~orders_64~rust~programs/orders/book.rs~other orders$~s/order.amount += p.amount;/order.amount += 0;/
+rust_used_up_stays~orders_64~rust~programs/orders/book.rs~other sums$~s/used_up\[..used\]/used_up[..0]/
+rust_traded_before~orders_64~rust~programs/orders/book.rs~other sums$~s/^                    total += p.amount;/                    total += p.amount; self.traded += 1;/; s/self.traded += total;/self.traded += total - parts.len() as i64;/
+rust_wrong_result~orders_64~rust~programs/orders/main.rs~wrong times or another checksum~s/accepted: b.accepted,/accepted: b.accepted + 1,/
+zig_no_undo~orders_64~zig~programs/orders/book.zig~other orders$~s/^            o.amount += p.amount;/            o.amount += p.amount * 0;/
+zig_full_early~orders_64~zig~programs/orders/book.zig~: 2 and must be [0-9]+$~s/b.orders.count() == capacity)/b.orders.count() == capacity - 1)/
+zig_cash_before~orders_64~zig~programs/orders/book.zig~other sums$~s/^            if (p.amount > o.amount) return error.TooMuch;/            b.cash = cash; if (p.amount > o.amount) return error.TooMuch;/
+odin_no_undo~orders_64~odin~programs/orders/book/book.odin~other orders$~s/do o.amount = run.add(o.amount, parts\[i\].amount)/do o.amount = run.add(o.amount, parts[i].amount * 0)/
+odin_cash_before~orders_64~odin~programs/orders/book/book.odin~other sums$~s/^\t\tcash = sum$/\t\tcash = sum; b.cash = sum/
+odin_one_amount~orders_64~odin~programs/orders/book/book.odin~other orders$~s/^\t\to^ = Order{m.price, m.amount}/\t\to^ = Order{m.price, m.amount + (m.number == 1009 ? 1 : 0)}/
+chidoli_half_kept~orders_64~chidoli~programs/orders/book.chi~other (sums|orders)$~s/^        total += fill(mut book, mut orders, parts\[i\].number, parts\[i\].amount)?/        match fill(mut book, mut orders, parts[i].number, parts[i].amount) {\n            Ok(n) {\n                total += n\n            }\n            Err(why) {\n                return Ok(-why)\n            }\n        }/; s/return amount \* 8/return select(amount < 0, -amount, wrapping_mul(amount, 8))/
+chidoli_used_up_kept~orders_64~chidoli~programs/orders/book.chi~other sums$~s/if order.amount == 0 {/if order.amount < 0 {/
+chidoli_no_attempt~orders_64~chidoli~programs/orders/book.chi~other (sums|orders)$~s/match attempt(mut room, change(mut book, mut orders, m, parts)) {/let done: Result[Result[i64, i64], bool] = Ok(change(mut book, mut orders, m, parts))\n    match done {/

@@ -312,7 +312,9 @@ function. No program gives handles: an order is found by its number only.
 before anything changes. The parts of a basket take from their orders one after another; if
 one is wrong, those before it are given back. An order that is used up stays in the map with
 the amount 0, counts as not open, and is removed when all parts are right. So a wrong message
-never moves an order. `cash` and `traded` are written at the end.
+never moves an order. An `ADD` looks for its number and its place in one search, with the function of
+the library for that (`try_emplace`, `entry`, `getOrPut`, `map_entry`, and `put` in Chidoli); only a
+full book is asked first. `cash` and `traded` are written at the end.
 
 **Chidoli** has the attempt in the language, and METHOD.md names it as its way here. The
 message changes the book as if it were right, and its error puts everything back. The copy is
@@ -335,16 +337,29 @@ of the handling of messages as the measured program, and the same options. It ge
 - All orders are compared after every message: with 64 orders field by field; with 4,096 field
   by field after each wrong message and at the end of a list, and after each right one by their number
   and a sum of 64 bits over all fields of all orders.
-- After a wrong message the book must list the same orders in the same order as before it. Each
-  number in the book must find its order. The numbers of the message and the last 64 that left the
-  book must find what they find in the reference program.
+- After a wrong message the book must list the same orders in the same order as before it. Before
+  and after it each number in the book must find its order, and the numbers of the message and the last
+  256 that left the book must find what they find in the reference program. After a right message
+  this is asked for its own numbers and the last 8 that left; at the end for every number that ever left.
 - A second book gets only the right messages. It must give the same answers, and after each wrong
-  message and at the end it must hold the same orders as the first. So the first book goes on as if the
-  wrong message had not been. All lists fill the book again until an order is refused.
+  message and at the end it must hold and find the same orders as the first. So the first book goes on as
+  if the wrong message had not been.
+- The lists `cases` add, fill and cancel after each kind of wrong message until the book is full and
+  refuses one order more. They are played a second time, in which the second book gets these refused
+  orders too, so that both go on with the same messages.
+- After each list both books get the same further messages: some orders are cancelled; for each n from
+  2 to 8, n orders are added again and one basket uses all of them up, for n up to 7 with two parts for
+  the same order; then the book is filled and refuses one order more. In `limits` these baskets are
+  refused, since `cash` is full.
+- The 1,050,000 messages of the frames are played as well. Each answer is compared, not only the
+  digest of a frame, and after each frame all of both books.
 
-Of 23 errors put in on purpose with room for 64 orders, at least two in each language, all were found. Among
-them were a step of the undoing left out, a sum written before the check or changed by a refused
-message, and an order moved to another row by a wrong message.
+`programs/faults.sh` tests this test. It puts each of the 29 errors of [`faults.txt`](faults.txt) into a
+copy of the programs with room for 64 orders, at least three in each language, and requires that the test
+finds it and says what the list says: a step of the undoing left out, a sum written before the check or
+changed by a refused message, an order moved by a wrong message, a place that is lost, and others. With
+nothing changed the copy must pass. It runs for every pull request. The errors put into the other
+workloads are not in the list yet.
 
 | Language | Integer overflow of the program | An amount that does not fit | Bounds |
 | --- | --- | --- | --- |
@@ -358,9 +373,11 @@ message, and an order moved to another row by a wrong message.
 An amount that does not fit is a wrong message in both classes. Not checked by hand in C, C++ and
 Odin, since the range is certain: `amount - p.amount` after the comparison before it, the counters of
 parts, at most 8, and those of loops. Inside `table.h` the mask keeps every place in the table, and the table
-holds only numbers of rows.
+holds only numbers of rows; it has room for at most 2^30 orders, so rows, places and their sums with 1
+fit in 32 bits. Its hash function and the distance between two places wrap on purpose, as the page of
+the workload says.
 
-**Not done yet:** a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
+**Not done yet:** the errors on purpose of the other workloads in `faults.txt`; a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows

@@ -33,7 +33,8 @@ static int64_t fill(struct Book *b, const struct Part *parts, int64_t count) {
         if (o->amount == 0) used_up[at(used++, ORDERS_PARTS_MAX)] = p.number;
     }
     if (why) {
-        while (done-- > 0) {
+        while (done > 0) {
+            done--;
             struct Order *o = from[at(done, ORDERS_PARTS_MAX)];
             o->amount = add(o->amount, parts[at(done, count)].amount);
         }
@@ -50,11 +51,13 @@ static int64_t fill(struct Book *b, const struct Part *parts, int64_t count) {
 
 static int64_t change(struct Book *b, struct Message m, const struct Part *parts, int64_t parts_count) {
     struct Order o;
+    uint32_t place;
     switch (m.kind) {
     case ORDERS_ADD:
-        if (table_find(&b->orders, m.number)) return EXISTS;
+        place = table_place(&b->orders, m.number);
+        if (b->orders.places[place] != 0) return EXISTS;
         if (b->orders.len == CAPACITY) return FULL;
-        table_add(&b->orders, (struct Order){m.number, m.price, m.amount});
+        table_add(&b->orders, place, (struct Order){m.number, m.price, m.amount});
         return mul(m.amount, 8);
     case ORDERS_FILL: return fill(b, &(struct Part){m.number, m.amount}, 1);
     case ORDERS_CANCEL: return table_remove(&b->orders, m.number, &o) ? mul(o.amount, 8) : UNKNOWN;

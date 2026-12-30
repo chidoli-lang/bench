@@ -49,17 +49,24 @@ fn fill(book: mut Book, orders: mut Map[i64, Order], number: i64, amount: i64) -
 fn change(book: mut Book, orders: mut Map[i64, Order], m: Message, parts: ref []Part) -> Result[i64, i64] {
     book.accepted += 1
     if m.kind == 0 {
-        match get(orders, m.number) {
-            Some(order) {
+        if orders.keys.len == book.capacity {
+            match get(orders, m.number) {
+                Some(order) {
+                    return Err(exists)
+                }
+                None {
+                    return Err(full)
+                }
+            }
+        }
+        match put(mut orders, m.number, Order{price: m.price, amount: m.amount}) {
+            Some(old) {
                 return Err(exists)
             }
-            None {}
+            None {
+                return Ok(m.amount)
+            }
         }
-        if orders.keys.len == book.capacity {
-            return Err(full)
-        }
-        let old = put(mut orders, m.number, Order{price: m.price, amount: m.amount})
-        return Ok(m.amount)
     }
     if m.kind == 1 {
         return fill(mut book, mut orders, m.number, m.amount)
