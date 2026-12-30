@@ -50,10 +50,9 @@ They never share a table.
 
 The first five exist for Chidoli and C in the main repository. Rules for all:
 
-- Same algorithm, input and number of steps, except in `maps` and `orders`,
-  which compare what a language offers for the task (proposals 3 and 4). The
-  input depends on a value read at the start, so that no compiler can compute
-  the result.
+- Same input and number of steps, and the same algorithm. Only in `maps` and
+  `orders` may the algorithm differ, as proposals 3 and 4 say. The input depends
+  on a value read at the start, so that no compiler can compute the result.
 - Each program prints a checksum of all its results. Different checksums make
   the run invalid.
 - Written as users of the language would write it, with its own features.
@@ -141,13 +140,18 @@ compiler refuses the program). C and C++ do all three by hand, with the same
 source for Clang and GCC. Odin has no option that checks overflow, so its
 programs of this class check that by hand.
 
-A test for each entry does the forbidden thing with a value that is only known
-at run time, with the options of the measurement. It must end in the way the
-table says, and the same test with a permitted value must succeed.
+A test shows each entry of the table, with the options of the measurement. For a
+check at run time, one executable must refuse a forbidden value that is only
+known then, and accept a permitted one. For a check before the program runs, the
+forbidden source must not compile, and its permitted counterpart must compile
+and run.
 
-The three checks cover the program's own code, for Chidoli also the C made from
-it. What a language checks beyond them, such as the depth of the stack, is
-listed under the table. Its cost is part of the results and is not separated.
+The three checks cover the program's own code, with the pools and maps written
+by hand in it. What happens inside a library, or inside a pool or map that
+belongs to the language, can differ; the table has a row for each of these that
+says which checks cover it, and a result where this differs says so. What a
+language checks beyond the three, such as the depth of the stack, is listed
+under the table. Its cost is part of the results and is not separated.
 
 ### 2. How "practical settings" are chosen
 
@@ -228,10 +232,13 @@ The page says that this workload compares maps, not one algorithm. The rules:
   part of its result.
 - **First table: usual maps**, with their usual hash functions. C has no map in
   its library, so it has no row here.
-- **Second table: the same hash function**, given in the description of the
-  workload with test values. C has a row here, with a map written by hand after
-  the one of Chidoli, and the row says so. A map that takes no hash function
-  from outside (Odin) has none.
+- **Second table: the same hash function**, which is the one built into
+  Chidoli's map for these keys, given in the description of the workload with
+  test values. A map qualifies if this is its own function or if it takes one
+  from outside; the map of Odin does neither and has no row. C has a row here,
+  with a map written by hand after the one of Chidoli, and the row says so. The
+  page also says that the function was chosen because Chidoli's map takes no
+  other.
 - The checksum does not depend on the order in which a map gives its keys.
 - Beside the first table stands what the documentation of each hash function
   says about keys chosen by an attacker. Some maps mix in a random number at
@@ -280,10 +287,10 @@ every compiler is told `apple-m1`, the first of these processors.
 
 ### 8. How long the programs are open
 
-28 full days. They begin when all programs of all languages, the descriptions,
-the scripts, the limits and the versions of the compilers, Chidoli's too, are
-published and build in the checks of this repository. The README gives the end
-as a time in UTC, and every proposal gets an answer before it. Then everything
-is frozen under one tag and measured together. A later improvement is welcome at
-any time and counts from the next measurement, in which all programs are
-measured again.
+Proposals are accepted for 28 full days. These begin when all programs of all
+languages, the descriptions, the scripts, the limits and the versions of the
+compilers, Chidoli's too, are published and build in the checks of this
+repository. The README gives the end as a time in UTC. Every proposal received
+by then gets an answer. Then everything is frozen under one tag and measured
+together. A later improvement is welcome at any time and counts from the next
+measurement, in which all programs are measured again.
