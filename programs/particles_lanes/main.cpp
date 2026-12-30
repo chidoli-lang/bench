@@ -1,5 +1,5 @@
 #include "../common/run.h"
-#include "lanes.h"
+#include "lanes.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,13 +20,6 @@ struct Particles {
     explicit Particles(std::size_t n) : x(n), y(n), vx(n), vy(n) {}
     std::size_t size() const { return x.size(); }
 };
-
-static f32x8 load(const std::vector<float> &v, std::size_t i) {
-    return load8(v.data(), static_cast<std::int64_t>(i), static_cast<std::int64_t>(v.size()));
-}
-static void store(std::vector<float> &v, std::size_t i, f32x8 lanes) {
-    store8(v.data(), static_cast<std::int64_t>(i), static_cast<std::int64_t>(v.size()), lanes);
-}
 
 static float draw(std::int64_t &rng, std::int64_t m) {
     rng = add(mul(rng, 1103515245), 12345) % 2147483647;

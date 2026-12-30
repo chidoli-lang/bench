@@ -12,12 +12,6 @@ struct Results {
     int64_t looked, found, replaced, removed, sum;
 };
 
-static void *room(int64_t count, size_t size) {
-    void *p = calloc((size_t)count, size);
-    if (!p) abort();
-    return p;
-}
-
 static int32_t key_of(int64_t i) {
     uint32_t x = to_u32(i) * 0x9E3779B1u;
     x ^= x >> 15;

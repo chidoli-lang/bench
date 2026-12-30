@@ -23,6 +23,7 @@ struct Step {
     int32_t what;
 };
 static struct Step *steps;
+static int done_all;
 static int64_t count, now, done; // done: the steps of earlier parts
 static int32_t keys[KEYS];
 static int64_t held[KEYS]; // the value of each key that is there
@@ -250,9 +251,19 @@ static void fail(const char *what) {
     _Exit(1);
 }
 
+// The test programs may call these functions in any order, also from safe Rust.
+static struct Step current(void) {
+    if (!steps || now >= count) {
+        printf("a call in a wrong order\n");
+        fflush(stdout);
+        _Exit(1);
+    }
+    return steps[now];
+}
+
 int32_t step_next(void) {
     if (steps) {
-        struct Step s = steps[now];
+        struct Step s = current();
         if (s.what == STEP_ROOM) {
             // A map that says how large it is must say it each time.
             if (answers > 1) fail("more than one answer");
@@ -275,20 +286,22 @@ int32_t step_next(void) {
         if (frees) printf(", %" PRId64 " times %" PRId64 " places free", frees, places_free);
         printf("\n");
         if (fflush(stdout) || ferror(stdout)) exit(1);
+        done_all = 1;
         return STEP_END;
     }
     return steps[now].what;
 }
-int32_t step_key(void) { return steps[now].key; }
-int64_t step_value(void) { return steps[now].value; }
+int32_t step_key(void) { return done_all ? 0 : current().key; } // a program may ask before it looks at STEP_END
+int64_t step_value(void) { return current().value; }
 void step_answer(int64_t v) {
+    int32_t what = current().what;
     answers++;
     sum += mixed(v);
-    if (steps[now].what == STEP_FREE) {
+    if (what == STEP_FREE) {
         if (frees++ && places_free != v) fail("another number of free places");
         places_free = v;
     }
-    if (steps[now].what != STEP_ROOM) return;
+    if (what != STEP_ROOM) return;
     if (!room_first) {
         room_first = v;
         return;

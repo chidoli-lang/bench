@@ -11,12 +11,6 @@ struct Particles {
     int64_t *tag;
 };
 
-static void *room(int64_t count, size_t size) {
-    void *p = calloc((size_t)count, size);
-    if (!p) abort();
-    return p;
-}
-
 static struct Particles first_state(int64_t count, int64_t bias) {
     struct Particles ps = {
         .count = count,

@@ -10,11 +10,8 @@ struct Rects {
     int64_t count, room;
 };
 
-static inline struct Rects rects_new(int64_t room) {
-    if (room <= 0) abort();
-    struct Rects list = {.items = calloc((size_t)room, sizeof *list.items), .room = room};
-    if (!list.items) abort();
-    return list;
+static inline struct Rects rects_new(int64_t count) {
+    return (struct Rects){.items = room(count, sizeof(struct Rect)), .room = count};
 }
 static inline void rects_clear(struct Rects *list) { list->count = 0; }
 static inline void rects_append(struct Rects *list, struct Rect r) {

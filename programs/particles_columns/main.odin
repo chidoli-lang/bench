@@ -13,8 +13,7 @@ Particle :: struct {
 }
 
 first_state :: proc(bias: i64) -> #soa[]Particle {
-	ps, err := make(#soa[]Particle, COUNT)
-	if err != nil do panic("no memory")
+	ps := run.make_columns(Particle, COUNT)
 	for n in 0 ..< len(ps) {
 		i := i64(n)
 		ps[n] = Particle {

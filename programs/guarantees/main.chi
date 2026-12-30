@@ -1,0 +1,221 @@
+// See programs/guarantees.txt. The types are those of the measured programs.
+extern "guarantee_case" fn guarantee_case() -> i32
+
+extern "guarantee_value" fn guarantee_value() -> i64
+
+extern "guarantee_answer" fn guarantee_answer(v: i64)
+
+extern "exit" fn exit(status: i32)
+
+struct Item {
+    hp: i64
+    pos: f64
+}
+
+union Tile {
+    Floor
+    Wall
+    Nest
+}
+
+struct Row {
+    x: f32
+    kind: u8
+    tag: i64
+}
+
+let n: i64 = 4
+let many: i64 = 20
+let tile_count: i64 = 240
+
+fn tile_number(t: Tile) -> i64 {
+    match t {
+        Tile.Floor {
+            return 0
+        }
+        Tile.Wall {
+            return 1
+        }
+        Tile.Nest {
+            return 2
+        }
+    }
+}
+
+fn numbers(what: i32, v: i64) -> i64 {
+    if what == 1 {
+        return select(v < 0, -9223372036854775803, 9223372036854775802) + v
+    }
+    if what == 2 {
+        return select(v < 0, 9223372036854775802, -9223372036854775803) - v
+    }
+    if what == 3 {
+        return v * 4294967296
+    }
+    if what == 4 {
+        let a: i32 = select(v < 0, -2147483643, 2147483642)
+        return i64(a + i32(v))
+    }
+    if what == 5 {
+        let a: i32 = select(v < 0, 2147483642, -2147483643)
+        return i64(a - i32(v))
+    }
+    if what == 6 {
+        return i64(-i32(v))
+    }
+    if what == 8 {
+        return i64(u32(v))
+    }
+    if what == 9 {
+        return i64(i32(v))
+    }
+    if what == 10 {
+        return i64(u8(v))
+    }
+    return i64(u64(v) * 2)
+}
+
+fn access(what: i32, v: i64, room: mut Arena) -> i64 {
+    var fixed: [n]Item = zeroed()
+    var tiles: [tile_count]Tile = zeroed()
+    var items: []Item = alloc_zeroed(mut room, n)
+    var longs: []i64 = alloc_zeroed(mut room, n)
+    var ints: []i32 = alloc_zeroed(mut room, n)
+    var rows: soa []Row = alloc_zeroed(mut room, n)
+    var floats: soa []Row = alloc_zeroed(mut room, many)
+    var pool: Pool[Item] = alloc_pool(mut room, n)
+    var map: Map[i32, i64] = alloc_map(mut room, n)
+    for i in 0..n {
+        let item = Item{hp: 10 * i, pos: 0.0}
+        fixed[i] = item
+        items[i] = item
+        longs[i] = 10 * i
+        ints[i] = i32(10 * i)
+        rows[i] = Row{x: f32(10 * i), kind: u8(10 * i), tag: 10 * i}
+        let handle = insert(mut pool, item)
+        let old = put(mut map, i32(i), 10 * i)
+    }
+    for i in 0..many {
+        floats[i].x = f32(i)
+    }
+    for i in 0..tile_count {
+        if i % 3 == 1 {
+            tiles[i] = Tile.Wall
+        }
+        if i % 3 == 2 {
+            tiles[i] = Tile.Nest
+        }
+    }
+    let text = "abcd"
+    if what == 20 {
+        fixed[v].hp += 1
+        return fixed[v].hp
+    }
+    if what == 21 {
+        longs[v] += 1
+        return longs[v]
+    }
+    if what == 22 {
+        ints[v] += 1
+        return i64(ints[v])
+    }
+    if what == 23 {
+        items[v].hp += 1
+        return items[v].hp
+    }
+    if what == 24 {
+        rows[v].x += 1.0
+        return i64(rows[v].x)
+    }
+    if what == 25 {
+        rows[v].kind += 1
+        return i64(rows[v].kind)
+    }
+    if what == 26 {
+        rows[v].tag += 1
+        return rows[v].tag
+    }
+    if what == 27 {
+        return tile_number(tiles[v])
+    }
+    if what == 28 {
+        return i64(text[v])
+    }
+    if what == 29 {
+        let lanes = load8(floats.x, v)
+        var sum: f32 = 0.0
+        for i in 0..8 {
+            sum += lanes[i]
+        }
+        return i64(sum)
+    }
+    if what == 30 {
+        let all: f32x8 = filled(100.0)
+        store8(mut floats.x, v, all)
+        var sum: f32 = 0.0
+        for i in 0..many {
+            sum += floats[i].x
+        }
+        return i64(sum)
+    }
+    if what == 34 {
+        return pool.rows[v].hp
+    }
+    map.values[v] = map.values[v] + 1
+    return map.values[v]
+}
+
+fn space(what: i32, v: i64, room: mut Arena) -> i64 {
+    if what == 40 {
+        var list: []i64 = alloc_zeroed(mut room, v)
+        list[v - 1] = v
+        return list[v - 1]
+    }
+    if what == 41 {
+        var pool: Pool[Item] = alloc_pool(mut room, v)
+        for i in 0..v {
+            let handle = insert(mut pool, Item{hp: i, pos: 0.0})
+        }
+        return pool.rows.len
+    }
+    if what == 42 {
+        var map: Map[i32, i64] = alloc_map(mut room, v)
+        for i in 0..v {
+            let old = put(mut map, i32(i), i)
+        }
+        return map.keys.len
+    }
+    if what == 45 {
+        var rows: soa []Row = alloc_zeroed(mut room, v)
+        rows[v - 1].tag = v
+        return rows[v - 1].tag
+    }
+    var list: List[Item] = alloc_list(mut room, select(what == 44, v, n))
+    for i in 0..v {
+        append(mut list, Item{hp: i, pos: 0.0})
+    }
+    return list.len
+}
+
+fn main() {
+    let what = guarantee_case()
+    let v = guarantee_value()
+    if what <= 6 or (what >= 8 and what <= 11) {
+        guarantee_answer(numbers(what, v))
+    } else if what == 48 {
+        arena room(v) {
+            var list: []u8 = alloc_zeroed(mut room, v)
+            guarantee_answer(list.len)
+        }
+    } else if (what >= 20 and what <= 30) or what == 34 or what == 35 {
+        arena room(4096) {
+            guarantee_answer(access(what, v, mut room))
+        }
+    } else if (what >= 40 and what <= 46) and what != 43 {
+        arena room(4096) {
+            guarantee_answer(space(what, v, mut room))
+        }
+    } else {
+        exit(3)
+    }
+}

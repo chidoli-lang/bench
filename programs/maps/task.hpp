@@ -1,5 +1,6 @@
 // The task of `maps`, for the map of the standard library with any hash function.
 #include "../common/checks.h"
+#include "../common/room.hpp"
 #include "../common/run.h"
 #include <array>
 #include <cstdint>
@@ -15,7 +16,7 @@ template <class Hash> using Map = std::unordered_map<std::int32_t, std::int64_t,
 
 template <class Hash> Map<Hash> new_map() {
     Map<Hash> map;
-    map.reserve(count);
+    reserve(map, count);
     return map;
 }
 

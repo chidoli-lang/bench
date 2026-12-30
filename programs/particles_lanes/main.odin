@@ -1,13 +1,12 @@
 package main
 
 import "../common/run"
-import "base:intrinsics"
 import "core:simd"
+import "lanes"
 
 COUNT :: 500_003
 FRAMES :: 1050
 DT :: f32(0.016)
-LANES :: 8
 
 Post :: struct {
 	x, y, r: f32,
@@ -25,8 +24,7 @@ draw :: proc(rng: ^i64, m: i64) -> f32 {
 }
 
 first_state :: proc(bias: i64) -> #soa[]Particle {
-	ps, err := make(#soa[]Particle, COUNT)
-	if err != nil do panic("no memory")
+	ps := run.make_columns(Particle, COUNT)
 	rng := run.add(246813579, bias)
 	for i in 0 ..< len(ps) {
 		ps[i].x = draw(&rng, 16384)
@@ -35,15 +33,6 @@ first_state :: proc(bias: i64) -> #soa[]Particle {
 		ps[i].vy = draw(&rng, 1024) + 0.25
 	}
 	return ps
-}
-
-// The slice stops the program if one of the eight elements from i on is outside.
-load :: #force_inline proc(xs: []f32, i: int) -> simd.f32x8 {
-	return intrinsics.unaligned_load((^simd.f32x8)(raw_data(xs[i:i + LANES])))
-}
-
-store :: #force_inline proc(xs: []f32, i: int, v: simd.f32x8) {
-	intrinsics.unaligned_store((^simd.f32x8)(raw_data(xs[i:i + LANES])), v)
 }
 
 touches :: #force_inline proc(post: Post, x, y: f32) -> bool {
@@ -60,16 +49,16 @@ step :: proc(ps: #soa[]Particle) {
 	n := len(ps)
 	xs, ys, vxs, vys := ps.x[:n], ps.y[:n], ps.vx[:n], ps.vy[:n]
 	i := 0
-	for ; i + LANES <= n; i += LANES {
-		vx, vy := load(vxs, i), load(vys, i)
-		x := load(xs, i) + vx * simd.f32x8(DT)
-		y := load(ys, i) + vy * simd.f32x8(DT)
+	for ; i + lanes.LANES <= n; i += lanes.LANES {
+		vx, vy := lanes.load(vxs, i), lanes.load(vys, i)
+		x := lanes.load(xs, i) + vx * simd.f32x8(DT)
+		y := lanes.load(ys, i) + vy * simd.f32x8(DT)
 		hit: simd.u32x8
 		for post in POSTS do hit |= touches_lanes(post, x, y)
-		store(xs, i, x)
-		store(ys, i, y)
-		store(vxs, i, simd.select(hit, -vx, vx))
-		store(vys, i, simd.select(hit, -vy, vy))
+		lanes.store(xs, i, x)
+		lanes.store(ys, i, y)
+		lanes.store(vxs, i, simd.select(hit, -vx, vx))
+		lanes.store(vys, i, simd.select(hit, -vy, vy))
 	}
 	for ; i < n; i += 1 {
 		p := &ps[i]

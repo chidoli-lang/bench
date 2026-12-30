@@ -17,6 +17,8 @@
 # In <name>.check draw_check.h stands between it and the program.
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
+# guarantees is no workload: its programs call the functions of the others with forbidden
+# values, see programs/guarantees.txt. Each has one executable, linked with guarantee.c.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
 # one build, which stands in both classes.
 # The compilers: CLANG, CLANGXX, GCC, GXX, RUSTC, ZIG, ODIN, CHIDOLI; all are needed. Without one,
@@ -99,8 +101,8 @@ case $W in sprites | orders_*) third=yes ;; esac
 R=${W%_same_hash}
 [ -z "$CAPACITY" ] || R=orders
 echo "typedef int nothing;" >"$P/none.c"
-part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
-    part check $C/run_check.c ${draw:+-DDRAWS} ${CAPACITY:+-DCAPACITY=$CAPACITY} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$R.c\"" || exit 1
+part guarantee $C/guarantee.c && part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c || exit 1
+[ "$W" = guarantees ] || part check $C/run_check.c ${draw:+-DDRAWS} ${CAPACITY:+-DCAPACITY=$CAPACITY} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$R.c\"" || exit 1
 
 if [ "$draw" ]; then
     part third shared/sprites_draw.c || exit 1
@@ -135,6 +137,7 @@ each() { # name, command
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
         map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;
+        guarantee) out=$O/$n a=$P/guarantee.o b=$P/none.o ;;
         book) out=$O/$n.book a=$P/book_steps.o b=$P/none.o ;;
         esac
         (
@@ -160,12 +163,13 @@ make() {
 # The tests that a workload must have; without the source of one the build fails.
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; orders_*) SOURCES="main book_test" ;; *) SOURCES=main ;; esac
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) [ "$W" = guarantees ] && KINDS=guarantee || KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
         zig_modules="$zig_modules --dep run -Mtask=programs/maps/task.zig"
         ;;
+    guarantees) zig_deps="--dep run --dep hash" zig_modules="-Mhash=programs/maps/hash.zig" ;;
     orders_*) zig_deps="--dep run --dep options" zig_modules="-Moptions=$P/options.zig" ;;
     esac
     for class in checked practical; do
