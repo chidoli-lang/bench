@@ -56,17 +56,21 @@ The screen is opened once and never cleared.
 Some sprites begin inside a wall and only turn around there. That is wanted.
 
 **Results of a frame:** the `u64` that `sprites_draw` returns, a sum over all
-rectangles. Without it nobody would notice a frame that is not drawn, since
-later ones hide it. The correctness run also compares the screen after every
+rectangles. It is part of the checksum, so that a frame that is not
+drawn changes the checksum of a measured run too, although later frames hide
+it on the screen. The correctness run also compares the screen after every
 frame.
 
 **The list itself** is compared too, since two lists in a different order can
-give the same screen and the same sum. For this the unchanged program is linked
-with `shared/sprites_draw.c` built with `-DSPRITES_RECORD`. Then `sprites_draw`
-first writes the list as it came, before it draws, to the file that the variable
-`SPRITES_RECORD` names. `reference/compare_rects.sh PROGRAM` compares every
-field of every rectangle in order, for all 1,050 frames, and names the first
-difference. The object file for the measurement has no such code.
+give the same screen and the same sum. The correctness run stands between the
+program and `sprites_draw`: it compares every field of every rectangle in order,
+for all 1,050 frames, and refuses a frame with no call or with two, and a call
+outside a frame. The object file for the measurement has no such code.
+
+A program that stands alone can be compared as well: linked with
+`shared/sprites_draw.c` built with `-DSPRITES_RECORD`, it writes each list to the
+file that the variable `SPRITES_RECORD` names, and `reference/compare_rects.sh
+PROGRAM` names the first difference.
 
 **Last state:** for each sprite in order `x`, `y`, `vx`, `vy`, `timer`, `color`,
 then `sprites_hash` of the screen.

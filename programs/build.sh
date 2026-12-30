@@ -10,6 +10,8 @@
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
 # and the maps have one from map_test.*:
 #   <name>.map      does the steps of map_steps.c with the map of the program
+# The programs of sprites are linked with the drawing function too, one object file for all.
+# In <name>.check draw_check.h stands between it and the program.
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
@@ -87,9 +89,14 @@ part() { # name, source, more arguments
     shift 2
     run "$CLANG" -std=c17 -O2 -ffp-contract=off $CPU -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
 }
+[ "$W" = sprites ] && draw=yes || draw=""
 echo "typedef int nothing;" >"$P/none.c"
 part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
-    part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
+    part check $C/run_check.c ${draw:+-DDRAWS} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
+
+if [ "$draw" ]; then
+    part draw shared/sprites_draw.c || exit 1
+fi
 
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
 for b in $BACK_ENDS; do
@@ -100,16 +107,17 @@ for b in $BACK_ENDS; do
     sed "s|^|# $P/$b: |" "$P/$b" >>"$LOG"
 done
 
-# Runs a command once for each executable of KINDS. OUT stands for the executable, and A and B for the
-# two object files.
+# Runs a command once for each executable of KINDS. OUT stands for the executable, and
+# OBJECT_A, OBJECT_B and OBJECT_C for the object files; only sprites has the third.
 each() { # name, command
     n=$1
     shift
     LOG=$O/log/$n.$SOURCE.commands
     for kind in $KINDS; do
+        c=$P/draw.o
         case $kind in
         measure) out=$O/$n a=$P/measure.o b=$P/bias.o ;;
-        check) out=$O/$n.check a=$P/check.o b=$P/none.o ;; # check.o has a bias of its own
+        check) out=$O/$n.check a=$P/check.o b=$P/none.o c=$P/none.o ;; # check.o has a bias and a drawing function of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
         map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;
@@ -117,7 +125,7 @@ each() { # name, command
         (
             for word; do
                 shift
-                word=$(printf '%s\n' "$word" | sed "s|OUT|$out|g; s|OBJECT_A|$a|g; s|OBJECT_B|$b|g")
+                word=$(printf '%s\n' "$word" | sed "s|OUT|$out|g; s|OBJECT_A|$a|g; s|OBJECT_B|$b|g; s|OBJECT_C|$c|g")
                 set -- "$@" "$word"
             done
             run "$@"
@@ -157,25 +165,25 @@ for SOURCE in $SOURCES; do
                     [ "$b" = gcc ] && cc=$GCC
                     [ $p = cpp ] && cc=$CLANGXX std=c++20 more="$LIBRARY $assertions"
                     [ $p = cpp ] && [ "$b" = gcc ] && cc=$GXX more=$assertions
-                    make "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/$SOURCE.$p" OBJECT_A OBJECT_B -o OUT
+                    make "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/$SOURCE.$p" OBJECT_A OBJECT_B ${draw:+OBJECT_C} -o OUT
                 done
                 ;;
             rust) # the options that Cargo gives for --release
                 make "rust-$class" "$RUSTC" --edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks \
-                    "$S/$SOURCE.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B -o OUT
+                    "$S/$SOURCE.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B ${draw:+-C link-arg=OBJECT_C} -o OUT
                 ;;
             zig)
                 make "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
-                    $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B
+                    $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B ${draw:+OBJECT_C}
                 ;;
             odin)
                 make "odin-$class" "$ODIN" build "$S/$SOURCE.odin" -file -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks \
-                    "-extra-linker-flags:OBJECT_A OBJECT_B" -out:OUT
+                    "-extra-linker-flags:OBJECT_A OBJECT_B${draw:+ OBJECT_C}" -out:OUT
                 ;;
             chidoli)
                 [ $class = checked ] || continue
                 for b in $BACK_ENDS; do
-                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$S/$SOURCE.chi" -o OUT --link OBJECT_A --link OBJECT_B
+                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$S/$SOURCE.chi" -o OUT --link OBJECT_A --link OBJECT_B ${draw:+--link OBJECT_C}
                 done
                 ;;
             *) echo "no program $p" >&2; exit 2 ;;

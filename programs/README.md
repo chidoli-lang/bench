@@ -2,7 +2,7 @@
 
 One directory per workload, with one main file per language. So far there are
 [`particles_columns`](particles_columns), [`spawn`](spawn),
-[`particles_lanes`](particles_lanes) and `maps`, whose two
+[`particles_lanes`](particles_lanes), [`sprites`](sprites) and `maps`, whose two
 tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
 measured with them**, and the 28 days for proposals have not begun; comments are
 welcome now.
@@ -37,7 +37,8 @@ and every push to `main`, and on a Mac once a day.
 A program is linked with one of two files. With `run_measure.c` it prints the time
 of each frame and the checksum. With `run_check.c` the reference program runs
 beside it, and all bits of every result and of every value of the state are compared
-after each of the 1,050 frames. The source and the options are the same, so the tested program
+after each of the 1,050 frames. A second run asks for the results only after the last
+frame, as the measurement does, and compares all of them and the last state. The source and the options are the same, so the tested program
 is the measured one. `test.sh` also tests that
 
 - the times are numbers from 0 on, not all 0, and together at most about a second
@@ -61,13 +62,18 @@ is the measured one. `test.sh` also tests that
   message, or it takes that key and 99,999 others, grows and keeps all;
 - in the second table of `maps` each map gets the hash values of the page. Chidoli's
   function is taken from the C code that the compiler makes;
+- in `sprites` the program draws exactly once in each frame, between the two readings of
+  the clock, and always on the one screen that it opened. Every field of every
+  rectangle in the list, in order, and all 15,360 pixels are compared after each of the 1,050
+  frames ([`common/draw_check.h`](common/draw_check.h));
 - the whole executable, also what no frame reaches, contains no instruction that
   joins a multiplication and an addition. Dynamic libraries are not read; no frame
   calls one in its source;
 - with the largest `bias` that the workload allows each program runs to the end, and
   with one more those of the class "same checks" stop with a message about an
   overflow. In `particles_columns` it is `i + bias` of the last `i` that no longer
-  fits, in `spawn` and `particles_lanes` the first step of `rng`, and in `maps` the `u32` of the last key that
+  fits, in `spawn` and `particles_lanes` the first step of `rng`, in
+  `sprites` the `u32` that `rng` starts with, and in `maps` the `u32` of the last key that
   is not there.
 
 ## Who makes the checks in `particles_columns`
@@ -239,7 +245,51 @@ in `first_state`, `put_state` and `main` end at 500,003 and 1,050, and the one o
 `rng % m` has a constant `m` above 0. C++ and Odin go through the posts themselves,
 without an index.
 
-**Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
+## The sprites and their list in `sprites`
+
+All programs go over the sprites twice: first each one moves, then the list gets one
+rectangle for each. The sprites lie side by side, each with all its fields, and none is
+removed, so no pool is needed.
+
+| Language | The list | A rectangle too many |
+| --- | --- | --- |
+| Chidoli | `List` in an arena | stops |
+| C | by hand: `rects.h` | stops with checks |
+| C++ | `std::vector`: `push_back` | grows |
+| Rust | `Vec`: `extend` | grows |
+| Zig | `std.ArrayList`: `appendAssumeCapacity` | stops with checks |
+| Odin | `[dynamic]Rect`: `append` | grows; without memory it reports that, and the program stops |
+
+Every list is made once with room for 64,000 rectangles and is emptied in each frame, so
+none grows in the measured time. `sprites_draw` is one object file, compiled by Clang, for
+all programs. The kinds of tiles are bytes with the values of an `enum` in C, an `enum` of
+one byte in C++ and Odin, an `enum` in Rust and Zig, whose size the compiler chooses, and a
+`union` in Chidoli, which always begins with four bytes for the kind.
+
+| Language | Integer overflow | Bounds |
+| --- | --- | --- |
+| Chidoli | language | language |
+| C | by hand: `add`, `mul`, `add_i32`, `sub_i32`, `to_u32` | by hand: `at` |
+| C++ | by hand, the same | option, for `[]`, as above; no index where a loop goes over the elements |
+| Rust | option, as above; the conversion to `u32` by the library: `try_from` | language |
+| Zig | option, as above | option, as above |
+| Odin | by hand: `run.add`, `run.mul`, `run.add_i32`, `run.sub_i32`, `run.to_u32` | language |
+
+Not checked by hand in C, C++ and Odin, since their range is certain: the counters of
+loops, which end at 64,000, 1,050 and 240; the index of a tile, where the row is from 0 to
+11 and the column from 0 to 19 after the comparisons before it, so it is at most 239
+(the access itself is checked); and `16 + rng % 128` and `16 + rng % 64`, at most 143.
+The results to be given out are those from `frame + 1 - due` to `frame`, where `due` is 1 when
+the state after every frame is compared, or 1,050 after
+frame 1,049, so they begin at 0 or later. The sum that `sprites_draw` returns
+is below 64,000 * 2^25 * 24,480, which is less than 2^56, so it also fits into an `i64`.
+Shifts drop bits on purpose, as the page says.
+
+No sprite ever comes to a place outside the room, since a wall runs all around and a sprite moves by one
+pixel. So the comparisons with the edge of the room are made in each frame, but the
+workload does not show whether one of them is wrong.
+
+**Not done yet:** a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows

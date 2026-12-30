@@ -1,0 +1,196 @@
+let count: i64 = 64000
+let frames: i64 = 1050
+let room_width: i64 = 20
+let room_height: i64 = 12
+let tile_size: i32 = 8
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_i64" fn bench_put_i64(v: i64)
+
+extern "bench_finish" fn bench_finish()
+
+struct Rect {
+    x: i32
+    y: i32
+    width: i32
+    height: i32
+    color: u32
+}
+
+resource Screen
+
+extern "sprites_open" fn open_screen(width: i32, height: i32) -> Option[Screen]
+
+extern "sprites_draw" fn draw_rects(screen: mut Screen, rects: ref []Rect) -> u64
+
+extern "sprites_hash" fn hash_screen(screen: ref Screen) -> u32
+
+extern "sprites_close" fn close_screen(screen: move Screen)
+
+struct Sprite {
+    x: i32
+    y: i32
+    vx: i32
+    vy: i32
+    timer: i32
+    color: u32
+}
+
+union Tile {
+    Floor
+    Wall
+    Nest
+}
+
+struct Room {
+    tiles: [room_width * room_height]Tile
+}
+
+fn tile_of(c: u8) -> Tile {
+    if c == '#' {
+        return Tile.Wall
+    }
+    if c == 'N' {
+        return Tile.Nest
+    }
+    return Tile.Floor
+}
+
+fn read_room(text: ref str, room: mut Room) {
+    assert(text.len == room.tiles.len)
+    for i in 0..text.len {
+        room.tiles[i] = tile_of(text[i])
+    }
+}
+
+fn next(rng: mut u32) -> u32 {
+    rng = rng ^ wrapping_shl(rng, 13)
+    rng = rng ^ (rng >> 17)
+    rng = rng ^ wrapping_shl(rng, 5)
+    return rng
+}
+
+fn first_state(sprites: mut []Sprite, bias: i64) {
+    var rng = u32(2463534242 + bias)
+    for i in 0..sprites.len {
+        let x = 16 + i32(next(mut rng) % 128)
+        let y = 16 + i32(next(mut rng) % 64)
+        sprites[i] = Sprite{
+            x: x,
+            y: y,
+            vx: select((i + bias) % 2 == 0, -1, 1),
+            vy: select((i + bias) % 3 == 0, -1, 1),
+            timer: i32((i + bias) % 16),
+            color: u32(0x204060 + ((i * 2654435761) & 0x00ffffff)),
+        }
+    }
+}
+
+fn is_wall(room: ref Room, x: i32, y: i32) -> bool {
+    if x < 0 or y < 0 {
+        return true
+    }
+    let column = i64(x / tile_size)
+    let row = i64(y / tile_size)
+    if column >= room_width or row >= room_height {
+        return true
+    }
+    match room.tiles[row * room_width + column] {
+        Tile.Wall {
+            return true
+        }
+        Tile.Floor {
+            return false
+        }
+        Tile.Nest {
+            return false
+        }
+    }
+}
+
+fn update(s: mut Sprite, room: ref Room) {
+    let x = s.x + s.vx
+    if is_wall(room, x, s.y) {
+        s.vx = -s.vx
+    } else {
+        s.x = x
+    }
+    let y = s.y + s.vy
+    if is_wall(room, s.x, y) {
+        s.vy = -s.vy
+    } else {
+        s.y = y
+    }
+    if s.timer > 0 {
+        s.timer -= 1
+    } else {
+        s.timer = 15
+        s.color = s.color ^ 0x00102030
+    }
+}
+
+fn step(sprites: mut []Sprite, room: ref Room, rects: mut List[Rect], screen: mut Screen) -> u64 {
+    for i in 0..sprites.len {
+        update(mut sprites[i], room)
+    }
+    clear(mut rects)
+    for i in 0..sprites.len {
+        let s = sprites[i]
+        append(mut rects, Rect{x: s.x, y: s.y, width: 1, height: 1, color: s.color})
+    }
+    return draw_rects(mut screen, rects)
+}
+
+fn put_state(sprites: ref []Sprite, screen: ref Screen) {
+    for i in 0..sprites.len {
+        let s = sprites[i]
+        bench_put_i64(i64(s.x))
+        bench_put_i64(i64(s.y))
+        bench_put_i64(i64(s.vx))
+        bench_put_i64(i64(s.vy))
+        bench_put_i64(i64(s.timer))
+        bench_put_i64(i64(s.color))
+    }
+    bench_put_i64(i64(hash_screen(screen)))
+}
+
+fn run(screen: mut Screen, room: ref Room) {
+    var results: [frames]u64 = zeroed()
+    arena mem(count * 44 + 256) {
+        var sprites: []Sprite = alloc_zeroed(mut mem, count)
+        var rects: List[Rect] = alloc_list(mut mem, count)
+        first_state(mut sprites, bench_bias())
+        for frame in 0..frames {
+            bench_start(frame)
+            results[frame] = step(mut sprites, room, mut rects, mut screen)
+            let due = i64(bench_stop())
+            if due != 0 {
+                for r in (frame + 1 - due)..(frame + 1) {
+                    bench_put_i64(i64(results[r]))
+                }
+                put_state(sprites, screen)
+            }
+        }
+    }
+}
+
+fn main() {
+    var room: Room = zeroed()
+    read_room("#####################..................##.N..............N.##..................##....####..####....##....#........#....##....#........#....##....####..####....##..................##.N..............N.##..................#####################", mut room)
+    match open_screen(160, 96) {
+        Some(opened) {
+            var screen = move opened
+            defer close_screen(move screen)
+            run(mut screen, room)
+        }
+        None {
+            assert(false)
+        }
+    }
+    bench_finish()
+}
