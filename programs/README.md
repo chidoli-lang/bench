@@ -11,8 +11,8 @@ welcome now.
 `build.sh` names the compilers that it needs. In `out/programs/<workload>/` it
 writes every command as it ran to `commands.txt`, with the calls of the C compiler
 that Chidoli makes, and the versions and the
-variables that can change a build to `versions.txt`. Both scripts run for every pull request
-and every push to `main`, on Linux and on a Mac.
+variables that can change a build to `versions.txt`. Both scripts run on Linux for every pull request
+and every push to `main`, and on a Mac once a day.
 
 ## How they are written
 
@@ -39,11 +39,17 @@ after each of the 1,050 frames. The source and the options are the same, so the 
 is the measured one. `test.sh` also tests that
 
 - the times are numbers from 0 on, not all 0, and together at most about a second
-  longer than the run, which finds a wrong unit but not a small error;
+  longer than the run. That is rough; `run_measure.c` is also tested alone with a
+  clock of known times, and each must come out exactly;
+- nothing is given out in the measured time or between frames when measured;
 - the result depends on `bias`: with two other values it is that of the reference
   program with them;
 - numbers are rounded to nearest and very small ones are kept, when the program
   asks for `bias`, before and after each frame, and at the end;
+- a pool finds, removes and goes through exactly the objects that are there, in
+  2,890,262 steps that are the same for all languages (`common/pool_steps.c`). No
+  handle finds or removes a removed object, also after its place was given away, and
+  a full pool stops with a message;
 - the whole executable, also what no frame reaches, contains no instruction that
   joins a multiplication and an addition. Dynamic libraries are not read; no frame
   calls one in its source;
@@ -82,12 +88,15 @@ others have none, so theirs are written by hand: `pool.h`, `pool.hpp`, `pool.rs`
 | Going through all | the rows | every place, past the empty ones | every place, past the empty ones |
 | A handle | pool, place and version, 12 bytes | place and version, 8 bytes | place and version, 8 bytes |
 | A removed object | the version differs | the place in the object is 0; for the next one the version differs | the version differs |
-| More objects than there is room | stops | refused; the program stops | stops |
+| One object | 24 bytes, and 12 beside the objects | 32 bytes with its handle | 32 bytes with version and next free place |
+| More objects than there is room | stops | reported; the program stops | stops; C++ throws and Zig returns an error, which ends the program |
 
-The pools by hand have the simpler of the two forms, that of the library of Odin. A
-removal touches fewer places in memory there than in the pool of Chidoli. With
-many empty places going through all would cost more, but in this workload there are
-none after the creations. So the form was not chosen for the sake of Chidoli.
+The pools by hand have the simpler of the two forms, that of the library of Odin.
+Each form has its price. A removal touches fewer places in memory where the objects
+keep theirs. Going through all is easier in Chidoli: the objects are smaller and no
+place has to be asked whether it is empty, even though none is after the creations.
+Which one is faster here was not looked at. Rust and C++ let only the pool make a
+handle; in C and Zig that is a rule for the programmer.
 
 | Language | Integer overflow | Bounds | Removed objects |
 | --- | --- | --- | --- |
@@ -102,9 +111,8 @@ Not checked by hand are the counters of loops and `used + 1` in the pools, which
 stay below the room. The versions are checked. The pools compare them in the
 practical class too, since that is what a handle is for.
 
-**Not done yet:** the test that no handle finds a removed object, also after its
-place was given away, and that a full pool refuses: one list of steps for all
-pools, as METHOD.md asks for. The checksum says nothing about it. Also a test for each kind of access to an element with an index
+**Not done yet:** a test for each operation that is checked for overflow, since the
+test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows
 which instructions each compiler uses. They come before the programs are opened.

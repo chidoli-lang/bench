@@ -9,7 +9,7 @@
 
 enum { FRAMES = 1050 };
 static int64_t times[FRAMES], frames, start;
-static int running;
+static int running, finished;
 static uint64_t digest = UINT64_C(14695981039346656037);
 
 static int64_t now(void) {
@@ -36,7 +36,11 @@ int32_t bench_stop(void) {
     return frames == FRAMES ? FRAMES : 0;
 }
 
-static void put(uint64_t v) { digest = (digest ^ v) * UINT64_C(1099511628211); }
+// Only after the last frame, so that no digest is made in the measured time.
+static void put(uint64_t v) {
+    if (running || frames != FRAMES || finished) abort();
+    digest = (digest ^ v) * UINT64_C(1099511628211);
+}
 void bench_put_i64(int64_t v) { put((uint64_t)v); }
 void bench_put_f32(float v) {
     uint32_t b;
@@ -50,7 +54,8 @@ void bench_put_f64(double v) {
 }
 
 void bench_finish(void) {
-    if (running || frames != FRAMES) abort();
+    if (running || frames != FRAMES || finished) abort();
+    finished = 1;
     for (int i = 0; i < FRAMES; i++) printf("%" PRId64 "\n", times[i]);
     printf("%" PRIu64 "\n", digest);
     if (fflush(stdout) || ferror(stdout)) abort();

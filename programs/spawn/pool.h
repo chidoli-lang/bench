@@ -11,6 +11,7 @@ struct Entity {
     float x, y, vx, vy;
     int64_t hp;
 };
+// Only pool_insert makes handles.
 struct Handle {
     uint32_t place, version;
 };

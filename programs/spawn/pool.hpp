@@ -10,8 +10,15 @@
 #include <stdexcept>
 #include <vector>
 
-struct Handle {
+// Only a pool makes handles; one that no pool made finds nothing.
+class Handle {
+    template <typename T>
+    friend class Pool;
     std::uint32_t place = 0, version = 0;
+    Handle(std::uint32_t p, std::uint32_t v) : place(p), version(v) {}
+
+public:
+    Handle() = default;
 };
 
 template <typename T>

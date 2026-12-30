@@ -9,16 +9,19 @@ pub struct Handle {
     version: u32,
 }
 
+/// No place: no pool has so much room.
+const NONE: u32 = u32::MAX;
+
 struct Slot<T> {
     object: T,
     version: u32,
-    next_free: Option<u32>,
+    next_free: u32,
 }
 
 pub struct Pool<T> {
     slots: Vec<Slot<T>>,
     room: usize,
-    free: Option<u32>,
+    free: u32,
 }
 
 impl<T: Copy> Pool<T> {
@@ -27,12 +30,13 @@ impl<T: Copy> Pool<T> {
         Pool {
             slots: Vec::with_capacity(room),
             room,
-            free: None,
+            free: NONE,
         }
     }
 
     pub fn insert(&mut self, object: T) -> Handle {
-        if let Some(place) = self.free {
+        if self.free != NONE {
+            let place = self.free;
             let slot = &mut self.slots[place as usize];
             self.free = slot.next_free;
             slot.object = object;
@@ -47,7 +51,7 @@ impl<T: Copy> Pool<T> {
         self.slots.push(Slot {
             object,
             version: 1,
-            next_free: None,
+            next_free: NONE,
         });
         Handle { place, version: 1 }
     }
@@ -70,7 +74,7 @@ impl<T: Copy> Pool<T> {
         slot.version += 1;
         slot.next_free = free;
         let object = slot.object;
-        self.free = Some(h.place);
+        self.free = h.place;
         Some(object)
     }
 

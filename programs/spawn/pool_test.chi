@@ -1,0 +1,52 @@
+let count: i64 = 160000
+let kept: i64 = 900000
+
+// The functions of pool_steps.h.
+extern "step_next" fn step_next() -> i32
+
+extern "step_handle" fn step_handle() -> i64
+
+extern "step_value" fn step_value() -> i64
+
+extern "step_object" fn step_object(hp: i64, x: f32)
+
+struct Entity {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    hp: i64
+}
+
+fn main() {
+    arena mem(count * 36 + kept * 12 + 256) {
+        var pool: Pool[Entity] = alloc_pool(mut mem, count)
+        var handles: []Handle[Entity] = alloc_zeroed(mut mem, kept)
+        var what = step_next()
+        for what != 0 {
+            if what == 1 {
+                let v = step_value()
+                handles[step_handle()] = insert(mut pool, Entity{x: f32(v % 4096), y: 0.0, vx: 0.0, vy: 0.0, hp: v})
+            } else if what == 2 {
+                match get(pool, handles[step_handle()]) {
+                    Some(e) {
+                        step_object(e.hp, e.x)
+                    }
+                    None {}
+                }
+            } else if what == 3 {
+                match remove(mut pool, handles[step_handle()]) {
+                    Some(e) {
+                        step_object(e.hp, e.x)
+                    }
+                    None {}
+                }
+            } else {
+                for i in 0..pool.rows.len {
+                    step_object(pool.rows[i].hp, pool.rows[i].x)
+                }
+            }
+            what = step_next()
+        }
+    }
+}

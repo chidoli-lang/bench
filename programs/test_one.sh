@@ -44,6 +44,18 @@ case $n in
     ;;
 esac
 
+# The steps of pool_steps.c, and then one object too many for the pool.
+if [ -f "programs/$1/pool_test.c" ]; then
+    got=$("$O/$n.pool" 2>&1) || fail "pool: $got"
+    case $got in "same: "*" steps") ;; *) fail "the steps of the pool were not done" ;; esac
+    # shellcheck disable=SC2016 # $1 belongs to the inner shell.
+    if POOL_FULL=1 sh -c '"$1"; exit $?' - "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"; then
+        fail "a full pool did not refuse"
+    fi
+    [ "$(cat "$T/$n.out")" = full ] || fail "the pool stopped before it was full, or went on"
+    grep -Eqi 'pool is full|PoolFull|R0506' "$T/$n.stop" || fail "it does not say that the pool is full: $(head -3 "$T/$n.stop")"
+fi
+
 # Counts the lines of machine code and shows the first joined operation.
 objdump -d "$O/$n" >"$T/$n.asm" || fail "objdump failed"
 awk '

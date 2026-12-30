@@ -45,6 +45,16 @@ are taken in the order of `k`.
 **Last state:** for `i` from 0 to 159,999 the object that `handles[i]` finds:
 `x`, `y`, `vx`, `vy`, `hp`.
 
+**What the pool answers.**
+
+| Call | If it can be done | Otherwise |
+| --- | --- | --- |
+| create | the handle | the pool is full: the program stops and says so, whether the pool itself stops or first reports it to the program |
+| find by a handle | the object | "not there"; the program goes on, and nothing has changed |
+| remove by a handle | the object, or its values | "not there"; the program goes on, and nothing has changed |
+
+A handle is one that this pool gave out. No program makes one from numbers.
+
 **Handles to removed objects.** No frame uses one, so the checksum says nothing
 about them. In the class "same checks" the tests of rule 1 do: they keep the
 handles that a frame removed and look them up after the new objects were made,

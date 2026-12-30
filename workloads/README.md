@@ -91,7 +91,7 @@ with them, and each lookup, each answer, each rectangle and each pixel.
 It replays the lists of messages for the test of [`orders`](orders.md) and
 compares the recorded rectangles of [`sprites`](sprites.md). Both scripts run
 for every pull request and every push to `main`, with GCC and Clang on Linux and
-with Clang on a Mac, and once more on Linux with a stop at undefined
+with Clang once a day on a Mac, and once more on Linux with a stop at undefined
 behavior and wrong use of memory, there without the lists for 4,096 orders.
 
 Each checksum was found by two programs written separately: the reference
