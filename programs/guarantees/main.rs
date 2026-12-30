@@ -1,5 +1,19 @@
 // See programs/guarantees.txt. The functions and types are those of the measured programs.
 use std::collections::HashMap;
+use std::hash::{BuildHasher, Hash};
+
+#[allow(dead_code)]
+#[path = "../orders/book.rs"]
+mod book;
+#[allow(dead_code)]
+#[path = "../maps_same_hash/hash.rs"]
+mod hash;
+#[allow(dead_code)]
+#[path = "../orders/messages.rs"]
+mod messages;
+#[allow(dead_code)]
+#[path = "../maps/task.rs"]
+mod task;
 
 // The functions of guarantee.h.
 unsafe extern "C" {
@@ -23,6 +37,21 @@ enum Tile {
 
 const N: usize = 4;
 const LESS_ROOM: i64 = -1; // an answer that is never right
+
+// Whether the map has the room that was asked for, and how many keys there are after adding as
+// many. Adding makes room when there is too little, so it is asked for before.
+fn filled<K: Eq + Hash, V, S: BuildHasher>(
+    mut map: HashMap<K, V, S>,
+    v: i64,
+    entry: fn(i64) -> (K, V),
+) -> i64 {
+    guarantee_use((&raw const map).cast());
+    if map.capacity() < v as usize {
+        return LESS_ROOM;
+    }
+    map.extend((0..v).map(entry));
+    map.len() as i64
+}
 
 fn check(what: i32, v: i64) -> i64 {
     let mut fixed = [Item { hp: 0 }; N];
@@ -100,16 +129,19 @@ fn check(what: i32, v: i64) -> i64 {
             list.extend(0..v);
             list.len() as i64
         }
-        42 => {
-            let mut map: HashMap<i32, i64> = HashMap::with_capacity(i);
-            guarantee_use((&raw const map).cast());
-            // Adding makes room when there is too little, so it is asked for before.
-            if map.capacity() < i {
-                return LESS_ROOM;
-            }
-            map.extend((0..v).map(|k| (k as i32, k)));
-            map.len() as i64
-        }
+        42 => filled(task::new_map::<std::hash::RandomState>(i), v, |k| {
+            (k as i32, k)
+        }),
+        50 => filled(task::new_map::<hash::ChosenHash>(i), v, |k| (k as i32, k)),
+        51 => filled(book::Book::with_room(i).orders, v, |k| {
+            (
+                k,
+                book::Order {
+                    price: 1,
+                    amount: 1,
+                },
+            )
+        }),
         44 => {
             let mut list: Vec<Item> = Vec::with_capacity(i);
             guarantee_use(list.as_ptr().cast());

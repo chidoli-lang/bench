@@ -38,14 +38,17 @@ chidoli_half_kept~orders_64~chidoli~all~programs/orders/book.chi~cases_2_4 \(lis
 chidoli_used_up_kept~orders_64~chidoli~all~programs/orders/book.chi~cases_2_4 \(list\): status 1: after 2 messages \(line 2\) and 0 more, book 0, state 0: other sums$~s/if order.amount == 0 {/if order.amount < 0 {/
 chidoli_no_attempt~orders_64~chidoli~all~programs/orders/book.chi~cases_2_4 \(list\): status 1: after 67 messages \(line 68\) and 0 more, book 0, state 0: other sums$~s/match attempt(mut room, change(mut book, mut orders, m, parts)) {/let done: Result[Result[i64, i64], bool] = Ok(change(mut book, mut orders, m, parts))\n    match done {/
 c_index_one_more~guarantees~c~checked~programs/common/checks.h~list_struct: 4 must be refused and gives~s/if (i < 0 || i >= n) stop/if (i == n) return 0; if (i < 0 || i > n) stop/
-c_lanes_one_more~guarantees~c~checked~programs/common/checks.h~simd_load: 13 must be refused and gives~s/^    if (i < 0 || lanes <= 0/    if (i == n - lanes + 1) return 0; &/
+c_lanes_one_more~guarantees~c~checked~programs/common/checks.h~simd_load: 13 must be refused and gives~s/^    if (i < 0 || lanes <= 0/    if (lanes == 8 \&\& i == 13) return 0; &/
 c_no_negation~guarantees~c~checked~programs/common/checks.h~neg_i32: -2147483648 must be refused and gives -2147483648~s/if (__builtin_sub_overflow(a, b, &r)) stop.*/__builtin_sub_overflow(a, b, \&r);/
 c_pool_room_cut~guarantees~c~all~programs/spawn/pool.h~room_pool: 4294967297: ~s/pool_new(int64_t count)/pool_new(uint32_t count)/
 cpp_no_assertions~guarantees~cpp~checked~programs/build.sh~.*the library makes no checks~s/checks=-DCHECKS assertions=$ASSERTIONS/checks=-DCHECKS assertions=/
 cpp_map_room_zero~guarantees~cpp~all~programs/common/room.hpp~room_map: -1 must be refused and gives 0~s/if (count < 0 .*/if (count < 0) return;/
+cpp_pool_room_cut~guarantees~cpp~all~programs/spawn/pool.hpp~room_pool: 4294967297: another message~s/explicit Pool(std::int64_t room)/explicit Pool(std::uint32_t room)/
 cpp_less_room~guarantees~cpp~all~programs/common/room.hpp~room_map: 50 gives .-1. and must give 50~s/map.reserve(.*/map.reserve(0);/
 rust_no_overflow_checks~guarantees~rust~checked~programs/build.sh~add_i64: 6 must be refused and gives -9223372036854775808~s/rust_checks=on/rust_checks=off/
 odin_no_checks~guarantees~odin~checked~programs/build.sh~add_i64: 6 must be refused and gives -9223372036854775808~s/odin_checks=true/odin_checks=false/
 odin_columns_none~guarantees~odin~all~programs/common/run/run.odin~room_columns: -1: another message~s/if count < 0 do panic("no memory")//
 chidoli_wraps~guarantees~chidoli~all~programs/guarantees/main.chi~mul_i64: 2147483648 must be refused and gives -9223372036854775808~s/return v \* 4294967296/return wrapping_mul(v, 4294967296)/
 not_in_the_list~guarantees~zig~all~programs/guarantees.txt~column_i64: the list does not say that this language has it~s/^26~column_i64~bounds~zig odin chidoli/26~column_i64~bounds~odin chidoli/
+rust_wrong_conversion~guarantees~rust~all~programs/guarantees/main.rs~i64_to_u32: 4294967296 must be refused and gives 0~s/u32::try_from(v).expect("integer overflow") as i64/v as u32 as i64/
+case_not_there~guarantees~rust~all~programs/guarantees.txt~case 37 is missing~/^37~/d

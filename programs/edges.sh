@@ -15,7 +15,8 @@ if [ $# = 2 ]; then # one program of one copy, for this script
     for stop in $stops; do
         if [ "$stop" = last ]; then export BENCH_STOP=last; else unset BENCH_STOP; fi
         got=$(programs/limited.sh "out/programs/sprites/$2.check" 2>&1)
-        case "$?/$got" in "0/same: 1050 frames, "*) ;; *) echo "without walls at the edge: $2: $got" | head -3; bad=1 ;; esac
+        status=$?
+        case "$status/$got" in "0/same: 1050 frames, "*) ;; *) echo "without walls at the edge: $2: status $status: $got" | head -3; bad=1 ;; esac
     done
     exit $bad
 fi
@@ -38,6 +39,7 @@ compare() { # name
 }
 copy walls
 "$D/walls/programs/build.sh" sprites >"$D/walls/log" 2>&1 || { cat "$D/walls/log" >&2; exit 1; }
+"$D/walls/programs/names.sh" sprites || exit 1
 compare walls >&2 || exit 1
 case " ${PROGRAMS:-c} " in *" c "*) ;; *) exit ;; esac
 one_out() { # name, change for sed
@@ -46,10 +48,11 @@ one_out() { # name, change for sed
     ! cmp -s programs/sprites/main.c "$D/$1/expected" || { echo "$1: nothing was changed" >&2; exit 1; }
     sed -i.old "$2" "$D/$1/programs/sprites/main.c"
     PROGRAMS=c "$D/$1/programs/build.sh" sprites >"$D/$1/log" 2>&1 || { cat "$D/$1/log" >&2; exit 1; }
+    PROGRAMS=c "$D/$1/programs/names.sh" sprites || exit 1
     compare "$1" >"$D/$1/found"
     while read -r program; do
         # The comparison of the rectangles, and not a crash or a program that did not start.
-        grep -Eq "edge: $program: rectangle [0-9]+: after [0-9]+ whole frames, value 0: the list differs$" "$D/$1/found" || { echo "$program without the comparison $1: nothing was found" >&2; exit 1; }
+        grep -Eq "edge: $program: status 1: rectangle [0-9]+: after [0-9]+ whole frames, value 0: the list differs$" "$D/$1/found" || { echo "$program without the comparison $1: nothing was found" >&2; exit 1; }
     done <"$D/$1/out/programs/sprites/names.txt"
 }
 # Right and at the bottom the last tile is looked at instead, since there is none behind it.

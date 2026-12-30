@@ -169,12 +169,17 @@ for SOURCE in $SOURCES; do
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
         zig_modules="$zig_modules --dep run -Mtask=programs/maps/task.zig"
         ;;
-    guarantees) zig_deps="--dep run --dep hash" zig_modules="-Mhash=programs/maps/hash.zig" ;;
+    guarantees) zig_deps="--dep run --dep hash --dep same_hash" zig_modules="-Mhash=programs/maps/hash.zig -Msame_hash=programs/maps_same_hash/hash.zig" ;;
     orders_*) zig_deps="--dep run --dep options" zig_modules="-Moptions=$P/options.zig" ;;
     esac
     for class in checked practical; do
         checks="" assertions="" rust_checks=off zig_mode=fast odin_checks=false
         [ $class = checked ] && checks=-DCHECKS assertions=$ASSERTIONS rust_checks=on zig_mode=safe odin_checks=true
+        rust_options="--edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks"
+        zig_options="-lc -O$zig_mode -mcpu $ZIG_CPU"
+        odin_options="-file -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks"
+        # programs/guarantees.sh compiles some more with the same options.
+        [ "$W" != guarantees ] || printf '%s\n' "$rust_options" "$zig_options" "$odin_options" >"$O/options-$class" || exit 1
         for p in $PROGRAMS; do
             case $W/$p in maps/c | maps_same_hash/chidoli) continue ;; esac # no such program
             # shellcheck disable=SC2086 # empty words must go away.
@@ -189,21 +194,27 @@ for SOURCE in $SOURCES; do
                 done
                 ;;
             rust) # the options that Cargo gives for --release
-                make "rust-$class" "$RUSTC" --edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks ${CAPACITY:+--cfg "capacity=\"$CAPACITY\""} \
+                make "rust-$class" "$RUSTC" $rust_options ${CAPACITY:+--cfg "capacity=\"$CAPACITY\""} \
                     "$S/$SOURCE.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B ${third:+-C link-arg=OBJECT_C} -o OUT
                 ;;
             zig)
-                make "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
+                make "zig-$class" "$ZIG" build-exe $zig_options --cache-dir $O/zig-cache -femit-bin=OUT \
                     $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B ${third:+OBJECT_C}
                 ;;
             odin)
-                make "odin-$class" "$ODIN" build "$S/$SOURCE.odin" -file -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks ${CAPACITY:+-define:CAPACITY=$CAPACITY} \
+                make "odin-$class" "$ODIN" build "$S/$SOURCE.odin" $odin_options ${CAPACITY:+-define:CAPACITY=$CAPACITY} \
                     "-extra-linker-flags:OBJECT_A OBJECT_B${third:+ OBJECT_C}" -out:OUT
                 ;;
             chidoli)
                 [ $class = checked ] || continue
+                chi=$S
+                if [ "$W" = guarantees ]; then
+                    # Chidoli imports only from the same directory.
+                    chi=$P/chi
+                    mkdir -p "$chi" && cp "$S/main.chi" programs/orders/book.chi "$chi/" || exit 1
+                fi
                 for b in $BACK_ENDS; do
-                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$S/$SOURCE${CAPACITY:+_$CAPACITY}.chi" -o OUT --link OBJECT_A --link OBJECT_B ${third:+--link OBJECT_C}
+                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$chi/$SOURCE${CAPACITY:+_$CAPACITY}.chi" -o OUT --link OBJECT_A --link OBJECT_B ${third:+--link OBJECT_C}
                 done
                 ;;
             *) echo "no program $p" >&2; exit 2 ;;

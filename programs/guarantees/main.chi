@@ -1,4 +1,6 @@
 // See programs/guarantees.txt. The types are those of the measured programs.
+import book
+
 extern "guarantee_case" fn guarantee_case() -> i32
 
 extern "guarantee_value" fn guarantee_value() -> i64
@@ -185,6 +187,13 @@ fn space(what: i32, v: i64, room: mut Arena) -> i64 {
         }
         return map.keys.len
     }
+    if what == 51 {
+        var orders: Map[i64, book.Order] = alloc_map(mut room, v)
+        for i in 0..v {
+            let old = put(mut orders, i, book.Order{price: 1, amount: 1})
+        }
+        return orders.keys.len
+    }
     if what == 45 {
         var rows: soa []Row = alloc_zeroed(mut room, v)
         rows[v - 1].tag = v
@@ -197,11 +206,32 @@ fn space(what: i32, v: i64, room: mut Arena) -> i64 {
     return list.len
 }
 
+// The attempt that `orders` makes for each message copies the book, and `room` must hold the copy.
+// The book is filled, and then refuses a message.
+fn attempts(capacity: i64, v: i64) -> i64 {
+    let parts: [1]book.Part = zeroed()
+    arena storage(capacity * 32) {
+        arena room(v) {
+            var b = book.Book{capacity: capacity, cash: 0, traded: 0, accepted: 0}
+            var orders: Map[i64, book.Order] = alloc_map(mut storage, capacity)
+            var sum: i64 = 0
+            for i in 0..(capacity + 1) {
+                sum += book.handle(mut room, mut b, mut orders, book.Message{kind: 0, number: i + 1, price: 1, amount: 1}, parts)
+            }
+            return sum + orders.keys.len
+        }
+    }
+}
+
 fn main() {
     let what = guarantee_case()
     let v = guarantee_value()
     if what <= 6 or (what >= 8 and what <= 11) {
         guarantee_answer(numbers(what, v))
+    } else if what == 54 {
+        guarantee_answer(attempts(64, v))
+    } else if what == 55 {
+        guarantee_answer(attempts(4096, v))
     } else if what == 48 {
         arena room(v) {
             var list: []u8 = alloc_zeroed(mut room, v)
@@ -211,7 +241,7 @@ fn main() {
         arena room(4096) {
             guarantee_answer(access(what, v, mut room))
         }
-    } else if (what >= 40 and what <= 46) and what != 43 {
+    } else if ((what >= 40 and what <= 46) and what != 43) or what == 51 {
         arena room(4096) {
             guarantee_answer(space(what, v, mut room))
         }

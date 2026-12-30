@@ -1,4 +1,4 @@
-use crate::task::new_map;
+use crate::task::{COUNT, new_map};
 use std::hash::BuildHasher;
 
 // The functions of map_steps.h.
@@ -11,7 +11,7 @@ unsafe extern "C" {
 
 // Does the steps of map_steps.c with the map of the measured program.
 pub fn test_map<S: BuildHasher + Default>() {
-    let mut map = new_map::<S>();
+    let mut map = new_map::<S>(COUNT);
     loop {
         let what = step_next();
         let key = step_key();

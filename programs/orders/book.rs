@@ -46,8 +46,12 @@ fn take(orders: &mut HashMap<i64, Order>, cash: i64, p: &Part) -> Result<(i64, i
 
 impl Book {
     pub fn new() -> Self {
+        Self::with_room(CAPACITY)
+    }
+
+    pub fn with_room(room: usize) -> Self {
         Book {
-            orders: HashMap::with_capacity(CAPACITY),
+            orders: HashMap::with_capacity(room),
             cash: 0,
             traded: 0,
             accepted: 0,

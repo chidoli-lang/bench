@@ -23,6 +23,10 @@ Item :: struct {
 	pos: f64,
 }
 
+Order :: struct {
+	price, amount: i64,
+}
+
 Tile :: enum u8 {
 	Floor,
 	Wall,
@@ -120,6 +124,13 @@ check :: proc(what: i32, v: i64) -> (sum: i64) {
 		// Adding makes room when there is too little, so it is asked for before.
 		if i64(cap(m)) < v do return -1
 		for i in 0 ..< v do m[i32(i)] = i
+		return i64(len(m))
+	case 51:
+		m, err := make(map[i64]Order, v)
+		if err != nil do panic("no memory")
+		guarantee_use(&m)
+		if i64(cap(m)) < v do return -1
+		for i in 0 ..< v do m[i] = Order{1, 1}
 		return i64(len(m))
 	case 43:
 		t := table.make_table(int(v))

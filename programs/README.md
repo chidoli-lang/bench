@@ -367,7 +367,7 @@ copy of the programs with room for 64 orders, at least three in each language, a
 finds it in every program that has it, with the list of messages and by the comparison that `faults.txt`
 names; a program that does not end or does not start is not an error found. They are: a step of the undoing left out, a sum written before the check or
 changed by a refused message, an order moved by a wrong message, a place that is lost, and others. With
-nothing changed the copy must pass. It runs for every pull request. Eleven more
+nothing changed the copy must pass. It runs for every pull request. Fifteen more
 errors are for the test of forbidden values below. Those for the other workloads are not in the list yet.
 
 | Language | Integer overflow of the program | An amount that does not fit | Bounds |

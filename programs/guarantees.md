@@ -21,7 +21,7 @@ A handle to a removed object, a key that is not there, a full pool or map and th
 after a refusal have tests of their own, the same for all languages:
 `common/pool_steps.c`, `common/map_steps.c` and `common/book_steps.c`.
 
-In the class "practical" these stay on. The test asks for the first three there too:
+In the class "practical" these stay on. The test asks for all of them there too:
 
 - everything in Chidoli, which has one program for both classes;
 - the index in Rust and Odin;
@@ -44,9 +44,17 @@ a caller can observe, so there is now a check in front of the call.
 
 The room of the pool in Rust and Zig, and that of the map of `maps` in Zig, is a `u32`; in Odin
 the room of the pool is part of its type. So a forbidden number does not get as far as a
-running program. The test compiles each file of [guarantees/room](guarantees/room) twice:
-with 100, and then the program must find room for 100 objects; and with a number that the type
-does not have, and then the compiler must refuse it for this reason.
+running program. The test compiles each file of [guarantees/room](guarantees/room) twice
+with the options of each class: with 100, and then the program must find room for 100
+objects; and with a number that the type does not have, and then the compiler must refuse
+it for this reason.
+
+## The attempt in Chidoli
+
+`orders` in Chidoli makes an attempt for each message, which copies the book into an arena.
+Cases 54 and 55 call the measured function with both books: with the room of the measured
+program each message gets its answer, also the one that the full book refuses; with one
+byte less the program stops.
 
 ## The edge of the room in `sprites`
 
@@ -68,7 +76,7 @@ A computation or an access is left out where its range is certain:
   `x / 8` after `x < 0` was refused.
 - **Divisions**: the divisor is a constant other than 0 and -1, or `s + 1` with `s > 0`.
 - **The exchange of two elements** in the other languages than Rust (37, 38), which has a
-  function for it: they do it with the index of 21 and 36.
+  function for it: they do it with the index of 21, 22 and 36.
 - **Loops over the elements themselves**, also over several lists at once in Rust and Zig
   and over the parts of eight in the SIMD program in Rust, which gets no index at all (29,
   30). Rust and Zig read the text of the room this way (28), and Rust fills its columns so.
@@ -77,7 +85,7 @@ A computation or an access is left out where its range is certain:
 - **Inside the pool of C++ and Rust, and in loops over all objects**: a place comes from
   the pool or was compared with the number of places (34).
 - **Versions in the library's pool of Odin** (7): it does not check them. A place is used
-  263 times in a run, and the version has 32 bits.
+  at most 264 times in a run, and the version has 32 bits.
 - **Lists that grow** in C++, Rust and Odin have no "one too many" (46); line 47 shows that
   they take it and lose nothing.
 

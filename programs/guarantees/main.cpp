@@ -3,6 +3,9 @@
 #include "../common/checks.h"
 #include "../common/guarantee.h"
 #include "../maps/task.hpp"
+#include "../maps_same_hash/hash.hpp"
+#define CAPACITY 64
+#include "../orders/book.hpp"
 #include "../particles_lanes/lanes.hpp"
 #include "../spawn/pool.hpp"
 #include <array>
@@ -20,6 +23,17 @@ struct Item {
 constexpr std::int64_t less_room = -1; // an answer that is never right
 constexpr std::int64_t n = 4, many = 20, tile_count = 240;
 enum class Tile : std::uint8_t { floor, wall, nest };
+
+// How many keys a map has after room was asked for and as many were added. Adding makes room
+// when there is too little, so it is asked for before.
+template <class M, class Value> static std::int64_t filled_map(std::int64_t v, Value value) {
+    M map;
+    reserve(map, v);
+    if (static_cast<double>(map.bucket_count()) * static_cast<double>(map.max_load_factor()) < static_cast<double>(v)) return less_room;
+    guarantee_use(&map);
+    for (std::int64_t i = 0; i < v; i++) map.emplace(static_cast<typename M::key_type>(i), value);
+    return static_cast<std::int64_t>(map.size());
+}
 
 static std::int64_t check(std::int32_t what, std::int64_t v) {
     std::array<Item, n> fixed{};
@@ -86,15 +100,9 @@ static std::int64_t check(std::int32_t what, std::int64_t v) {
         pool.for_each([&](Item &) { sum++; });
         return sum;
     }
-    case 42: {
-        Map<std::hash<std::int32_t>> map;
-        reserve(map, v);
-        // Adding makes room when there is too little, so it is asked for before.
-        if (static_cast<float>(map.bucket_count()) * map.max_load_factor() < static_cast<float>(v)) return less_room;
-        guarantee_use(&map);
-        for (std::int64_t i = 0; i < v; i++) map.emplace(static_cast<std::int32_t>(i), i);
-        return static_cast<std::int64_t>(map.size());
-    }
+    case 42: return filled_map<Map<std::hash<std::int32_t>>>(v, std::int64_t{1});
+    case 50: return filled_map<Map<ChosenHash>>(v, std::int64_t{1});
+    case 51: return filled_map<decltype(Book::orders)>(v, decltype(Book::orders)::mapped_type{1, 1});
     case 44: {
         std::vector<Rect> rects;
         rects.reserve(v);

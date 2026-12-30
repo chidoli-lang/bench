@@ -1,6 +1,7 @@
 // See programs/guarantees.txt. The functions and types are those of the measured programs.
 const std = @import("std");
 const hash = @import("hash");
+const same = @import("same_hash");
 
 // The functions of guarantee.h.
 extern fn guarantee_case() i32;
@@ -10,11 +11,24 @@ extern fn guarantee_use(p: *const anyopaque) void;
 
 const Item = struct { hp: i64, pos: f64 };
 const Tile = enum { floor, wall, nest };
+const Order = struct { price: i64, amount: i64 };
+// The columns of `particles_columns`.
+const Particle = struct { px: f32, py: f32, vx: f32, vy: f32, mass: f32, kind: u8, tag: i64 };
 const Row = struct { x: f32, kind: u8, tag: i64 };
 const lanes = 8;
 const Lanes = @Vector(lanes, f32);
 const n = 4;
 const many = 20;
+
+/// The map of `maps`, whose room is a u32.
+fn filledMap(Map: type, gpa: std.mem.Allocator, v: i64) !i64 {
+    var map: Map = .empty;
+    try map.ensureTotalCapacity(gpa, @intCast(v));
+    guarantee_use(&map);
+    if (map.capacity() < v) return -1; // never right
+    for (0..@intCast(v)) |k| try map.put(gpa, @intCast(k), 1);
+    return @intCast(map.count());
+}
 
 fn check(what: i32, v: i64) !i64 {
     const gpa = std.heap.c_allocator;
@@ -123,21 +137,22 @@ fn check(what: i32, v: i64) !i64 {
             list[i - 1] = v;
             return list[i - 1];
         },
-        42 => {
-            var map: std.array_hash_map.Auto(i64, Item) = .empty; // of `orders`
+        51 => {
+            var map: std.array_hash_map.Auto(i64, Order) = .empty; // of `orders`
             try map.ensureTotalCapacity(gpa, i);
             guarantee_use(&map);
             if (map.capacity() < i) return -1; // never right
-            for (0..i) |k| try map.put(gpa, @intCast(k), .{ .hp = 1, .pos = 0 });
+            for (0..i) |k| try map.put(gpa, @intCast(k), .{ .price = 1, .amount = 1 });
             return @intCast(map.count());
         },
-        49 => {
-            var map: hash.Map = .empty; // of `maps`, whose room is a u32
-            try map.ensureTotalCapacity(gpa, @intCast(v));
-            guarantee_use(&map);
-            if (map.capacity() < i) return -1;
-            for (0..i) |k| try map.put(gpa, @intCast(k), 1);
-            return @intCast(map.count());
+        49 => return filledMap(hash.Map, gpa, v),
+        52 => return filledMap(same.Map, gpa, v),
+        39, 53 => {
+            var columns: std.MultiArrayList(Particle) = try .initCapacity(gpa, n);
+            const added = if (what == 39) n else i;
+            for (0..added) |k| columns.appendAssumeCapacity(.{ .px = 0, .py = 0, .vx = 0, .vy = 0, .mass = 0, .kind = 0, .tag = @intCast(10 * k) });
+            if (what == 39) return columns.slice().get(i).tag;
+            return @intCast(columns.len);
         },
         44, 46 => {
             var list: std.ArrayList(Item) = try .initCapacity(gpa, if (what == 44) i else n);
