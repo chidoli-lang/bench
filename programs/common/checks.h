@@ -37,7 +37,7 @@ static inline int64_t at(int64_t i, int64_t n) {
 }
 // The same for `lanes` elements from i on, which are read or written at once.
 static inline int64_t at_lanes(int64_t i, int64_t lanes, int64_t n) {
-    if (i < 0 || n < lanes || i > n - lanes) stop("index outside");
+    if (i < 0 || lanes <= 0 || n < lanes || i > n - lanes) stop("index outside");
     return i;
 }
 #else

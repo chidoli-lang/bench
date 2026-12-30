@@ -79,7 +79,9 @@ fn step(ps: mut soa []Particle, posts: ref [2]Post) {
         ps[i].y += ps[i].vy * dt
         var hit = false
         for k in 0..posts.len {
-            hit = hit or touches(posts[k], ps[i].x, ps[i].y)
+            if touches(posts[k], ps[i].x, ps[i].y) {
+                hit = true
+            }
         }
         if hit {
             ps[i].vx = -ps[i].vx

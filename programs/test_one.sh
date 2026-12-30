@@ -28,7 +28,7 @@ output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong ti
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
 case $got in "same: 1050 frames of "*) ;; *) fail "no comparison" ;; esac
 
-for b in 5 $LARGEST; do
+for b in $(cat "$T/biases") $LARGEST; do
     start=$(date +%s)
     BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
     output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" || fail "wrong times or another checksum with bias $b"

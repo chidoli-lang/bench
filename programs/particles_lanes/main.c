@@ -55,7 +55,7 @@ static void step(struct Particles *ps) {
         f32x8 vx = load8(vxs, i, n), vy = load8(vys, i, n);
         f32x8 x = load8(xs, i, n) + vx * filled(DT), y = load8(ys, i, n) + vy * filled(DT);
         mask8 hit = {0};
-        for (int p = 0; p < POSTS; p++) hit |= touches8(posts[p], x, y);
+        for (int p = 0; p < POSTS; p++) hit |= touches8(posts[at(p, POSTS)], x, y);
         store8(xs, i, n, x);
         store8(ys, i, n, y);
         store8(vxs, i, n, select8(hit, -vx, vx));
@@ -66,7 +66,7 @@ static void step(struct Particles *ps) {
         xs[k] += vxs[k] * DT;
         ys[k] += vys[k] * DT;
         bool hit = false;
-        for (int p = 0; p < POSTS; p++) hit |= touches(posts[p], xs[k], ys[k]);
+        for (int p = 0; p < POSTS; p++) hit |= touches(posts[at(p, POSTS)], xs[k], ys[k]);
         if (hit) {
             vxs[k] = -vxs[k];
             vys[k] = -vys[k];

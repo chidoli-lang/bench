@@ -43,8 +43,10 @@ is the measured one. `test.sh` also tests that
 - the times are numbers from 0 on, not all 0, and together at most about a second
   longer than the run. That is rough; `run_measure.c` is also tested alone with a
   clock of known times, and each must come out exactly;
-- nothing is given out in the measured time or between frames when measured;
-- the result depends on `bias`: with two other values it is that of the reference
+- no result is given to the output functions in the measured time, or between frames when
+  measured. A program that wrote to the screen by itself would show only if that
+  got into its standard output;
+- the result depends on `bias`: with two other values, three in `particles_lanes`, it is that of the reference
   program with them;
 - numbers are rounded to nearest and very small ones are kept, when the program
   asks for `bias`, before and after each frame, and at the end;
@@ -197,8 +199,9 @@ and without checks it would write past the room instead of growing.
 ## The lanes of `particles_lanes`
 
 All programs do eight particles at once, load and store by columns, and do the last
-three one by one. They always write both velocities, with the sign changed where the
-particle touches a post.
+three one by one. Each particle is compared with both posts. In a group of eight both
+velocities are always written, with the sign changed where the particle touches a
+post; for the last three they are written only then.
 
 | Language | Eight `f32` | Where from |
 | --- | --- | --- |
@@ -212,10 +215,13 @@ C and C++ have no such types in their stable standards; those of `<experimental/
 in C++ are experimental, and not whole in every library. The types of Rust, `std::simd`, are not in
 its stable version. So these use what their compilers offer, as METHOD.md says.
 
-On x86-64 every compiler makes instructions for eight numbers at once, but for Chidoli:
-v0.4.0 builds an `f32x8` from two vectors of four, so its program has only
-instructions for four. That is how this version is, and it is not changed for the
-comparison. On the Mac no instruction takes more than four.
+In the C code that Chidoli v0.4.0 makes, an `f32x8` is two vectors of four; in the other
+programs for x86-64 it is one of eight. A compiler may join or split them. In the
+builds for Linux of 2026-12-30 (GCC 15.2, Clang 21.1.8 and the versions of Rust, Zig
+and Odin named in METHOD.md) the additions, multiplications and comparisons of the
+groups take eight numbers at once in all programs but those of Chidoli, where they take
+four. That is how this version is, and it is not changed for the comparison. The
+registers of the Mac hold four.
 
 | Language | Integer overflow | Bounds of a load or store of eight | Bounds of one element |
 | --- | --- | --- | --- |
@@ -226,7 +232,12 @@ comparison. On the Mac no instruction takes more than four.
 | Zig | option, as above | option, as above | option, as above |
 | Odin | by hand: `run.add`, `run.mul` | language: the slice of eight elements | language |
 
-The counter of the loop stays below the number of particles plus 8.
+Not checked by hand in C, C++ and Odin, since their range is certain with the fixed number
+of 500,003 particles: `n - 8` is 499,995; the counter `i` goes in steps of 8 from 0 to
+500,000 and then in steps of 1 to 500,003, so `i + 8` is at most 500,008; the counters
+in `first_state`, `put_state` and `main` end at 500,003 and 1,050, and the one of the posts at 2;
+`rng % m` has a constant `m` above 0. C++ and Odin go through the posts themselves,
+without an index.
 
 **Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index

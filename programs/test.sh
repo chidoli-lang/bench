@@ -47,7 +47,10 @@ particles_lanes) echo 8111360065 8111360066 ;; # the first step of rng: (2468135
 maps*) echo 4294767299 4294767300 ;; # u32(i + bias) of the last key that is not there
 *) echo "no largest bias for $W" >&2; exit 2 ;;
 esac >"$T/limits"
-for b in 5 "$(cut -d ' ' -f 1 "$T/limits")"; do
+# Other values of bias. In particles_lanes 1 lets one of the last three particles, which are
+# done one by one, touch the first post; with 0 and 5 none of them does.
+case $W in particles_lanes) echo 1 5 ;; *) echo 5 ;; esac >"$T/biases"
+for b in $(cat "$T/biases") "$(cut -d ' ' -f 1 "$T/limits")"; do
     BENCH_BIAS=$b "$T/reference" >"$T/want_$b" || { echo "the reference program refuses bias $b" >&2; exit 1; }
     if cmp -s "$T/want" "$T/want_$b"; then echo "bias $b changes nothing" >&2; exit 1; fi
 done

@@ -91,7 +91,11 @@ fn step(ps: &mut Particles) {
     for (((x, y), vx), vy) in last_x.iter_mut().zip(last_y).zip(last_vx).zip(last_vy) {
         *x += *vx * DT;
         *y += *vy * DT;
-        if POSTS.iter().any(|post| touches(post, *x, *y)) {
+        let mut hit = false;
+        for post in &POSTS {
+            hit |= touches(post, *x, *y);
+        }
+        if hit {
             *vx = -*vx;
             *vy = -*vy;
         }

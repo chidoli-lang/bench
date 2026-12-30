@@ -67,7 +67,9 @@ fn step(ps: Particles.Slice) void {
         x.* += vx.* * dt;
         y.* += vy.* * dt;
         var hit = false;
-        for (posts) |post| hit = hit or touches(post, x.*, y.*);
+        for (posts) |post| {
+            if (touches(post, x.*, y.*)) hit = true;
+        }
         if (hit) {
             vx.* = -vx.*;
             vy.* = -vy.*;
