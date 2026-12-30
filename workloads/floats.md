@@ -2,8 +2,8 @@
 
 Rule 9 of [METHOD.md](../METHOD.md) fixes each operation with floating-point
 numbers. With most inputs a program that breaks the rule still gives the same
-bits. For each input in [floats.txt](floats.txt) one other way to compute gives
-another result. [`reference/floats.c`](../reference/floats.c) looks for them,
+bits. For each input in [floats.txt](floats.txt), except those named `plain`, the
+other way of the tables here gives another result. [`reference/floats.c`](../reference/floats.c) looks for them,
 always in the same order, computes both ways and stops if they agree.
 
 All numbers are written as their bits, in hexadecimal digits.
@@ -12,8 +12,9 @@ All numbers are written as their bits, in hexadecimal digits.
 of `particles_columns`, `particles_lanes` or `spawn`: `x' = x + (vx * 0.016)`, and
 the same for `y`. `hit` is 1 if it then touches a post of `particles_lanes`, so
 that there `vx` and `vy` change their sign. With `vx = +0` the result `-0` shows
-that it touched. One particle more makes their number odd, so that each comes to
-every place of a SIMD vector.
+that it touched. The ones named `plain` show nothing: they give the list a length that
+has no factor 2 or 3, so that in some run each input comes to every place of a
+SIMD vector and to every particle that is left over behind the vectors.
 
 | Name | What would give another result |
 | --- | --- |
@@ -21,6 +22,7 @@ every place of a SIMD vector.
 | `move_wide` | both computed as `f64` |
 | `move_wide_constant` | 0.016 taken as an `f64` |
 | `move_divided` | `v / 62.5` in place of `v * 0.016` |
+| `move_away_product`, `move_away_sum` | of two numbers that are as near, the one farther from 0, not the even one |
 | `move_up`, `move_down`, `move_to_zero` | another rounding mode |
 | `move_small_...` | a very small (subnormal) number that is read or made becomes 0 |
 | `move_no_step` | the addition left out for `v = 0`: `-0 + 0` is `+0` |
@@ -29,7 +31,8 @@ every place of a SIMD vector.
 | `touch_wide` | everything computed as `f64` |
 | `touch_wide_squares` | only the squares and their sum computed as `f64` |
 | `touch_second_moved`, `touch_first_moved` | `dx * dx < r * r - dy * dy`, or the same with `dy` first |
-| `touch_opened` | `x * x - 2 * x * px + px * px` in place of `(x - px) * (x - px)` |
+| `touch_opened_x`, `touch_opened_y`, `touch_opened_both` | `x * x - 2 * x * px + px * px` in place of `(x - px) * (x - px)`, the same for `y`, or for both |
+| `touch_early_x`, `touch_early_y` | `dx` computed as `(x - px) + (vx * 0.016)` and not from the new `x`, or the same for `dy` |
 | `touch_or_equal` | `<=` in place of `<` |
 | `touch_up`, `touch_down`, `touch_to_zero` | another rounding mode |
 
@@ -42,7 +45,7 @@ pairs repeat.
 
 | Name | What would give another result |
 | --- | --- |
-| `sum_mixed_1`, `sum_mixed_2` | the sum taken backward, in 2, 4 or 8 lanes or in two halves; `x + y` computed as `f64`; `x` and `y` added one after the other; the sum kept as an `f32`; another rounding mode |
+| `sum_mixed_1`, `sum_mixed_2` | the sum taken backward, in 2, 4 or 8 lanes or in two halves; `x + y` computed as `f64`; `x` and `y` added one after the other; the sum kept as an `f32`; another rounding mode, or `x + y` rounded away from 0 in the middle |
 | `sum_small` | an `x + y` that is very small becomes 0 |
 | `sum_minus_zero` | the first value taken as it is, not added to 0 |
 

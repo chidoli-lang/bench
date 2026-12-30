@@ -13,13 +13,14 @@ W=$1 D=out/floats/$1
 if [ $# = 3 ]; then # one program of one copy, for this script
     cd "$D/$2" || exit 1
     export FLOATS_WORKLOAD="$W" FLOATS_RUN=0
-    # Each run moves the inputs on by 3, since three particles are left over behind the vectors.
-    runs=$((($(grep -c '^particle ' workloads/floats.txt) + 2) / 3))
-    [ $runs -gt 10 ] || { echo "floats: inputs are missing"; exit 1; }
-    while [ $FLOATS_RUN -lt $runs ]; do
+    # Each run moves the inputs on by 3. After as many runs as there are inputs, each of the three
+    # particles that are left over behind the vectors had each of them.
+    runs=$(grep -c '^particle ' workloads/floats.txt)
+    [ "$runs" -gt 10 ] || { echo "floats: inputs are missing"; exit 1; }
+    while [ $FLOATS_RUN -lt "$runs" ]; do
         got=$(LIMIT=60 programs/limited.sh "out/programs/$W/$3.check" 2>&1)
         status=$?
-        case "$status/$got" in "0/same: "*) ;; *) echo "floats: $3: status $status: $(printf %s "$got" | head -3 | tr '\n' ' ')"; exit 1 ;; esac
+        case "$status/$got" in "0/same: "*) ;; *) echo "floats: $3: status $status: $(printf %s "$got" | head -3 | tr '\n' ' ' | sed 's/ $//')"; exit 1 ;; esac
         FLOATS_RUN=$((FLOATS_RUN + 1))
     done
     exit
@@ -91,7 +92,7 @@ wrong() { # name, what the test must say, change for sed
     PROGRAMS=c build "$1"
     compare "$1" >"$D/$1/found"
     while read -r program; do
-        grep -Eq "^floats: $program: status 1: $2: [0-9a-f]+ and must be [0-9a-f]+ differs" "$D/$1/found" || { echo "$program with the error $1: not found: $(cat "$D/$1/found")" >&2; exit 1; }
+        grep -Eq "^floats: $program: status 1: $2($|: [0-9a-f]+ and must be [0-9a-f]+ differs)" "$D/$1/found" || { echo "$program with the error $1: not found: $(cat "$D/$1/found")" >&2; exit 1; }
     done <"$D/$1/out/programs/$W/names.txt"
 }
 pids=
@@ -106,10 +107,14 @@ particles_lanes)
     # The first two only in the last three particles, which are done one by one.
     wrong joined 'x of 50000[012] \(move_[a-z_]+\)' 's/xs\[k\] += vxs\[k\] \* DT;/xs[k] = __builtin_fmaf(vxs[k], DT, xs[k]);/' & pids="$pids $!"
     wrong joined_square 'vx of 50000[012] \(touch_[a-z_]+\)' 's/return dx \* dx + dy \* dy < post.r/return __builtin_fmaf(dx, dx, dy * dy) < post.r/' & pids="$pids $!"
+    # Only the first of the three and only its second post, so each needs all inputs.
+    wrong joined_once 'vx of 500000 \(touch_[a-z_]+\)' 's/hit |= touches(posts\[at(p, POSTS)\], xs\[k\], ys\[k\]);/{ struct Post q = posts[p]; float dx = xs[k] - q.x, dy = ys[k] - q.y; hit |= i == 500000 \&\& p == 1 ? __builtin_fmaf(dx, dx, dy * dy) < q.r * q.r : touches(q, xs[k], ys[k]); }/' & pids="$pids $!"
+    wrong early 'vx of [0-9]+ \(touch_early_x\)' 's/hit |= touches8(posts\[at(p, POSTS)\], x, y);/{ f32x8 dx = load8(xs, i, n) - filled(posts[p].x) + vx * filled(DT), dy = y - filled(posts[p].y); hit |= dx * dx + dy * dy < filled(posts[p].r * posts[p].r); }/' & pids="$pids $!"
     wrong moved 'vx of [0-9]+ \(touch_[a-z_]+\)' 's/return dx \* dx + dy \* dy < filled(post.r \* post.r)/return dx * dx < filled(post.r * post.r) - dy * dy/' & pids="$pids $!"
     wrong zero 'vx of [0-9]+ \(touch_[a-z_]+\)' 's/select8(hit, -vx, vx)/select8(hit, filled(0) - vx, vx)/' & pids="$pids $!"
     ;;
 spawn)
+    wrong no_sum 'a value at a wrong place' 's/bench_put_f64(results\[at(r, FRAMES)\].pos);/bench_put_i64(0);/' & pids="$pids $!"
     wrong apart 'the sum of 0 \(sum_mixed_[12]\)' 's/removed.pos += (double)(e.x + e.y);/removed.pos += (double)e.x + (double)e.y;/' & pids="$pids $!"
     wrong turned 'the sum of 0 \(sum_mixed_[12]\)' 's/int64_t i = order\[at(add(offset, k) % COUNT, COUNT)\];/int64_t i = order[at(add(offset, BATCH - 1 - k) % COUNT, COUNT)];/' & pids="$pids $!"
     wrong small 'the sum of 0 \(sum_small\)' 's/removed.pos += (double)(e.x + e.y);/float s = e.x + e.y; removed.pos += __builtin_fabsf(s) < 0x1p-126f ? 0 : (double)s;/' & pids="$pids $!"

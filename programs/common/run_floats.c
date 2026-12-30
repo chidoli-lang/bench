@@ -1,7 +1,7 @@
 // Gives a program the inputs of workloads/floats.txt and compares its first frame with the
 // results there, all bits. programs/floats.sh puts this file in the place of run_check.c.
 // FLOATS_WORKLOAD is the workload and FLOATS_RUN the number of the run: it moves the inputs
-// on, so that each also comes to the last particles, which a program does one by one.
+// on by 3, so that each comes to each of the last particles, which a program does one by one.
 #include "run.h"
 #include <inttypes.h>
 #include <stdio.h>
@@ -22,7 +22,9 @@ struct Sum {
 static struct Particle particles[MOST];
 static struct Sum sums[MOST];
 static int64_t particle_count, sum_count, run, count, asked, position, frames;
-static int64_t order[OBJECTS], turn[BATCH], place[OBJECTS];
+static int64_t order[OBJECTS], turn[BATCH], place[OBJECTS], turned[BATCH], removed_hp;
+static int64_t base; // of the numbers `hp` of new objects
+static int sums_compared;
 static enum { COLUMNS, LANES, SPAWN } workload;
 static const char *const fields[4] = {"x", "y", "vx", "vy"};
 
@@ -31,6 +33,8 @@ static void fail(const char *what) {
     fflush(stdout);
     exit(1);
 }
+#include "check_floats.h"
+
 static int64_t environment(const char *name) {
     const char *text = getenv(name);
     char *end;
@@ -68,10 +72,11 @@ static void read_inputs(void) {
         }
     }
     fclose(f);
-    // Odd, so that each comes to every place of a SIMD vector.
-    if (particle_count % 2 == 0 || sum_count == 0) fail("another number of inputs");
+    // See the end of reference/floats.c.
+    if (particle_count % 2 == 0 || particle_count % 3 == 0 || sum_count == 0) fail("another number of inputs");
 }
 int64_t bench_bias(void) {
+    check_floats();
     const char *name = getenv("FLOATS_WORKLOAD");
     if (!name) fail("no FLOATS_WORKLOAD");
     if (!strcmp(name, "particles_columns")) workload = COLUMNS, count = 1000000;
@@ -87,6 +92,8 @@ int64_t bench_bias(void) {
         shuffle(order, OBJECTS, &rng);
         shuffle(turn, BATCH, &rng);
         for (int64_t k = 0; k < OBJECTS; k++) place[order[k]] = k;
+        for (int64_t k = 0; k < BATCH; k++) turned[turn[k]] = k, removed_hp += order[k] % 50 + 10;
+        base = removed_hp % 100 + 10;
     }
     return 0;
 }
@@ -105,15 +112,18 @@ float bench_input(int64_t field, int64_t i) {
     return v;
 }
 void bench_start(int64_t number) {
+    check_floats();
     if (number != frames) fail("a wrong number of a frame");
     if (asked != 4 * count) fail("not all inputs were asked for");
     if (frames == 0) return;
     int64_t values = workload == COLUMNS ? 7 * count : workload == LANES ? 4 * count : 2 + 5 * count;
-    if (position != values) fail("values are missing");
+    if (position != values || sums_compared != (workload == SPAWN)) fail("values are missing");
     printf("same: %" PRId64 " values, %" PRId64 " particles, %" PRId64 " sums\n", position, particle_count, sum_count);
     exit(fflush(stdout) || ferror(stdout));
 }
 int32_t bench_stop(void) {
+    check_floats();
+    if (frames != 0) fail("another frame");
     frames++;
     return 1;
 }
@@ -129,12 +139,20 @@ static uint32_t bits(float v) {
     memcpy(&b, &v, 4);
     return b;
 }
-void bench_put_f32(float v) {
+// Which field of which particle the next value must be.
+static int64_t next_field(int64_t *i) {
     int64_t each = workload == COLUMNS ? 7 : workload == LANES ? 4 : 5, at = position - (workload == SPAWN ? 2 : 0);
     position++;
     if (at < 0 || at >= each * count) fail("a value at a wrong place");
-    int64_t i = at / each, field = at % each;
-    if (field == 4 && workload == COLUMNS) return; // mass
+    *i = at / each;
+    return at % each;
+}
+void bench_put_f32(float v) {
+    int64_t i, field = next_field(&i);
+    if (field == 4 && workload == COLUMNS) {
+        compare("mass", "all", i, bits(v), bits(1));
+        return;
+    }
     if (field > 3) fail("a value at a wrong place");
     const struct Particle *p = input(i);
     if (workload == SPAWN && place[i] < BATCH) {
@@ -153,9 +171,18 @@ void bench_put_f64(double v) {
     uint64_t b;
     memcpy(&b, &v, 8);
     if (workload != SPAWN || position++ != 1) fail("a value at a wrong place");
+    sums_compared++;
     compare("the sum", sums[run % sum_count].name, 0, b, sums[run % sum_count].result);
 }
 void bench_put_i64(int64_t v) {
-    (void)v; // programs/common/run_check.c compares them.
-    position++;
+    if (workload == SPAWN && position == 0) {
+        position++;
+        compare("removed_hp", "all", 0, (uint64_t)v, (uint64_t)removed_hp);
+        return;
+    }
+    int64_t i, field = next_field(&i), want;
+    if (workload == COLUMNS && field >= 5) want = field == 5 ? i % 4 : i;
+    else if (workload == SPAWN && field == 4) want = 1 + (place[i] < BATCH ? base + turned[place[i]] % 17 : i % 50 + 10);
+    else fail("a value at a wrong place"), want = 0;
+    compare("a whole number", "all", i, (uint64_t)v, (uint64_t)want);
 }
