@@ -5,11 +5,12 @@ extern fn guarantee_answer(v: i64) void;
 
 const count = 1000;
 
-fn advance(xs: []f32, vs: []const f32) void {
+// Each has code of its own, which programs/instructions.sh reads.
+noinline fn advance(xs: []f32, vs: []const f32) void {
     for (xs, vs) |*x, v| x.* += v * 0.25;
 }
 
-fn back(xs: []f32, vs: []const f32) void {
+noinline fn back(xs: []f32, vs: []const f32) void {
     var i: usize = 0;
     while (i + 8 <= xs.len) : (i += 8) {
         const x: @Vector(8, f32) = xs[i..][0..8].*;
@@ -18,13 +19,13 @@ fn back(xs: []f32, vs: []const f32) void {
     }
 }
 
-fn larger(ps: []u32, qs: []const u32) void {
+noinline fn larger(ps: []u32, qs: []const u32) void {
     for (ps, qs) |*p, q| p.* = @max(p.*, q);
 }
 
 // Zig 0.17 leaves loops as they are, see programs/README.md. So this one, which shows on the Mac
 // whether the compiler knows the processor, does eight at once.
-fn mix(ps: []u32, qs: []const u32, rs: []const u32) void {
+noinline fn mix(ps: []u32, qs: []const u32, rs: []const u32) void {
     var i: usize = 0;
     while (i + 8 <= ps.len) : (i += 8) {
         const p: @Vector(8, u32) = ps[i..][0..8].*;
@@ -35,7 +36,7 @@ fn mix(ps: []u32, qs: []const u32, rs: []const u32) void {
     while (i < ps.len) : (i += 1) ps[i] = ps[i] ^ qs[i] ^ rs[i];
 }
 
-fn chain(ys: []const u64, first: u64) u64 {
+noinline fn chain(ys: []const u64, first: u64) u64 {
     var h = first;
     for (ys) |y| h = (h >> @intCast(y & 63)) ^ (y & ~h);
     return h;

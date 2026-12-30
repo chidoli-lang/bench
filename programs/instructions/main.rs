@@ -32,12 +32,17 @@ unsafe extern "C" {
 
 const COUNT: i64 = 1000;
 
+// Each has code of its own, which programs/instructions.sh reads.
+#[inline(never)]
+#[unsafe(no_mangle)]
 fn advance(x: &mut [f32], v: &[f32]) {
     for (x, v) in x.iter_mut().zip(v) {
         *x += v * 0.25;
     }
 }
 
+#[inline(never)]
+#[unsafe(no_mangle)]
 fn back(x: &mut [f32], v: &[f32]) {
     for (x, v) in x
         .as_chunks_mut::<LANES>()
@@ -49,18 +54,24 @@ fn back(x: &mut [f32], v: &[f32]) {
     }
 }
 
+#[inline(never)]
+#[unsafe(no_mangle)]
 fn larger(p: &mut [u32], q: &[u32]) {
     for (p, q) in p.iter_mut().zip(q) {
         *p = (*p).max(*q);
     }
 }
 
+#[inline(never)]
+#[unsafe(no_mangle)]
 fn mix(p: &mut [u32], q: &[u32], r: &[u32]) {
     for ((p, q), r) in p.iter_mut().zip(q).zip(r) {
         *p = *p ^ q ^ r;
     }
 }
 
+#[inline(never)]
+#[unsafe(no_mangle)]
 fn chain(y: &[u64], mut h: u64) -> u64 {
     for k in y {
         h = (h >> (k & 63)) ^ (k & !h);

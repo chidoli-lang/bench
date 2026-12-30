@@ -9,19 +9,22 @@
 
 constexpr std::size_t count = 1000;
 
-static void advance(std::span<float> x, std::span<const float> v) {
+// Each has code of its own, which programs/instructions.sh reads.
+#define PROBE extern "C" __attribute__((noinline))
+
+PROBE void advance(std::span<float> x, std::span<const float> v) {
     for (std::size_t i = 0; i < x.size(); i++) x[i] += v[i] * 0.25f;
 }
-static void back(std::vector<float> &x, const std::vector<float> &v, std::size_t n) {
+PROBE void back(std::vector<float> &x, const std::vector<float> &v, std::size_t n) {
     for (std::size_t i = 0; i + LANES <= n; i += LANES) store(x, i, load(x, i) - load(v, i));
 }
-static void larger(std::span<std::uint32_t> p, std::span<const std::uint32_t> q) {
+PROBE void larger(std::span<std::uint32_t> p, std::span<const std::uint32_t> q) {
     for (std::size_t i = 0; i < p.size(); i++) p[i] = std::max(p[i], q[i]);
 }
-static void mix(std::span<std::uint32_t> p, std::span<const std::uint32_t> q, std::span<const std::uint32_t> r) {
+PROBE void mix(std::span<std::uint32_t> p, std::span<const std::uint32_t> q, std::span<const std::uint32_t> r) {
     for (std::size_t i = 0; i < p.size(); i++) p[i] = p[i] ^ q[i] ^ r[i];
 }
-static std::uint64_t chain(std::span<const std::uint64_t> y, std::uint64_t h) {
+PROBE std::uint64_t chain(std::span<const std::uint64_t> y, std::uint64_t h) {
     for (std::uint64_t k : y) h = (h >> (k & 63)) ^ (k & ~h);
     return h;
 }

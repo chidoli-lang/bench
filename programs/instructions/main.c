@@ -5,20 +5,23 @@
 
 enum { COUNT = 1000 };
 
-static void advance(float *restrict x, const float *restrict v, int64_t n) {
-    for (int64_t i = 0; i < n; i++) x[i] += v[i] * 0.25f;
+// Each has code of its own, which programs/instructions.sh reads.
+#define PROBE static __attribute__((noinline))
+
+PROBE void advance(float *restrict x, const float *restrict v, int64_t n) {
+    for (int64_t i = 0; i < n; i++) x[at(i, n)] += v[at(i, n)] * 0.25f;
 }
-static void back(float *restrict x, const float *restrict v, int64_t n) {
+PROBE void back(float *restrict x, const float *restrict v, int64_t n) {
     for (int64_t i = 0; i <= n - LANES; i += LANES) store8(x, i, n, load8(x, i, n) - load8(v, i, n));
 }
-static void larger(uint32_t *restrict p, const uint32_t *restrict q, int64_t n) {
-    for (int64_t i = 0; i < n; i++) p[i] = p[i] > q[i] ? p[i] : q[i];
+PROBE void larger(uint32_t *restrict p, const uint32_t *restrict q, int64_t n) {
+    for (int64_t i = 0; i < n; i++) p[at(i, n)] = p[at(i, n)] > q[at(i, n)] ? p[at(i, n)] : q[at(i, n)];
 }
-static void mix(uint32_t *restrict p, const uint32_t *restrict q, const uint32_t *restrict r, int64_t n) {
-    for (int64_t i = 0; i < n; i++) p[i] = p[i] ^ q[i] ^ r[i];
+PROBE void mix(uint32_t *restrict p, const uint32_t *restrict q, const uint32_t *restrict r, int64_t n) {
+    for (int64_t i = 0; i < n; i++) p[at(i, n)] = p[at(i, n)] ^ q[at(i, n)] ^ r[at(i, n)];
 }
-static uint64_t chain(const uint64_t *y, int64_t n, uint64_t h) {
-    for (int64_t i = 0; i < n; i++) h = (h >> (y[i] & 63)) ^ (y[i] & ~h);
+PROBE uint64_t chain(const uint64_t *y, int64_t n, uint64_t h) {
+    for (int64_t i = 0; i < n; i++) h = (h >> (y[at(i, n)] & 63)) ^ (y[at(i, n)] & ~h);
     return h;
 }
 
@@ -32,7 +35,7 @@ int main(void) {
         p[i] = (uint32_t)((i * 37 + from) % 1000), q[i] = (uint32_t)(i * 91 % 1000), r[i] = (uint32_t)(i + from);
         y[i] = (uint64_t)(i + from) * 1234567890123;
     }
-    int64_t n = guarantee_case();
+    int64_t n = at(guarantee_case(), COUNT + 1);
     advance(x, v, n);
     back(x, v, n);
     larger(p, q, n);

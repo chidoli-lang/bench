@@ -1,116 +1,116 @@
 #!/bin/sh
 # Shows which instructions each compiler really used with the options of the measured programs
-# (rule 7 of METHOD.md), and fails if one of them did not know the processor:
+# (rule 7 of METHOD.md):
 #   programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
-# It reads the machine code of programs/instructions/main.*, and of that only the functions of
-# the program: the libraries that come ready built keep the target they were built for.
-# "yes" stands for an instruction that only the named work can give:
-#   processor  Linux: shrx and andn, which are new in x86-64-v3; Mac: eor3, which came with apple-m1
-#   f32 loop   a plain loop over f32 multiplies and adds with the widest registers
-#   u32 loop   a plain loop takes the larger of two u32 with them
-#   f32 lanes  the type with eight f32 of the program subtracts with them
-# The widest are 256 bits on Linux and 128 on the Mac. A "no" is no error but a result, except
-# under "processor". Beyond the option nothing may be used, which is also tested.
-# instructions_base is the same without the option and must show none of the instructions
-# that came with it. So a "yes" comes from the option.
+# It reads the machine code of programs/instructions/main.*, of five functions with names, see
+# programs/instructions.awk. The libraries that come ready built keep the target they were built for.
+# It fails if
+# - the option for the processor is not in the command, or for Chidoli in that of the C compiler;
+# - an instruction is missing that needs the option and no SIMD: shrx and andn on Linux, which are
+#   new in x86-64-v3. On the Mac it is eor3, which came with apple-m1 and which is SIMD;
+# - there is a register or one of the usual instructions of AVX-512, or of SVE on the Mac;
+# - one of these is in instructions_base, the same programs for the oldest processors, or on Linux
+#   an instruction in the form of AVX. So this script can tell the difference;
+# - the work of a function is not found in a known form.
+# How many elements a compiler does at once is a result and no error.
 cd "$(dirname "$0")/.." || exit 1
-case $(uname -s) in Linux) system=linux wide=256 ;; *) system=mac wide=128 ;; esac
+case $(uname -s) in Linux) system=linux wide=8 ;; *) system=mac wide=4 ;; esac
 O=out/programs/instructions
+T=$O/read
+rm -rf "$T" && mkdir -p "$T" || exit 1
 bad=0
 fail() { echo "$1" >&2; bad=1; }
-# What each program prints for 997 elements and the number 3, computed apart from them.
-WANT="2666849 517665 35806689726998 " WANT_NONE="2509500 499500 0 " # without any work
-
-# Prints the four answers, whether there is an instruction beyond the option, and whether
-# there is one of the two for "processor".
-look() { # executable, language
-    objdump -d --no-show-raw-insn "$1" >"$1.asm" || return 1
-    LC_ALL=C awk -v language="$2" -v machine="$system" '
-        /^[0-9a-f]+ <.*>:$/ {
-            f = $0
-            sub(/^[0-9a-f]+ <_?/, "", f)
-            sub(/>:$/, "", f)
-            # Rust writes the names of module and function with their lengths.
-            if (language == "chidoli") mine = f ~ /^chdu_/
-            else if (language == "rust") mine = f ~ /4main(4main|4back|7advance|6larger|3mix|5chain)/
-            else mine = f ~ /^((start|main)(\.|::))?(main|advance|back|larger|mix|chain)[^a-z]*$/ || f ~ /^_?Z[A-Z]*[0-9]*(advance|back|larger|mix|chain)/
-            functions += mine
-            next
-        }
-        !mine { next }
-        {
-            i = index($0, "\t")
-            if (!i) next
-            m = substr($0, i + 1)
-            sub(/^[ \t]+/, "", m)
-            lines++
-            split(m, w, /[ \t]+/)
-            op = w[1]
-        }
-        machine == "linux" {
-            if (op ~ /^shrx[lq]?$/) shift = 1
-            if (op ~ /^andn[lq]?$/) andn = 1
-            if (m ~ /%zmm|%k[0-7]|%[xy]mm(1[6-9]|2[0-9]|3[01])/) beyond = 1
-            if (m ~ /%ymm/) {
-                if (op == "vmulps") mul = 1
-                if (op == "vaddps") add = 1
-                if (op == "vpmaxud") larger = 1
-                if (op == "vsubps") lanes = 1
-            }
-        }
-        machine == "mac" {
-            if (op ~ /^eor3/) shift = andn = 1
-            if (m ~ /(^|[ \t,{])z[0-9]+\.|(^|[ \t,])p[0-9]+\/[mz]/) beyond = 1
-            if (m ~ /\.4s/) {
-                if (op ~ /^fmul/) mul = 1
-                if (op ~ /^fadd/) add = 1
-                if (op ~ /^umax/) larger = 1
-                if (op ~ /^fsub/) lanes = 1
-            }
-        }
-        function say(x) { return x ? "yes" : "no" }
-        END {
-            if (!functions || lines < 50) { print "no machine code of the program read"; exit 1 }
-            print say(shift && andn), say(mul && add), say(larger), say(lanes), say(beyond), say(shift || andn)
-        }' "$1.asm"
-    status=$?
-    rm -f "$1.asm"
-    return $status
+look() { # file with the machine code, language
+    LC_ALL=C awk -v language="$2" -v machine="$system" -f programs/instructions.awk "$1"
+}
+# The option in each command that makes machine code of the program.
+option() { # workload, program
+    log=out/programs/$1/log/$2.main.commands parts=out/programs/$1/parts
+    case $1/$system/$2 in
+    instructions/linux/zig*) want="-mcpu x86_64_v3" ;; instructions/linux/odin*) want=-microarch:x86-64-v3 ;;
+    instructions/linux/rust*) want=target-cpu=x86-64-v3 ;; instructions/linux/*) want=-march=x86-64-v3 ;;
+    instructions/mac/zig*) want="-mcpu apple_m1" ;; instructions/mac/odin*) want=-microarch:apple-m1 ;;
+    instructions/mac/rust*) want=target-cpu=apple-m1 ;; instructions/mac/*) want=-mcpu=apple-m1 ;;
+    */linux/zig*) want="-mcpu x86_64" ;; */linux/odin*) want=-microarch:x86-64 ;;
+    */linux/rust*) want=target-cpu=x86-64 ;; */linux/*) want=-march=x86-64 ;;
+    */mac/zig*) want="-mcpu generic" ;; */mac/odin*) want=-microarch:generic ;;
+    */mac/rust*) want=target-cpu=generic ;; */mac/*) want=-mcpu=generic ;;
+    esac
+    case $2 in chidoli_*) log=$parts/${2%-both}.main.txt ;; esac
+    grep -E "main\.(c|cpp|rs|zig|odin)( |$)|program\.c'" "$log" >"$T/commands" 2>/dev/null || { fail "$1, $2: no command found"; return; }
+    while read -r line; do
+        case " $line " in *" $want "*) ;; *) fail "$1, $2: without $want: $line" ;; esac
+    done <"$T/commands"
+    sed "s|$PWD/||g" "$T/commands" >>"$T/$1.options"
 }
 
 for w in instructions instructions_base; do
     programs/names.sh $w || exit 1
+    : >"$T/$w.table" || exit 1
     while read -r n; do
-        for count in 997 0; do
-            want=$WANT
-            [ $count != 0 ] || want=$WANT_NONE
-            got=$(GUARANTEE_CASE=$count GUARANTEE_VALUE=3 programs/limited.sh "out/programs/$w/$n" 2>&1 | tr '\n' ' ')
-            [ "$got" = "$want" ] || fail "$w, $n: gives '$got' and must give '$want'"
-        done
-        answer=$(look "out/programs/$w/$n" "${n%%[-_]*}") || { fail "$w, $n: $answer"; continue; }
-        echo "$n $answer"
-    done <"out/programs/$w/names.txt" >"out/programs/$w/table.txt"
+        # What each program prints for so many elements and this number, computed apart from
+        # them. 1 and 2 are for the chain, whose first steps a long one forgets.
+        while read -r count from want; do
+            got=$(GUARANTEE_CASE=$count GUARANTEE_VALUE=$from programs/limited.sh "out/programs/$w/$n" 2>&1)
+            status=$?
+            got=$(echo "$got" | tr '\n' ' ')
+            [ "$status/$got" = "0/$want " ] || fail "$w, $n, $count elements: status $status, '$got' and must be '$want'"
+        done <<END
+997 3 2666849 517665 35806689726998
+0 3 2509500 499500 0
+1 5 2517500 499495 3086419725307
+2 5 2517550 499459 1803454047998
+9 12 2547286 498192 3540135225605
+1000 1 2658471 517586 582097358048360
+END
+        option $w "$n"
+        objdump -d --no-show-raw-insn "out/programs/$w/$n" >"$T/asm" || { fail "$w, $n: objdump failed"; continue; }
+        answer=$(look "$T/asm" "${n%%[-_]*}") || { fail "$w, $n: $answer"; continue; }
+        echo "$n $answer" >>"$T/$w.table" || exit 1
+        [ "$w/$n" != instructions/c_clang-checked ] || cp "$T/asm" "$T/example" || exit 1
+    done <"out/programs/$w/names.txt"
+    LC_ALL=C sort "$T/$w.table" >"$T/$w.sorted" && cut -d ' ' -f 1 "$T/$w.sorted" >"$T/$w.names" || exit 1
+    diff "out/programs/$w/names.want" "$T/$w.names" >/dev/null || fail "$w: not every program was read"
 done
 
-echo "The instructions of $(uname -sm), registers of $wide bits:"
+# The reader must refuse what it cannot read, and see what is changed in good machine code.
+if [ -f "$T/example" ]; then
+    tab=$(printf '\t')
+    changed() { # what the answer must match, what is done, sed script
+        sed "$3" "$T/example" >"$T/changed" || exit 1
+        ! cmp -s "$T/example" "$T/changed" || fail "the reader: nothing changed: $2"
+        got=$(look "$T/changed" c)
+        echo "$got" | grep -Eq "$1" || fail "the reader: $2: '$got'"
+    }
+    changed '^the function chain is not there$' "a function with another name" 's/^\([0-9a-f]* <_*\)chain>:$/\1chains>:/'
+    changed '^the function larger is there twice$' "two functions with one name" 's/^\([0-9a-f]* <_*\)mix>:$/\1larger>:/'
+    changed '^a line that is not understood' "lines of another form" "s/:[ ]*$tab/: /"
+    changed '^yes [48] [?] ' "another instruction for the larger of two" 's/pmaxud/other/; s/umax/other/'
+    changed '^the work of larger is not found' "no known instruction at all" 's/pmaxud/other/; s/umax/other/; s/cmov/other/; s/csel/other/; s/movd/other/; s/movup/other/; s/ldp/other/; s/ldr/other/; s/ldur/other/; s/stp/other/; s/str/other/; s/stur/other/'
+    changed '^yes [48] [48] [?] ' "no subtraction" 's/subp*s*/other/'
+    changed '^(no|some) ' "one instruction of the processor is missing" 's/shrx/shr/; s/eor3/eor/'
+    changed ' yes (yes|no)$' "a register of AVX-512 or SVE" "s/%ymm0/%zmm0/g; s/v0\.4s/z0.s/g; s/\.4s${tab}v0,/${tab}z0.s,/g"
+fi
+
+echo "$(uname -sm): how many elements the widest instructions do at once (the widest possible: $wide)"
 echo
-echo "| Program | processor | f32 loop | u32 loop | f32 lanes |"
+echo "| Program | knows the processor | a loop over f32 | a loop over u32 | the type with eight f32 |"
 echo "| --- | --- | --- | --- | --- |"
-LC_ALL=C sort $O/table.txt | sed 's/ [a-z]* [a-z]*$//; s/ / | /g; s/^/| /; s/$/ |/'
+while read -r n processor f32 u32 lanes above _; do
+    echo "| $n | $processor | $f32 | $u32 | $lanes |"
+    [ "$processor" = yes ] || fail "$n: instructions of the processor are missing"
+    case "$f32$u32$lanes" in *\?*) fail "$n: the work is done in a form that is not known" ;; esac
+    [ "$above" = no ] || fail "$n: instructions that the option does not permit"
+done <"$T/instructions.sorted"
+while read -r n processor f32 u32 lanes above avx; do
+    [ "$processor$above$avx" = nonono ] || fail "instructions_base, $n: instructions of newer processors"
+done <"$T/instructions_base.sorted"
 echo
-echo "The options:"
-LC_ALL=C sort $O/names.txt | while read -r n; do
-    grep -h -v '^#' "$O/log/$n.main.commands" | sed "s|$PWD/||g"
+for w in instructions instructions_base; do
+    echo "The commands of $w:"
+    cat "$T/$w.options" || bad=1
 done
-while read -r n processor _ _ _ beyond _; do
-    [ "$processor" = yes ] || fail "$n: the compiler did not know the processor"
-    [ "$beyond" = no ] || fail "$n: instructions beyond the option"
-done <$O/table.txt
-while read -r n _ loop larger lanes beyond any; do
-    [ "$any$beyond" = nono ] || fail "$n without the option: it has instructions of the option"
-    # On a Mac the oldest processors have the registers of 128 bits too.
-    [ $system = mac ] || [ "$loop$larger$lanes" = nonono ] || fail "$n without the option: it has registers of 256 bits"
-done <out/programs/instructions_base/table.txt
+rm -f "$T/asm" "$T/example" "$T/changed"
 [ $bad = 0 ] || exit 1
 echo
-echo "each compiler knew the processor, and without the option none did"
+echo "each compiler knew the processor, and in instructions_base none did"

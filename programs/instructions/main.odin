@@ -11,25 +11,26 @@ foreign {
 
 COUNT :: 1000
 
-advance :: proc(x: []f32, v: []f32) {
+// Each has code of its own, which programs/instructions.sh reads.
+advance :: #force_no_inline proc(x: []f32, v: []f32) {
 	for i in 0 ..< len(x) do x[i] += v[i] * 0.25
 }
 
-back :: proc(x: []f32, v: []f32) {
+back :: #force_no_inline proc(x: []f32, v: []f32) {
 	for i := 0; i + lanes.LANES <= len(x); i += lanes.LANES {
 		lanes.store(x, i, lanes.load(x, i) - lanes.load(v, i))
 	}
 }
 
-larger :: proc(p: []u32, q: []u32) {
+larger :: #force_no_inline proc(p: []u32, q: []u32) {
 	for i in 0 ..< len(p) do p[i] = max(p[i], q[i])
 }
 
-mix :: proc(p: []u32, q: []u32, r: []u32) {
+mix :: #force_no_inline proc(p: []u32, q: []u32, r: []u32) {
 	for i in 0 ..< len(p) do p[i] = p[i] ~ q[i] ~ r[i]
 }
 
-chain :: proc(y: []u64, first: u64) -> u64 {
+chain :: #force_no_inline proc(y: []u64, first: u64) -> u64 {
 	h := first
 	for k in y do h = (h >> (k & 63)) ~ (k & ~h)
 	return h
