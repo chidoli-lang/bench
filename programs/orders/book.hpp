@@ -2,6 +2,7 @@
 #pragma once
 #include "../../shared/orders_messages.h"
 #include "../common/checks.h"
+#include "../common/room.hpp"
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -75,7 +76,7 @@ public:
     std::unordered_map<std::int64_t, Order> orders;
     std::int64_t cash = 0, traded = 0, accepted = 0;
 
-    Book() { orders.reserve(CAPACITY); }
+    Book() { reserve(orders, CAPACITY); }
 
     // The answer: 8 times the amount, or the reason why the message is wrong.
     std::int64_t handle(const Message &m, std::span<const Part> parts) {

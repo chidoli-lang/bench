@@ -9,12 +9,6 @@ struct Removed {
     double pos;
 };
 
-static void *room(int64_t count, size_t size) {
-    void *p = calloc((size_t)count, size);
-    if (!p) abort();
-    return p;
-}
-
 static void shuffle(int64_t *list, int64_t count, int64_t *rng) {
     for (int64_t s = count - 1; s > 0; s--) {
         *rng = add(mul(*rng, 1103515245), 12345) % 2147483647;

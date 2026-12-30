@@ -362,13 +362,13 @@ of the handling of messages as the measured program, and the same options. It ge
   first is just below 2^63 and must be answered. The second is larger by 1, and the class "same
   checks" must stop in the multiplication of the answer.
 
-`programs/faults.sh` tests this test. It puts each of the 32 errors of [`faults.txt`](faults.txt) into a
+`programs/faults.sh` tests this test. It puts each of the 32 errors for `orders` in [`faults.txt`](faults.txt) into a
 copy of the programs with room for 64 orders, at least three in each language, and requires that the test
 finds it in every program that has it, with the list of messages and by the comparison that `faults.txt`
 names; a program that does not end or does not start is not an error found. They are: a step of the undoing left out, a sum written before the check or
 changed by a refused message, an order moved by a wrong message, a place that is lost, and others. With
-nothing changed the copy must pass. It runs for every pull request. The errors put into the other
-workloads are not in the list yet.
+nothing changed the copy must pass. It runs for every pull request. Fifteen more
+errors are for the test of forbidden values below. Those for the other workloads are not in the list yet.
 
 | Language | Integer overflow of the program | An amount that does not fit | Bounds |
 | --- | --- | --- | --- |
@@ -386,9 +386,12 @@ holds only numbers of rows; it has room for at most 2^30 orders, so rows, places
 fit in 32 bits. Its hash function and the distance between two places wrap on purpose, as the page of
 the workload says.
 
-**Not done yet:** the functions of the tests of `maps` and `spawn` can be called in a wrong order from
-safe Rust, which the test programs do not do; the errors on purpose of the other workloads in `faults.txt`; a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
-test with `bias` reaches only the first one, and one for each kind of access to an element with an index
-outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
-that show joined or rearranged operations one by one, and the program that shows
-which instructions each compiler uses. They come before the programs are opened.
+**Forbidden values, one by one.** `programs/build.sh guarantees && programs/test.sh guarantees`
+gives each program permitted and forbidden numbers for every kind of computation, access and
+request for room of the workloads: [guarantees.md](guarantees.md). `programs/edges.sh`, which
+`programs/test.sh sprites` calls, takes away the walls at the edge of the room, so that the
+comparisons with the edge decide where a sprite turns. Without any one of them it fails.
+
+**Not done yet:** the errors on purpose of the other workloads in `faults.txt`, the inputs of
+rule 9 of [METHOD.md](../METHOD.md) that show joined or rearranged operations one by one, and the
+program that shows which instructions each compiler uses. They come before the programs are opened.

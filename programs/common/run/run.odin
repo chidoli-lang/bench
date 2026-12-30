@@ -16,6 +16,15 @@ foreign objects {
 	bench_finish :: proc() ---
 }
 
+// Columns with room for `count` objects. The library gives none, without a word, for a number
+// below 0, so this looks first.
+make_columns :: proc($T: typeid, count: int) -> #soa[]T {
+	if count < 0 do panic("no memory")
+	columns, err := make(#soa[]T, count)
+	if err != nil do panic("no memory")
+	return columns
+}
+
 CHECKS :: #config(CHECKS, false)
 
 // With CHECKS (the class "same checks") an overflow stops the program.

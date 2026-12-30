@@ -47,8 +47,7 @@ static uint32_t next(uint32_t *rng) {
 }
 
 static struct Sprite *first_state(int64_t bias) {
-    struct Sprite *sprites = calloc(COUNT, sizeof *sprites);
-    if (!sprites) abort();
+    struct Sprite *sprites = room(COUNT, sizeof *sprites);
     uint32_t rng = to_u32(add(2463534242, bias));
     for (int64_t i = 0; i < COUNT; i++) {
         struct Sprite *s = &sprites[at(i, COUNT)];

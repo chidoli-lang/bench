@@ -33,7 +33,10 @@ class Pool {
     std::uint32_t free = none; // the first free place below used
 
 public:
-    explicit Pool(std::uint32_t room) : slots(room) {}
+    explicit Pool(std::int64_t room) {
+        if (room < 1 || room >= none) throw std::length_error("no pool with this room");
+        slots.resize(static_cast<std::size_t>(room));
+    }
 
     Handle insert(const T &object) {
         std::uint32_t place = free;

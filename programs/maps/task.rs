@@ -5,14 +5,14 @@ use run::*;
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 
-const COUNT: usize = 100_000;
+pub const COUNT: usize = 100_000;
 const BATCH: usize = COUNT / 10;
 const FRAMES: usize = 1050;
 
 pub type Map<S> = HashMap<i32, i64, S>;
 
-pub fn new_map<S: BuildHasher + Default>() -> Map<S> {
-    HashMap::with_capacity_and_hasher(COUNT, S::default())
+pub fn new_map<S: BuildHasher + Default>(room: usize) -> Map<S> {
+    HashMap::with_capacity_and_hasher(room, S::default())
 }
 
 fn key_of(i: i64) -> i32 {
@@ -48,7 +48,7 @@ fn shuffle<T>(list: &mut [T], rng: &mut i64) {
 }
 
 fn first_state<S: BuildHasher + Default>(bias: i64) -> World<S> {
-    let mut map = new_map();
+    let mut map = new_map(COUNT);
     let mut live = Vec::with_capacity(COUNT);
     let mut lookup = Vec::with_capacity(COUNT);
     for i in 0..COUNT as i64 {

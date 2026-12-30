@@ -32,6 +32,7 @@
 # JOBS programs are tested at once, by default as many as there are processors.
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
+[ "$W" != guarantees ] || exec programs/guarantees.sh
 O=out/programs/$W
 T=$O/test
 mkdir -p "$T" || exit 1
@@ -65,18 +66,7 @@ for b in $biases "$(cut -d ' ' -f 1 "$T/limits")"; do
     BENCH_BIAS=$b "$T/reference" >"$T/want_$b" || { echo "the reference program refuses bias $b" >&2; exit 1; }
     if cmp -s "$T/want" "$T/want_$b"; then echo "bias $b changes nothing" >&2; exit 1; fi
 done
-# Every compiler and class of the languages asked for must be there, each once.
-[ "$(uname -s)" = Linux ] && c="clang gcc" || c=clang
-for p in ${PROGRAMS:-c cpp rust zig odin chidoli}; do
-    case $W/$p in maps/c | maps_same_hash/chidoli) continue ;; esac # no such program
-    case $p in
-    c | cpp) for b in $c; do echo "${p}_$b-checked" && echo "${p}_$b-practical"; done ;;
-    chidoli) for b in $c; do echo "chidoli_$b-both"; done ;;
-    *) echo "$p-checked" && echo "$p-practical" ;;
-    esac
-done | LC_ALL=C sort >"$T/names"
-LC_ALL=C sort "$O/names.txt" >"$T/built" || exit 1
-diff "$T/names" "$T/built" || { echo "other programs than expected" >&2; exit 1; }
+programs/names.sh "$W" && LC_ALL=C sort "$O/names.txt" >"$T/names" || exit 1
 [ -s "$T/names" ] || exit 1
 count=$(wc -l <"$T/names" | tr -d ' ')
 if [ "$W" = maps ] && grep -q '^chidoli' "$T/names"; then
@@ -109,4 +99,5 @@ else
     cp "$T/names" "$T/tasks" || exit 1
 fi
 xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -L 1 programs/test_one.sh "$W" <"$T/tasks" || exit 1
+if [ "$W" = sprites ]; then programs/edges.sh || exit 1; fi
 echo "all $count programs as expected"

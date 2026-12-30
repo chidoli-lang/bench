@@ -14,19 +14,13 @@ struct Post {
 };
 static const struct Post posts[POSTS] = {{4, 2, 3}, {12, 6, 4}};
 
-static float *room(int64_t count) {
-    float *p = calloc((size_t)count, sizeof *p);
-    if (!p) abort();
-    return p;
-}
-
 static float draw(int64_t *rng, int64_t m) {
     *rng = add(mul(*rng, 1103515245), 12345) % 2147483647;
     return (float)(*rng % m) * 0.0009765625f;
 }
 
 static struct Particles first_state(int64_t count, int64_t bias) {
-    struct Particles ps = {.count = count, .x = room(count), .y = room(count), .vx = room(count), .vy = room(count)};
+    struct Particles ps = {.count = count, .x = room(count, sizeof(float)), .y = room(count, sizeof(float)), .vx = room(count, sizeof(float)), .vy = room(count, sizeof(float))};
     int64_t rng = add(246813579, bias);
     for (int64_t i = 0; i < count; i++) {
         int64_t k = at(i, count);

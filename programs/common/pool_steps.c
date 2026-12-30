@@ -105,6 +105,16 @@ static void fail(const char *what) {
     _Exit(1);
 }
 
+// The test programs may call these functions in any order, also from safe Rust.
+static struct Step current(void) {
+    if (now < 0 || now >= count) {
+        printf("a call in a wrong order\n");
+        fflush(stdout);
+        _Exit(1);
+    }
+    return steps[now];
+}
+
 int32_t step_next(void) {
     if (now < 0) {
         steps = malloc(STEPS * sizeof *steps);
@@ -118,7 +128,7 @@ int32_t step_next(void) {
             make_steps();
         }
     } else {
-        struct Step s = steps[now];
+        struct Step s = current();
         if (s.what == STEP_ALL) {
             if (objects != s.value) fail("another number of objects");
             if (sum != expected_sum) fail("other objects");
@@ -150,9 +160,10 @@ int32_t step_next(void) {
     }
     return steps[now].what;
 }
-int64_t step_handle(void) { return steps[now].handle; }
-int64_t step_value(void) { return steps[now].value; }
+int64_t step_handle(void) { return current().handle; }
+int64_t step_value(void) { return current().value; }
 void step_object(int64_t hp, float x, float y, float vx, float vy) {
+    current();
     if (x != (float)(hp % 4096) || y != (float)(hp % 1021) || vx != (float)(hp % 509) || vy != (float)(hp % 251)) fail("an object with mixed fields");
     objects++;
     sum += mixed(hp);

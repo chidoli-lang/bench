@@ -4,7 +4,8 @@ import "../common/run"
 import "keys"
 
 first_map :: proc(bias: i64) -> keys.Map {
-	m := make(keys.Map, keys.COUNT)
+	m, err := make(keys.Map, keys.COUNT)
+	if err != nil do panic("no memory")
 	for i in i64(0) ..< keys.COUNT do m[keys.key_of(run.add(i, bias))] = keys.first_value(i, bias)
 	return m
 }

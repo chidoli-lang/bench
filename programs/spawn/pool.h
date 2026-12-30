@@ -26,10 +26,12 @@ struct Pool {
 };
 #define NO_PLACE UINT32_MAX
 
-static struct Pool pool_new(uint32_t room) {
-    struct Pool p = {.slots = calloc(room, sizeof(struct Slot)), .room = room, .free = NO_PLACE};
-    if (!p.slots) abort();
-    return p;
+static struct Pool pool_new(int64_t count) {
+    if (count >= NO_PLACE) {
+        fprintf(stderr, "no pool with this room\n");
+        abort();
+    }
+    return (struct Pool){.slots = room(count, sizeof(struct Slot)), .room = (uint32_t)count, .free = NO_PLACE};
 }
 
 static inline struct Handle pool_insert(struct Pool *p, struct Entity object) {
