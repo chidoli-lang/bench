@@ -9,7 +9,8 @@ proposals have not begun; comments are welcome now.
     programs/test.sh        tests them, without measuring
 
 `build.sh` names the compilers that it needs. In `out/programs/<workload>/` it
-writes every command as it ran to `commands.txt`, and the versions and the
+writes every command as it ran to `commands.txt`, with the calls of the C compiler
+that Chidoli makes, and the versions and the
 variables that can change a build to `versions.txt`. Both scripts run for every pull request
 and every push to `main`, on Linux and on a Mac.
 
@@ -37,7 +38,8 @@ beside it, and all bits of every value of the state are compared after each of t
 1,050 frames. The source and the options are the same, so the tested program
 is the measured one. `test.sh` also tests that
 
-- the times are numbers from 0 on, not all 0, and together not longer than the run;
+- the times are numbers from 0 on, not all 0, and together at most about a second
+  longer than the run, which finds a wrong unit but not a small error;
 - the result depends on `bias`: with two other values it is that of the reference
   program with them;
 - numbers are rounded to nearest and very small ones are kept, when the program
@@ -54,7 +56,7 @@ is the measured one. `test.sh` also tests that
 | --- | --- | --- | --- |
 | Chidoli | language | language | none in this workload |
 | C | by hand: `add` | by hand: `at` | |
-| C++ | by hand: `add` | option, for `[]`: `-D_GLIBCXX_ASSERTIONS`; on the Mac, with another library, `-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST` | |
+| C++ | by hand: `add` | option, for `[]`: `-D_GLIBCXX_ASSERTIONS` with libstdc++ (Linux), `-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST` with libc++ (Mac) | |
 | Rust | option: `-C overflow-checks=on` | language | |
 | Zig | option: `-Osafe` | option: `-Osafe` | |
 | Odin | by hand: `run.add` | language | |

@@ -13,7 +13,8 @@ fail() { echo "$n: $1" >&2; bad=1; }
 output() { # file, seconds that the run took, checksum
     awk -v seconds="$2" -v want="$3" '
         NR <= 1050 { if ($0 !~ /^[0-9]+$/) wrong = 1; sum += $0 }
-        NR == 1051 { if ($0 != want) wrong = 1 }
+        # As text: awk would compare numbers as f64 and miss the last digits.
+        NR == 1051 { if (("x" $0) != ("x" want)) wrong = 1 }
         END { exit !(NR == 1051 && !wrong && sum > 0 && sum <= (seconds + 1) * 1e9) }' "$1"
 }
 
@@ -38,14 +39,16 @@ case $n in
     if BENCH_BIAS=$OVER sh -c '"$1"; exit $?' - "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
         fail "no stop at an overflow"
     fi
-    grep -qi overflow "$T/$n.stop" || fail "it does not name the overflow: $(head -3 "$T/$n.stop")"
+    grep -Eq "integer overflow|attempt to add with overflow" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac
 
 # Counts the lines of machine code and shows the first joined operation.
-objdump -d "$O/$n" | awk '
+objdump -d "$O/$n" >"$T/$n.asm" || fail "objdump failed"
+awk '
     /[ \t](vfn?m(add|sub)|fn?m(add|sub|la|ls)[ \t.])/ { if (!joined++) print "joined operation: " $0 }
-    END { if (NR <= 100) print "no machine code read" }' >"$T/$n.code"
+    END { if (NR <= 100) print "no machine code read" }' "$T/$n.asm" >"$T/$n.code" || fail "the machine code was not searched"
+: >"$T/$n.asm" # it is large
 [ ! -s "$T/$n.code" ] || fail "$(cat "$T/$n.code")"
 exit $bad

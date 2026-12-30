@@ -1,7 +1,8 @@
 #!/bin/sh
 # Tests the programs of a workload after programs/build.sh. It measures nothing.
-#   1. The output is 1,050 times, which are not negative, not all 0 and together not
-#      longer than the run, and the expected checksum.
+#   1. The output is 1,050 times and the expected checksum. The times are not negative,
+#      not all 0, and together at most about a second longer than the run by the clock
+#      of the system: a rough test, which finds a wrong unit.
 #   2. After every frame the state is that of the reference program, all bits of it;
 #      rounding is to nearest, and very small numbers are kept.
 #   3. With another bias the checksum is that of the reference program with it, so the
@@ -24,10 +25,17 @@ for b in 5 9223372036853775808; do
     BENCH_BIAS=$b "$T/reference" >"$T/want_$b" || exit 1
     if cmp -s "$T/want" "$T/want_$b"; then echo "bias $b changes nothing" >&2; exit 1; fi
 done
-# Without PROGRAMS every language, class and compiler must be there.
-count=$(wc -l <"$O/names.txt" | tr -d ' ')
-[ "$(uname -s)" = Linux ] && all=16 || all=11
-[ -n "${PROGRAMS:-}" ] || [ "$count" = "$all" ] || { echo "$count programs, and must be $all" >&2; exit 1; }
-[ "$count" -gt 0 ] || exit 1
-xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/test_one.sh "$W" <"$O/names.txt" || exit 1
+# Every compiler and class of the languages asked for must be there, each once.
+[ "$(uname -s)" = Linux ] && c="clang gcc" || c=clang
+for p in ${PROGRAMS:-c cpp rust zig odin chidoli}; do
+    case $p in
+    c | cpp) for b in $c; do echo "${p}_$b-checked" && echo "${p}_$b-practical"; done ;;
+    chidoli) for b in $c; do echo "chidoli_$b-both"; done ;;
+    *) echo "$p-checked" && echo "$p-practical" ;;
+    esac
+done | LC_ALL=C sort >"$T/names"
+LC_ALL=C sort "$O/names.txt" >"$T/built" && diff "$T/names" "$T/built" || { echo "other programs than expected" >&2; exit 1; }
+[ -s "$T/names" ] || exit 1
+count=$(wc -l <"$T/names" | tr -d ' ')
+xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/test_one.sh "$W" <"$T/names" || exit 1
 echo "all $count programs as expected"

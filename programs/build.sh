@@ -51,8 +51,9 @@ run() {
         # shellcheck disable=SC2086 # a command with its arguments
         echo "\$ $v" && $v 2>&1 | head -8
     done
-    # Chidoli has no command for its version, so this is the checksum of the compiler.
+    # Chidoli has no command for its version; Go writes the commit into the compiler.
     echo "\$ cksum $CHIDOLI" && cksum "$(command -v "$CHIDOLI")"
+    LC_ALL=C grep -a -o -E 'vcs\.(revision|modified)=[0-9a-z]+' "$(command -v "$CHIDOLI")" | sort -u || echo "commit not known"
     echo "variables that can change a build:"
     # Only these names, since the output may be public.
     env | grep -E '^(CC|CPATH|C_INCLUDE_PATH|CPLUS_INCLUDE_PATH|LIBRARY_PATH|LD_LIBRARY_PATH|COMPILER_PATH|GCC_EXEC_PREFIX|CCC_OVERRIDE_OPTIONS|SDKROOT|MACOSX_DEPLOYMENT_TARGET|SOURCE_DATE_EPOCH|RUSTFLAGS|RUSTC_BOOTSTRAP|ODIN_ROOT|ZIG_LIB_DIR|ZIG_GLOBAL_CACHE_DIR|ZIG_LOCAL_CACHE_DIR)=' | sort
@@ -74,7 +75,9 @@ part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
 for b in $BACK_ENDS; do
     [ "$b" = gcc ] && real=$GCC || real=$CLANG
-    printf '#!/bin/sh\nexec %s "$@" %s\n' "$real" "$CPU" >"$P/$b" && chmod +x "$P/$b" || exit 1
+    # shellcheck disable=SC2016 # the script expands them.
+    # With CC_LOG the script writes down what Chidoli gives to the C compiler.
+    printf '#!/bin/sh\n[ -z "$CC_LOG" ] || echo "%s $* %s" >>"$CC_LOG"\nexec %s "$@" %s\n' "$real" "$CPU" "$real" "$CPU" >"$P/$b" && chmod +x "$P/$b" || exit 1
     sed "s|^|# $P/$b: |" "$P/$b" >>"$LOG"
 done
 
@@ -136,7 +139,7 @@ for class in checked practical; do
         chidoli)
             [ $class = checked ] || continue
             for b in $BACK_ENDS; do
-                make "chidoli_$b-both" env "CC=$P/$b" "$CHIDOLI" build "$S/main.chi" -o OUT --link OBJECT_A --link OBJECT_B
+                make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.txt" "$CHIDOLI" build "$S/main.chi" -o OUT --link OBJECT_A --link OBJECT_B
             done
             ;;
         *) echo "no program $p" >&2; exit 2 ;;
@@ -146,5 +149,8 @@ done
 bad=0
 for p in $pids; do wait "$p" || bad=1; done
 cat "$O"/log/*.commands >"$O/commands.txt"
+for b in $BACK_ENDS; do
+    [ ! -f "$P/chidoli_$b.txt" ] || sed "s/^/# called by chidoli_$b-both: /" "$P/chidoli_$b.txt" >>"$O/commands.txt"
+done
 [ $bad = 0 ] || exit 1
 echo "built: $(wc -l <"$O/names.txt" | tr -d ' ') programs"
