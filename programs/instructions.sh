@@ -73,14 +73,15 @@ END
         objdump -d --no-show-raw-insn "out/programs/$w/$n" >"$T/asm" || { fail "$w, $n: objdump failed"; continue; }
         answer=$(look "$T/asm" "${n%%[-_]*}") || { fail "$w, $n: $answer"; continue; }
         echo "$n $answer" >>"$T/$w.table" || exit 1
-        [ "$w/$n" != instructions/c_clang-checked ] || cp "$T/asm" "$T/example" || exit 1
+        [ "$n" != c_clang-checked ] || cp "$T/asm" "$T/example_$w" || exit 1
     done <"out/programs/$w/names.txt"
     LC_ALL=C sort "$T/$w.table" >"$T/$w.sorted" && cut -d ' ' -f 1 "$T/$w.sorted" >"$T/$w.names" || exit 1
     diff "out/programs/$w/names.want" "$T/$w.names" >/dev/null || fail "$w: not every program was read"
 done
 
 # The reader must refuse what it cannot read, and see what is changed in good machine code.
-if [ -f "$T/example" ]; then
+if [ -f "$T/example_instructions" ]; then
+    cp "$T/example_instructions" "$T/example" || exit 1
     tab=$(printf '\t')
     changed() { # what the answer must match, what is done, sed script
         sed "$3" "$T/example" >"$T/changed" || exit 1
@@ -133,9 +134,10 @@ if [ -f "$T/example" ]; then
         alone '^yes 1 4 4 ' "one f32 at a time" advance 'ldr s0, [x0]|fmul s0, s0, s1|fadd s0, s0, s2|str s0, [x0]|str q8, [sp, #16]'
     fi
     # One such instruction in any function counts in a program for the oldest processors.
+    cp "$T/example_instructions_base" "$T/example" || exit 1
     [ $system = linux ] && newer='shrx %rax,%rbx,%rcx' || newer='eor3.16b v0, v1, v2, v3'
-    awk -v newer="$newer" '/^[0-9a-f]+ <_?(chain|mix)>:$/ { print; for (i = 0; i < 5; i++) print "    1000:\tnop"; off = 1; next } /^[0-9a-f]+ </ { off = 0 } !off { print } /^[0-9a-f]+ <_?advance>:$/ { print "    1000:\t" newer }' "$T/example" >"$T/changed"
-    changed_file '^no .* yes$' "an instruction of the processor outside its function"
+    changed '^no .* no$' "a program for the oldest processors" 's/^$/ /'
+    added '^no .* yes$' "an instruction of the processor outside its function" advance "$newer"
 fi
 
 echo "$(uname -sm): how many elements the widest instructions do at once (the widest possible: $wide)"
@@ -156,7 +158,7 @@ for w in instructions instructions_base; do
     echo "The commands of $w:"
     cat "$T/$w.options" || bad=1
 done
-rm -f "$T/asm" "$T/example" "$T/changed"
+rm -f "$T/asm" "$T"/example* "$T/changed"
 [ $bad = 0 ] || exit 1
 echo
 echo "each compiler knew the processor, and in instructions_base none did"
