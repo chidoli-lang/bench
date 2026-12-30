@@ -1,0 +1,77 @@
+name: Programs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: programs-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUST: 1.101.0
+  ZIG_VERSION: 0.17.1
+  ODIN_VERSION: dev-2026-12a
+
+jobs:
+  # Builds every program in every language and tests it. Nothing is measured here.
+  # Clang and GCC are those of the machine; the others have the versions of METHOD.md.
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            zig: x86_64-linux
+            zig_sum: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+            odin: linux-amd64-dev-2026-12a-christmas
+            odin_sum: 891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3
+          - os: macos-latest
+            zig: aarch64-macos
+            zig_sum: 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
+            odin: macos-arm64-dev-2026-12a-christmas
+            odin_sum: 01f5c5149b86472ada5637d78bd8f21d65ff33c50039516bcc6358f321c138a1
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Chidoli v0.4.0, the latest accepted version.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: chidoli-lang/chidoli
+          ref: 99c7feba5049eedc7666df6c2a881b89df22a88f
+          path: out/chidoli
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: out/chidoli/go.mod
+          cache: false
+      - name: Get the compilers
+        run: |
+          mkdir -p out/tools/zig out/tools/odin
+          get() { # address, checksum, directory
+            curl -fsSL --retry 3 -o out/tools/archive "$1"
+            echo "$2  out/tools/archive" | shasum -a 256 -c -
+            tar xf out/tools/archive -C "$3" --strip-components 1
+          }
+          get "https://ziglang.org/download/$ZIG_VERSION/zig-${{ matrix.zig }}-$ZIG_VERSION.tar.xz" ${{ matrix.zig_sum }} out/tools/zig
+          get "https://github.com/odin-lang/Odin/releases/download/$ODIN_VERSION/odin-${{ matrix.odin }}.tar.gz" ${{ matrix.odin_sum }} out/tools/odin
+          rustup toolchain install $RUST --profile minimal
+          (cd out/chidoli && go build -o ../tools/chidoli ./compiler/cmd/chidoli)
+          {
+            echo "ZIG=$PWD/out/tools/zig/zig"
+            echo "ODIN=$PWD/out/tools/odin/odin"
+            echo "RUSTC=$(rustup which --toolchain $RUST rustc)"
+            echo "CHIDOLI=$PWD/out/tools/chidoli"
+          } >>"$GITHUB_ENV"
+      - run: shellcheck programs/*.sh
+        if: runner.os == 'Linux'
+      - run: programs/build.sh
+      - run: programs/test.sh
