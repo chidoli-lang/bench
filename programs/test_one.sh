@@ -47,8 +47,12 @@ if [ $# = 5 ]; then
 fi
 
 start=$(date +%s)
-programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
-output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" ""
+# The output of a program that then ended with an error says nothing.
+if programs/limited.sh "$O/$n" >"$T/$n.out"; then
+    output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" ""
+else
+    fail "status $?"
+fi
 
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || different $? after each frame
 case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac
@@ -57,8 +61,11 @@ case $got in "same: 1050 frames, "*" values at the end") ;; *) fail "no comparis
 
 for b in $biases $LARGEST; do
     start=$(date +%s)
-    BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
-    output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" " with bias $b"
+    if BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out"; then
+        output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" " with bias $b"
+    else
+        fail "status $? with bias $b"
+    fi
 done
 
 case $n in
@@ -113,7 +120,7 @@ case $1 in maps*) map=yes ;; *) map=no ;; esac
 if [ $map = yes ]; then
     got=$(programs/limited.sh "$O/$n.map" 2>&1) || fail "map: status $?: $(one_line "$got")"
     case $got in "same: 4066811 steps") ;; *) fail "the steps of the map were not done: $got" ;; esac
-    got=$(MAP_TEST=run programs/limited.sh "$O/$n.map" 2>&1) || fail "map in the frames: status $?: $got"
+    got=$(MAP_TEST=run programs/limited.sh "$O/$n.map" 2>&1) || { fail "map in the frames: status $?: $(one_line "$got")"; got=; }
     # How large the map is, as its library says it. reference/maps_hash_quality.c counts with
     # these numbers of places. Rust says how many
     # keys fit without growing, 7/8 of the places; that number falls while removed keys
