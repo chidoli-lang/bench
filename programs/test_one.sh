@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.." || exit 1
 O=out/programs/$1
 T=$O/test
 n=$2
-LARGEST=9223372036853775808 # the largest i64 less 999,999
-OVER=9223372036853775809
+# The largest bias with which nothing overflows, and the next one.
+read -r LARGEST OVER <"$T/limits" || exit 1
 
 bad=0
 fail() { echo "$n: $1" >&2; bad=1; }
@@ -39,7 +39,7 @@ case $n in
     if BENCH_BIAS=$OVER sh -c '"$1"; exit $?' - "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
         fail "no stop at an overflow"
     fi
-    grep -Eq "integer overflow|attempt to add with overflow" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
+    grep -Eq "integer overflow|attempt to (add|multiply) with overflow" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac

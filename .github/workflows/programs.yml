@@ -74,7 +74,6 @@ jobs:
           } >>"$GITHUB_ENV"
       - run: shellcheck programs/*.sh
         if: runner.os == 'Linux'
-      - run: programs/build.sh
-      - run: programs/test.sh
+      - run: for w in particles_columns spawn; do programs/build.sh $w && programs/test.sh $w || exit 1; done
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always()

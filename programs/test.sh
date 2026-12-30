@@ -7,8 +7,9 @@
 #      rounding is to nearest, and very small numbers are kept.
 #   3. With another bias the checksum is that of the reference program with it, so the
 #      result depends on a number that no compiler knows.
-#   4. i + bias may reach the largest i64. With a bias that is larger by 1, only the
-#      last i overflows; a program of the class "same checks" must then stop and say so.
+#   4. With the largest bias that the page allows, one operation just fits into an i64.
+#      With a bias that is larger by 1 it overflows, and a program of the class "same
+#      checks" must then stop and say so.
 #   5. The executable has no instruction that joins a multiplication and an addition.
 #      The whole file is read, so also code that no frame reaches; libraries that are
 #      linked dynamically are not.
@@ -21,7 +22,12 @@ mkdir -p "$T" || exit 1
 sed -n "s/^$W //p" workloads/checksums.txt >"$T/want"
 [ -s "$T/want" ] || { echo "no checksum for $W" >&2; exit 2; }
 ${CC:-cc} -std=c17 -O2 -ffp-contract=off "reference/$W.c" programs/common/test_bias.c -o "$T/reference" || exit 1
-for b in 5 9223372036853775808; do
+case $W in
+particles_columns) echo 9223372036853775808 9223372036853775809 ;; # 999,999 + bias, the last i
+spawn) echo 7370519323 7370519324 ;; # the first step of rng: (987654321 + bias) * 1103515245 + 12345
+*) echo "no largest bias for $W" >&2; exit 2 ;;
+esac >"$T/limits"
+for b in 5 "$(cut -d ' ' -f 1 "$T/limits")"; do
     BENCH_BIAS=$b "$T/reference" >"$T/want_$b" || exit 1
     if cmp -s "$T/want" "$T/want_$b"; then echo "bias $b changes nothing" >&2; exit 1; fi
 done

@@ -33,7 +33,7 @@ int32_t bench_stop(void) {
     if (!running || __builtin_sub_overflow(end, start, &time) || time < 0) abort();
     running = 0;
     times[frames++] = time;
-    return frames == FRAMES;
+    return frames == FRAMES ? FRAMES : 0;
 }
 
 static void put(uint64_t v) { digest = (digest ^ v) * UINT64_C(1099511628211); }
@@ -41,6 +41,11 @@ void bench_put_i64(int64_t v) { put((uint64_t)v); }
 void bench_put_f32(float v) {
     uint32_t b;
     memcpy(&b, &v, 4);
+    put(b);
+}
+void bench_put_f64(double v) {
+    uint64_t b;
+    memcpy(&b, &v, 8);
     put(b);
 }
 

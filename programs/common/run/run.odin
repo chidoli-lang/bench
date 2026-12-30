@@ -1,4 +1,4 @@
-// The functions of run.h, and the check of overflow that Odin has no option for.
+// The functions of run.h, and the checks of overflow that Odin has no option for.
 package run
 
 import "base:intrinsics"
@@ -12,6 +12,7 @@ foreign objects {
 	bench_stop :: proc() -> i32 ---
 	bench_put_i64 :: proc(v: i64) ---
 	bench_put_f32 :: proc(v: f32) ---
+	bench_put_f64 :: proc(v: f64) ---
 	bench_finish :: proc() ---
 }
 
@@ -25,5 +26,15 @@ add :: #force_inline proc(a, b: i64) -> i64 {
 		return r
 	} else {
 		return a + b
+	}
+}
+
+mul :: #force_inline proc(a, b: i64) -> i64 {
+	when CHECKS {
+		r, over := intrinsics.overflow_mul(a, b)
+		if over do panic("integer overflow")
+		return r
+	} else {
+		return a * b
 	}
 }

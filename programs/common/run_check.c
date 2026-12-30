@@ -1,5 +1,5 @@
 // Runs the reference program beside the program and compares every value of the
-// state after every frame, all bits of it. REFERENCE names the source.
+// results and the state after every frame, all bits of it. REFERENCE names the source.
 #include REFERENCE
 #include "run.h"
 #include <float.h>
@@ -75,6 +75,11 @@ void bench_put_i64(int64_t v) { put((uint64_t)v); }
 void bench_put_f32(float v) {
     uint32_t b;
     memcpy(&b, &v, 4);
+    put(b);
+}
+void bench_put_f64(double v) {
+    uint64_t b;
+    memcpy(&b, &v, 8);
     put(b);
 }
 
