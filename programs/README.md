@@ -330,7 +330,8 @@ and the highest bits of the product give the place.
 
 **The test of the book.** `book_test.*` of each language has the same source of the book and
 of the handling of messages as the measured program, and the same options. It gets the messages of
-`common/book_steps.c`, which has the reference program inside:
+`common/book_steps.c`, which has the reference program inside, in a quicker form that
+`reference/check.sh` compares with the usual one after each message of the lists:
 
 - Every answer, and after every message `accepted`, `cash`, `traded` and the number of open orders,
   must be those of the reference program.

@@ -32,9 +32,9 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         # In parallel, since the tests of the maps and of the large book take longest.
-        # The large book has two jobs, each with some of the languages, after the colon.
-        # `faults` tests the tests with errors put in on purpose.
-        workloads: [particles_columns particles_lanes spawn, sprites orders_64, "orders_4096: c cpp", "orders_4096: rust zig odin chidoli", faults, maps, maps_same_hash]
+        # The large book has four jobs, each with some of the languages, after the colon.
+        # `faults` tests the tests with errors put in on purpose, half of them in each job.
+        workloads: [particles_columns particles_lanes, spawn, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/2", "faults: 2/2", maps, maps_same_hash]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -89,8 +89,10 @@ jobs:
           for w in ${WORKLOADS%%:*}; do programs/build.sh $w && programs/test.sh $w || exit 1; done
         env:
           WORKLOADS: ${{ matrix.workloads }}
-        if: matrix.workloads != 'faults'
-      - run: programs/faults.sh
-        if: matrix.workloads == 'faults' && runner.os == 'Linux'
+        if: ${{ !startsWith(matrix.workloads, 'faults') }}
+      - run: PART=${WORKLOADS#*: } programs/faults.sh
+        env:
+          WORKLOADS: ${{ matrix.workloads }}
+        if: startsWith(matrix.workloads, 'faults') && runner.os == 'Linux'
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
-        if: always() && matrix.workloads != 'faults'
+        if: always() && !startsWith(matrix.workloads, 'faults')

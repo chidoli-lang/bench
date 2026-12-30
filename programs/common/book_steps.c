@@ -27,6 +27,7 @@
 // was given, and when it was answered.
 #pragma GCC diagnostic ignored "-Wunused-function"
 #define ORDERS_LISTS
+#define ORDERS_QUICK
 #include "../../reference/orders.c"
 #include "book_steps.h"
 
@@ -150,17 +151,6 @@ static void note_left(int64_t number) {
     ever[ever_count++] = number;
 }
 
-// The order in the reference program, which keeps them by rising number, or NULL.
-static const struct Order *ordered(int64_t number) {
-    int64_t low = 0, high = book->count;
-    while (low < high) {
-        int64_t middle = (low + high) / 2;
-        if (book->orders[middle].number < number) low = middle + 1;
-        else high = middle;
-    }
-    return low < book->count && book->orders[low].number == number ? &book->orders[low] : NULL;
-}
-
 // The part of the reference sum that belongs to the orders of the message, each once.
 static uint64_t named(void) {
     int64_t n = message.kind == ORDERS_BASKET ? message.amount : 1;
@@ -169,7 +159,7 @@ static uint64_t named(void) {
         int64_t number = message.kind == ORDERS_BASKET ? parts[i].number : message.number;
         int again = 0;
         for (int64_t k = 0; k < i; k++) again |= parts[k].number == number;
-        const struct Order *o = again ? NULL : ordered(number);
+        const struct Order *o = again ? NULL : find(number);
         if (o) sum += mixed(*o);
     }
     return sum;
@@ -177,7 +167,7 @@ static uint64_t named(void) {
 
 // The next number from *number on that no open order has.
 static int64_t fresh(int64_t *number) {
-    while (ordered(*number)) ++*number;
+    while (find(*number)) ++*number;
     return (*number)++;
 }
 
@@ -344,7 +334,7 @@ static void plan(void) {
     int64_t numbers[ORDERS_PARTS_MAX], n = message.kind == ORDERS_BASKET ? message.amount : 1;
     for (int64_t i = 0; i < n; i++) numbers[i] = message.kind == ORDERS_BASKET ? parts[i].number : message.number;
     int there[ORDERS_PARTS_MAX];
-    for (int64_t i = 0; i < n; i++) there[i] = ordered(numbers[i]) != NULL;
+    for (int64_t i = 0; i < n; i++) there[i] = find(numbers[i]) != NULL;
     want_sum -= named();
     want_answer = step(message);
     want_sum += named();
@@ -356,7 +346,7 @@ static void plan(void) {
     int is_wrong = want_answer < 8, both = !in_list || !is_wrong;
     for (int64_t i = 0; i < n; i++) {
         for (int64_t k = 0; k < i; k++) there[i] = there[i] && numbers[k] != numbers[i];
-        if (there[i] && !ordered(numbers[i])) note_left(numbers[i]);
+        if (there[i] && !find(numbers[i])) note_left(numbers[i]);
     }
     if (in_list && is_wrong) wrong++;
     if (from_frame || where == AFTER_WRONG) {
@@ -389,7 +379,7 @@ static void check(struct Step s) {
         if (answers != 1 || orders || sums) fail("not one answer");
     } else if (s.what == STEP_FIND) {
         finds++;
-        const struct Order *o = index_made ? *indexed(s.number) : ordered(s.number);
+        const struct Order *o = index_made ? *indexed(s.number) : find(s.number);
         if (answers || sums || orders != (o != NULL)) fail(o ? "nothing was found" : "something was found");
         if (o && memcmp(o, now, sizeof *o)) fail("another order was found");
     } else {

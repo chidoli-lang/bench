@@ -37,20 +37,45 @@ static void setup(void) {
     if (!source) exit(1);
 }
 
+// With -DORDERS_QUICK the same is found, moved and put back with less work. The test of the
+// programs in programs/common/book_steps.c is built so, since it handles millions of messages.
+// reference/check.sh compares both forms: they must write the same for every list.
+#ifdef ORDERS_QUICK
+static struct Order *find(int64_t number) {
+    int64_t low = 0, high = book->count;
+    while (low < high) {
+        int64_t middle = (low + high) / 2;
+        if (book->orders[middle].number < number) low = middle + 1;
+        else high = middle;
+    }
+    return low < book->count && book->orders[low].number == number ? &book->orders[low] : NULL;
+}
+static void insert(struct Order o) {
+    int64_t low = 0, high = book->count;
+    while (low < high) {
+        int64_t middle = (low + high) / 2;
+        if (book->orders[middle].number < o.number) low = middle + 1;
+        else high = middle;
+    }
+    memmove(&book->orders[low + 1], &book->orders[low], (size_t)(book->count++ - low) * sizeof o);
+    book->orders[low] = o;
+}
+#else
 static struct Order *find(int64_t number) {
     for (int64_t i = 0; i < book->count; i++) {
         if (book->orders[i].number == number) return &book->orders[i];
     }
     return NULL;
 }
-static void drop(struct Order *o) {
-    struct Order *end = book->orders + book->count--;
-    memmove(o, o + 1, (size_t)(end - o - 1) * sizeof *o);
-}
 static void insert(struct Order o) {
     int64_t i = book->count++;
     for (; i > 0 && book->orders[i - 1].number > o.number; i--) book->orders[i] = book->orders[i - 1];
     book->orders[i] = o;
+}
+#endif
+static void drop(struct Order *o) {
+    struct Order *end = book->orders + book->count--;
+    memmove(o, o + 1, (size_t)(end - o - 1) * sizeof *o);
 }
 
 // 0, or the reason why the part is wrong.
@@ -98,6 +123,14 @@ static int64_t handle(struct Message m) {
 
 // Handles one message completely.
 static int64_t step(struct Message m) {
+#ifdef ORDERS_QUICK
+    // A wrong ADD or CANCEL is refused before anything changes.
+    if (m.kind == ORDERS_ADD || m.kind == ORDERS_CANCEL) {
+        int64_t done = handle(m);
+        if (done >= 8) book->accepted++;
+        return done;
+    }
+#endif
     before = *book;
     int64_t answer = handle(m);
     if (answer < 8) *book = before;

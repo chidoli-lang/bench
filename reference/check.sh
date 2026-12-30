@@ -21,6 +21,8 @@ list() { # size, name
     "$p" replay "$f" >"$f.replay" & first=$!
     "$p" right "$f" >"$f.right" && "$p" replay "$f.right" >"$f.right_replay" || return 1
     wait $first || return 1
+    # The quick form, which the test of the programs uses, must write the same.
+    "${p}_quick" replay "$f" | cmp - "$f.replay" || { echo "$f: the quick form differs" >&2; return 1; }
     "$p" verify "$f" >"$f.verify" || { echo "$f: $(cat "$f.verify")" >&2; return 1; }
     case $1_$2 in 4096_cases*) ;; *)
         { "$p" states "$f" 1 9999999; echo $? >"$f.status"; } | "$O/orders_states" "$1" "$f.replay" >"$f.states" &&

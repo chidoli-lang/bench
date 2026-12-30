@@ -6,13 +6,19 @@
 # pass. For Linux.
 #   programs/faults.sh        all of them, JOBS at once
 #   programs/faults.sh NAME   one of them
+# With PART=1/2 and PART=2/2 every other one, for two jobs. Both change nothing first.
 # CHIDOLI, RUSTC, ZIG and ODIN are as for programs/build.sh, with whole paths.
 cd "$(dirname "$0")/.." || exit 1
 if [ $# = 0 ]; then
     mkdir -p out && grep -v '^#' programs/faults.txt | cut -d '~' -f 1 >out/faults.names || exit 1
     [ -s out/faults.names ] && [ -z "$(sort out/faults.names | uniq -d)" ] || { echo "no names, or one twice" >&2; exit 1; }
+    if [ "${PART:-}" ]; then
+        case $PART in [1-9]/[1-9]) ;; *) echo "PART is $PART and must be such as 1/2" >&2; exit 1 ;; esac
+        awk -v part="${PART%/*}" -v of="${PART#*/}" 'NR == 1 || NR % of == part % of' out/faults.names >out/faults.part && mv out/faults.part out/faults.names || exit 1
+        [ "$(wc -l <out/faults.names)" -gt 1 ] || { echo "nothing in part $PART" >&2; exit 1; }
+    fi
     xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/faults.sh <out/faults.names || exit 1
-    echo "all $(($(wc -l <out/faults.names) - 1)) errors found"
+    echo "all $(($(wc -l <out/faults.names) - 1)) errors found${PART:+ of part $PART}"
     exit
 fi
 D=out/faults/$1
