@@ -1,0 +1,36 @@
+  form                     places   rarest  commonest  place  missing    false
+place: lowest 17 bits
+  random, least of 20     69804.0    710.0    838.0       92       85       97
+  random, median          69971.0    715.5    852.0       99      103      100
+  random, most of 20      70165.0    724.0    883.0      109      111      102
+  r, r                    70007.0    693.0    845.0      107      107      100  used, within the limits
+  h, h                    51371.0    719.0    851.0      102       94      101  not used, misses a limit
+  h, r                    70007.0    719.0    851.0    12800    12800     1227  not used, misses a limit
+place: lowest 18 bits
+  random, least of 20     82958.0    710.0    838.0       88       71       97
+  random, median          83129.0    715.5    852.0       99       99      100
+  random, most of 20      83325.0    724.0    883.0      108      130      103
+  r, r                    83090.0    693.0    845.0      110      111       99  used, within the limits
+  h, h                    69971.0    719.0    851.0      103       91      101  not used, misses a limit
+  h, r                    83090.0    719.0    851.0    12800    12800     1270  not used, misses a limit
+place: highest 17 bits
+  random, least of 20     69676.0        -        -        -        -        -
+  random, median          69993.0        -        -        -        -        -
+  random, most of 20      70242.0        -        -        -        -        -
+  r, r                    51178.0        -        -        -        -        -  not used, misses a limit
+  h, h                    70086.0        -        -        -        -        -  used, within the limits
+  h, r                    70086.0        -        -        -        -        -  not used, within the limits
+place: highest 18 bits
+  random, least of 20     82911.0        -        -        -        -        -
+  random, median          83121.0        -        -        -        -        -
+  random, most of 20      83381.0        -        -        -        -        -
+  r, r                    69797.0        -        -        -        -        -  not used, misses a limit
+  h, h                    83319.0        -        -        -        -        -  used, within the limits
+  h, r                    83319.0        -        -        -        -        -  not used, within the limits
+place: remainder by 107897
+  random, least of 20     65068.0        -        -        -        -        -
+  random, median          65197.0        -        -        -        -        -
+  random, most of 20      65415.0        -        -        -        -        -
+  r, r                    65243.0        -        -        -        -        -  used, within the limits
+  h, h                    65093.0        -        -        -        -        -  not used, within the limits
+  h, r                    65063.0        -        -        -        -        -  not used, within the limits

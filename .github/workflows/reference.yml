@@ -1,0 +1,53 @@
+name: Reference programs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The checksums, the hash function, the lists of messages of `orders` and the
+  # recorded rectangles of `sprites`, with each compiler.
+  reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, cc: gcc }
+          - { os: ubuntu-latest, cc: clang }
+          - { os: macos-latest, cc: clang }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: $CC --version
+      - run: reference/build.sh
+      - run: reference/check.sh
+
+  # The same with a stop at undefined behavior and wrong use of memory. The large
+  # book is left out in the lists, since it only makes them longer.
+  sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CC: clang
+      SIZES: "64"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: shellcheck reference/*.sh
+      - run: reference/build.sh -s
+      - run: reference/check.sh

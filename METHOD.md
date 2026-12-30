@@ -53,7 +53,8 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 
 - Same input and number of steps, and the same algorithm. Only in `maps` and
   `orders` may the algorithm differ, as rules 3 and 4 say. The input depends
-  on a value read at the start, so that no compiler can compute the result.
+  on a value that a function compiled separately gives at the start, so that no
+  compiler can compute the result.
 - Each program prints a checksum of all its results. A checksum that differs
   from the expected one makes the run invalid. A checksum alone can hide an
   error, so each program also passes a correctness run without a clock, with the
@@ -267,8 +268,8 @@ Three things are added, and nothing else:
 - `-std=c17` and `-std=c++20`, and the same C and C++ libraries for Clang and
   GCC.
 
-The programs of the first class get the same options plus their checks: `-C
-overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
+The programs of the first class get the same options plus their checks:
+`-C overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
 `-D_GLIBCXX_ASSERTIONS` for C++, whose library is the one of GCC with both
 compilers on Linux.
 
@@ -285,8 +286,8 @@ The clock is read before and after one frame, in the same process. Outside the
 measured time lie: making the input and the first state, which the description
 of the workload lists with the room that may be reserved, the last digest over
 all objects, and all output. Inside lie the work of the frame, memory that the
-frame itself asks for and gives back, and adding the sums of the frame to the
-checksum.
+frame itself asks for and gives back, and keeping the results of the frame. The
+digest over these results is made after the last frame.
 
 | Workload | One frame |
 | --- | --- |
@@ -295,13 +296,12 @@ checksum.
 | `maps` | with 100,000 keys: as many lookups, a quarter without a hit; a tenth of the values replaced; a tenth of the keys removed and put back; every value changed |
 | `particles_lanes` | one step of 500,003 particles that bounce off two posts, written with SIMD types, or the compiler's own SIMD functions where its stable version has no types |
 | `sprites` | 64,000 sprites move in a room with walls, are put into a list and drawn |
-| `orders` | 1,000 messages, one in five of them wrong |
+| `orders` | 1,000 messages, about one in five of them wrong |
 
-Before the programs are opened for improvements, one page per workload describes
-the frame without naming a language: order of the steps, types, random numbers,
-what counts toward the checksum, and the expected checksum. Every result that a
-frame computes counts, such as each lookup without a hit and each refused
-message.
+[One page per workload](workloads/README.md) describes the frame without naming
+a language: order of the steps, types, random numbers, what counts toward the
+checksum, and the expected checksum. Every result that a frame computes counts,
+such as each lookup without a hit and each refused message.
 
 `sprites` draws through a function written in C, the same object file for all
 languages. It is called once per frame. Preparing its input counts as part of
@@ -325,7 +325,7 @@ with the options of each class, and
 - writes down the complete state before each wrong message and compares it
   afterwards, field by field. The state is everything that a later message or a
   reader can observe: every field of every order, the order in which they are
-  listed, what each number finds in the map, the list of trades, the sums and
+  listed, what each number finds in the map, the sums and
   counters, how many more orders fit, and what each handle finds, those to
   removed orders too;
 - then goes on from both states with the same further messages, which add,
@@ -341,7 +341,10 @@ with the options of each class, and
 - compares every answer and every state with those of a simple program written
   only for this test, which copies everything and makes no use of the measured
   programs. Handles are compared with it by what they find, since each program
-  numbers its places in its own way.
+  numbers its places in its own way. This program is `reference/orders.c`; it
+  takes any list of messages and gives the complete state after each one. The
+  lists with every kind of wrong message come with it
+  ([`orders`](workloads/orders.md)).
 
 The test itself is tested in each program, with errors put in on purpose: a step
 of the undoing left out, where there is one; a change written before the check;
@@ -361,11 +364,13 @@ The page says that this workload compares maps, not one algorithm. The rules:
   its library, so it has no row here.
 - **Second table: the same hash function**, which is the one built into
   Chidoli's map for these keys, given in the description of the workload with
-  test values. A map qualifies if this is its own function or if it takes one
-  from outside. A language whose map does neither (Odin), or that has none (C),
-  gets a map written by hand after the one of Chidoli, and the row says so. The
-  page also says that the function was chosen because Chidoli's map takes no
-  other.
+  test values and with the form for maps that use other bits of it. How evenly
+  it spreads the keys over the places, and how often the marks that a map keeps
+  beside its keys are the same by chance, is counted for each map and published.
+  A map qualifies if this is its own function or if it takes one from outside. A
+  language whose map does neither (Odin), or that has none (C), gets a map
+  written by hand after the one of Chidoli, and the row says so. The page also
+  says that the function was chosen because Chidoli's map takes no other.
 - The checksum does not depend on the order in which a map gives its keys.
 - Beside the first table stands what the documentation of each hash function
   says about keys chosen by an attacker. Some maps mix in a random number at
