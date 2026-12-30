@@ -1,8 +1,9 @@
 # The programs
 
-One directory per workload, with one main file per language. So far there are
+One directory per workload, with one main file per language. There are
 [`particles_columns`](particles_columns), [`spawn`](spawn),
-[`particles_lanes`](particles_lanes), [`sprites`](sprites) and `maps`, whose two
+[`particles_lanes`](particles_lanes), [`sprites`](sprites), [`orders`](orders), which is built
+with room for 64 orders as `orders_64` and for 4,096 as `orders_4096`, and `maps`, whose two
 tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
 measured with them**, and the 28 days for proposals have not begun; comments are
 welcome now.
@@ -66,6 +67,8 @@ is the measured one. `test.sh` also tests that
   the clock, and always on the one screen that it opened. Every field of every
   rectangle in the list, in order, and all 15,360 pixels are compared after each of the 1,050
   frames ([`common/draw_check.h`](common/draw_check.h));
+- in `orders` the book gives the right answer to each message of the seven lists of
+  [the page](../workloads/orders.md), and a wrong message changes nothing in it; see below;
 - the whole executable, also what no frame reaches, contains no instruction that
   joins a multiplication and an addition. Dynamic libraries are not read; no frame
   calls one in its source;
@@ -73,7 +76,9 @@ is the measured one. `test.sh` also tests that
   with one more those of the class "same checks" stop with a message about an
   overflow. In `particles_columns` it is `i + bias` of the last `i` that no longer
   fits, in `spawn` and `particles_lanes` the first step of `rng`, in
-  `sprites` the `u32` that `rng` starts with, and in `maps` the `u32` of the last key that
+  `sprites` the `u32` that `rng` starts with. In `orders` no `bias` does that, since only the
+  messages depend on it; the book gets a message with an amount beyond the limits of the
+  page instead, of which 8 times does not fit. In `maps` it is the `u32` of the last key that
   is not there.
 
 ## Who makes the checks in `particles_columns`
@@ -288,6 +293,72 @@ Shifts drop bits on purpose, as the page says.
 No sprite ever comes to a place outside the room, since a wall runs all around and a sprite moves by one
 pixel. So the comparisons with the edge of the room are made in each frame, but the
 workload does not show whether one of them is wrong.
+
+## The books of `orders`
+
+| Language | The orders, found by their number | A wrong message |
+| --- | --- | --- |
+| Chidoli | `Map[i64, Order]` | an attempt for every message: the book is copied before it, and put back |
+| C | by hand: `table.h`, made like the one of `maps_same_hash` | undone by hand |
+| C++ | `std::unordered_map` | undone by hand |
+| Rust | `HashMap` | undone by hand |
+| Zig | `std.array_hash_map.Auto` | undone by hand |
+| Odin | `map[i64]Order` | undone by hand |
+
+Each map is asked for room for all orders before the first frame, and has its usual hash
+function. No program gives handles: an order is found by its number only.
+
+**Undone by hand** means the same in all five: an `ADD`, a `FILL` and a `CANCEL` are checked
+before anything changes. The parts of a basket take from their orders one after another; if
+one is wrong, those before it are given back. An order that is used up stays in the map with
+the amount 0, counts as not open, and is removed when all parts are right. So a wrong message
+never moves an order. `cash` and `traded` are written at the end.
+
+**Chidoli** has the attempt in the language, and METHOD.md names it as its way here. The
+message changes the book as if it were right, and its error puts everything back. The copy is
+made before every message, also before a right one, and grows with the book: the attempt asks for
+2,120 bytes for 64 orders and 131,144 for 4,096. How much of that is copied depends on the
+number of open orders.
+
+The other map of Zig, `AutoHashMapUnmanaged`, which `maps` uses, gets slower when keys are
+removed and added for long, as its documentation says, and here every order has a new number.
+The one used here leaves no traces of removed keys. It was chosen for that reason, before any time
+was seen. The number of each order in `table.h` is multiplied by 2^64 divided by the golden ratio,
+and the highest bits of the product give the place.
+
+**The test of the book.** `book_test.*` of each language has the same source of the book and
+of the handling of messages as the measured program, and the same options. It gets the messages of
+`common/book_steps.c`, which has the reference program inside:
+
+- Every answer, and after every message `accepted`, `cash`, `traded` and the number of open orders,
+  must be those of the reference program.
+- All orders are compared after every message: with 64 orders field by field; with 4,096 field
+  by field after each wrong message and at the end of a list, and after each right one by their number
+  and a sum of 64 bits over all fields of all orders.
+- After a wrong message the book must list the same orders in the same order as before it. Each
+  number in the book must find its order. The numbers of the message and the last 64 that left the
+  book must find what they find in the reference program.
+- A second book gets only the right messages. It must give the same answers, and after each wrong
+  message and at the end it must hold the same orders as the first. So the first book goes on as if the
+  wrong message had not been. All lists fill the book again until an order is refused.
+
+Of 23 errors put in on purpose with room for 64 orders, at least two in each language, all were found. Among
+them were a step of the undoing left out, a sum written before the check or changed by a refused
+message, and an order moved to another row by a wrong message.
+
+| Language | Integer overflow of the program | An amount that does not fit | Bounds |
+| --- | --- | --- | --- |
+| Chidoli | language | `checked_mul`, `checked_add` | language |
+| C | by hand: `add`, `mul` | functions of the compiler | by hand: `at`, `at_lanes` |
+| C++ | by hand: `add`, `mul` | functions of the compiler | by hand for the parts of a basket: `at_lanes`; option, for `[]`, as above |
+| Rust | option, as above | library: `checked_mul`, `checked_add` | language |
+| Zig | option, as above | library: `std.math.mul`, `std.math.add` | option, as above |
+| Odin | by hand: `run.add`, `run.mul` | functions of the compiler | language |
+
+An amount that does not fit is a wrong message in both classes. Not checked by hand in C, C++ and
+Odin, since the range is certain: `amount - p.amount` after the comparison before it, the counters of
+parts, at most 8, and those of loops. Inside `table.h` the mask keeps every place in the table, and the table
+holds only numbers of rows.
 
 **Not done yet:** a test of the comparisons with the edge of the room in `sprites`; a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index

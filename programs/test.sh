@@ -25,6 +25,10 @@
 #      function inside Chidoli's map gives them.
 #   8. A program of sprites draws once in each frame, in the measured time. In step 2 every
 #      field of every rectangle of the list, in order, and all pixels are compared too.
+#   9. The book of a program of orders gives the answers and the states of the reference
+#      program for the seven lists of messages of workloads/orders.md, and a wrong message
+#      changes nothing in it, see book_steps.c. No bias makes one of its numbers too large,
+#      so for step 4 it gets a message beyond the limits of the page.
 # JOBS programs are tested at once, by default as many as there are processors.
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
@@ -32,10 +36,11 @@ O=out/programs/$W
 T=$O/test
 mkdir -p "$T" || exit 1
 R=${W%_same_hash} # both tables of maps have one reference program
-sed -n "s/^$R //p" workloads/checksums.txt >"$T/want"
+case $W in orders_*) R=orders CAPACITY=${W#orders_} ;; *) CAPACITY="" ;; esac
+sed -n "s/^${W%_same_hash} //p" workloads/checksums.txt >"$T/want"
 [ -s "$T/want" ] || { echo "no checksum for $W" >&2; exit 2; }
-[ "$W" = sprites ] && draw=shared/sprites_draw.c || draw=""
-${CC:-cc} -std=c17 -O2 -ffp-contract=off "reference/$R.c" ${draw:+"$draw"} programs/common/test_bias.c -o "$T/reference" || exit 1
+case $W in sprites) shared=shared/sprites_draw.c ;; orders_*) shared=shared/orders_messages.c ;; *) shared="" ;; esac
+${CC:-cc} -std=c17 -O2 -ffp-contract=off ${CAPACITY:+-DCAPACITY=$CAPACITY} "reference/$R.c" ${shared:+"$shared"} programs/common/test_bias.c -o "$T/reference" || exit 1
 ${CC:-cc} -std=c17 -O2 -Wall -Wextra programs/common/measure_test.c -o "$T/measure_test" || exit 1
 "$T/measure_test" >"$T/times" || { echo "measure_test: status $?" >&2; exit 1; }
 { awk 'BEGIN { for (i = 0; i < 1050; i++) print 1000000025 + i }' && echo 12638149817160282822; } | cmp - "$T/times" || exit 1
@@ -49,6 +54,7 @@ particles_columns) echo 9223372036853775808 9223372036853775809 ;; # 999,999 + b
 spawn) echo 7370519323 7370519324 ;; # the first step of rng: (987654321 + bias) * 1103515245 + 12345
 particles_lanes) echo 8111360065 8111360066 ;; # the first step of rng: (246813579 + bias) * 1103515245 + 12345
 sprites) echo 1831433053 1831433054 ;; # u32(2463534242 + bias)
+orders_*) echo 8165336179 - ;; # the first step of rng where the messages are made, not in the program
 maps*) echo 4294767299 4294767300 ;; # u32(i + bias) of the last key that is not there
 *) echo "no largest bias for $W" >&2; exit 2 ;;
 esac >"$T/limits"
@@ -82,5 +88,22 @@ if [ "$W" = maps ] && grep -q '^chidoli' "$T/names"; then
     programs/limited.sh "$O/chidoli_hash" <"$T/hash_keys" >"$T/hash_chidoli" || { echo "chidoli_hash: status $?" >&2; exit 1; }
     diff "$T/hash" "$T/hash_chidoli" || { echo "Chidoli's hash values differ from the page" >&2; exit 1; }
 fi
-xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/test_one.sh "$W" <"$T/names" || exit 1
+if [ "$CAPACITY" ]; then
+    # The seven lists, and for each the numbers of all and of the wrong messages.
+    rm -rf "${T:?}/lists" && mkdir "$T/lists" &&
+        ${CC:-cc} -std=c17 -O2 reference/orders_cases.c -o "$T/orders_cases" && cp "$T/reference" "$T/$W" &&
+        OUT=$T reference/orders_lists.sh "$CAPACITY" "$T/lists" || exit 1
+    sed -n "s/^$CAPACITY //p" workloads/orders_lists.txt | cut -d ' ' -f 1-4 >"$T/lists.txt"
+    [ "$(wc -l <"$T/lists.txt" | tr -d ' ')" = 7 ] || { echo "no seven lists" >&2; exit 1; }
+    while read -r list _ _ sum; do
+        [ "$(cksum <"$T/lists/${CAPACITY}_$list" | cut -d ' ' -f 1)" = "$sum" ] || { echo "another list $list" >&2; exit 1; }
+    done <"$T/lists.txt" || exit 1
+    # Each program with each list is a task of its own, the longest lists first.
+    sort -k 2,2nr "$T/lists.txt" | while read -r list all wrong _; do sed "s/\$/ $list $all $wrong/" "$T/names"; done >"$T/tasks" || exit 1
+    [ "$(wc -l <"$T/tasks" | tr -d ' ')" = $((7 * count)) ] || { echo "tasks are missing" >&2; exit 1; }
+    cat "$T/names" >>"$T/tasks" || exit 1
+else
+    cp "$T/names" "$T/tasks" || exit 1
+fi
+xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -L 1 programs/test_one.sh "$W" <"$T/tasks" || exit 1
 echo "all $count programs as expected"

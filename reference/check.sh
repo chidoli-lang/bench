@@ -51,17 +51,7 @@ list() { # size, name
 
 pids=
 for size in ${SIZES:-64 4096}; do
-    # One order is left at the end; the book becomes full, loses a quarter, and becomes
-    # full again. Nothing can be filled any more, since cash is at its limit.
-    { cat reference/lists/orders_limits.txt && awk -v n="$size" 'BEGIN {
-        for (i = 1; i < n; i++) print "ADD " 1000 + i " 1 1"
-        for (i = 1; i <= n / 4; i++) print "CANCEL " 1000 + 3 * i
-        for (i = 1; i <= n / 4; i++) print "ADD " 900000 - i " 1 1"
-    }'; } >"$L/${size}_limits" || exit 1
-    for parts in 2_4 5_6 7_7 8_8; do
-        $O/orders_cases "$size" ${parts%_*} ${parts#*_} >"$L/${size}_cases_$parts" || exit 1
-    done
-    for seed in 1 2; do "$O/orders_$size" messages $seed 50 >"$L/${size}_seed_$seed" || exit 1; done
+    reference/orders_lists.sh "$size" $L || exit 1
     for name in limits cases_2_4 cases_5_6 cases_7_7 cases_8_8 seed_1 seed_2; do list "$size" $name & pids="$pids $!"; done
 done
 reference/compare_rects.sh $O/sprites_record & pids="$pids $!"

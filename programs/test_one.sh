@@ -1,7 +1,9 @@
 #!/bin/sh
-# Tests one program; programs/test.sh calls it and says what is tested.
+# Tests one program; programs/test.sh calls it and says what is tested. With a list of
+# messages, the number of its messages and that of the wrong ones, it tests the book of
+# the program with this list and nothing else.
 cd "$(dirname "$0")/.." || exit 1
-[ $# = 2 ] || { echo "use programs/test.sh" >&2; exit 2; }
+[ $# = 2 ] || [ $# = 5 ] || { echo "use programs/test.sh" >&2; exit 2; }
 O=out/programs/$1
 T=$O/test
 n=$2
@@ -22,6 +24,12 @@ output() { # file, seconds that the run took, checksum
         END { exit !(NR == 1051 && !wrong && sum > 0 && sum <= (seconds + 1) * 1e9) }' "$1"
 }
 
+if [ $# = 5 ]; then
+    got=$(BOOK_LIST=$T/lists/${1#orders_}_$3 programs/limited.sh "$O/$n.book" 2>&1) || fail "$3: status $?: $got"
+    case $got in "same: $4 messages, $5 wrong, "*) ;; *) fail "$3: the messages were not compared" ;; esac
+    exit $bad
+fi
+
 start=$(date +%s)
 programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
 output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong times or another checksum"
@@ -40,10 +48,14 @@ done
 case $n in
 *-practical) ;;
 *)
-    BENCH_BIAS=$OVER programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"
+    if [ "$OVER" = - ]; then
+        BOOK_TEST=over programs/limited.sh "$O/$n.book" >"$T/$n.out" 2>"$T/$n.stop"
+    else
+        BENCH_BIAS=$OVER programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"
+    fi
     status=$?
     refused $status || fail "no stop at an overflow: status $status"
-    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
+    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0101|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac

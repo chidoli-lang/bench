@@ -14,7 +14,9 @@
 //
 // The form of a list and of the output is in workloads/orders.md. "-" as LIST is
 // the standard input.
+#ifndef REFERENCE_LIBRARY
 #define EXTRA_MODES
+#endif
 #include "../shared/orders_messages.h"
 #include "reference.h"
 
@@ -130,6 +132,7 @@ static void state(void) {
     }
 }
 
+#ifndef REFERENCE_LIBRARY
 static void put_book(void) {
     put_i64(book->accepted);
     put_i64(book->cash);
@@ -165,7 +168,10 @@ static void print_message(struct Message m) {
         putchar('\n');
     }
 }
+#endif
 
+// programs/common/book_steps.c reads lists too.
+#if !defined REFERENCE_LIBRARY || defined ORDERS_LISTS
 static int64_t line_number;
 static int64_t value(char **s, int64_t max) {
     char *end;
@@ -227,7 +233,9 @@ static int read_message(FILE *f, struct Message *m) {
     }
     return 1;
 }
+#endif
 
+#ifndef REFERENCE_LIBRARY
 static int extra(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
     if (argc == 4 && strcmp(what, "messages") == 0) {
@@ -293,3 +301,4 @@ static int extra(int argc, char **argv) {
     if (verify) printf("%" PRId64 " %" PRId64 "\n", i - 1, wrong);
     return 0;
 }
+#endif

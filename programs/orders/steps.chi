@@ -1,0 +1,60 @@
+import book
+
+// The functions of book_steps.h.
+extern "step_next" fn step_next() -> i32
+
+extern "step_book" fn step_book() -> i32
+
+extern "step_message" fn step_message(m: mut book.Message, parts: mut [8000]book.Part)
+
+extern "step_number" fn step_number() -> i64
+
+extern "step_answer" fn step_answer(v: i64)
+
+extern "step_sums" fn step_sums(accepted: i64, cash: i64, traded: i64, open: i64)
+
+extern "step_order" fn step_order(number: i64, price: i64, amount: i64)
+
+fn do_step(what: i32, room: mut Arena, b: mut book.Book, orders: mut Map[i64, book.Order], parts: mut [8000]book.Part) {
+    if what == 1 {
+        var m: book.Message = zeroed()
+        step_message(mut m, mut parts)
+        step_answer(book.handle(mut room, mut b, mut orders, m, parts))
+    } else if what == 2 {
+        step_sums(b.accepted, b.cash, b.traded, orders.keys.len)
+        for i in 0..orders.keys.len {
+            step_order(orders.keys[i], orders.values[i].price, orders.values[i].amount)
+        }
+    } else {
+        assert(what == 3)
+        let number = step_number()
+        match get(orders, number) {
+            Some(order) {
+                step_order(number, order.price, order.amount)
+            }
+            None {}
+        }
+    }
+}
+
+// Does the steps of book_steps.c with two books of the measured program.
+pub fn play(capacity: i64) {
+    var parts: [8000]book.Part = zeroed()
+    arena storage(capacity * 64) {
+        arena room(capacity * 32 + 72) {
+            var b0 = book.Book{capacity: capacity, cash: 0, traded: 0, accepted: 0}
+            var b1 = b0
+            var orders0: Map[i64, book.Order] = alloc_map(mut storage, capacity)
+            var orders1: Map[i64, book.Order] = alloc_map(mut storage, capacity)
+            var what = step_next()
+            for what != 0 {
+                if step_book() == 0 {
+                    do_step(what, mut room, mut b0, mut orders0, mut parts)
+                } else {
+                    do_step(what, mut room, mut b1, mut orders1, mut parts)
+                }
+                what = step_next()
+            }
+        }
+    }
+}

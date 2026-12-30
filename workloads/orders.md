@@ -89,9 +89,10 @@ The digest begins anew for each message and is made as in the [common
 part](README.md), from the same values as in `states` but without the answer. So
 the state after every message of a long list can be compared by it, and `states`
 shows all orders where a digest differs, or for a complete comparison
-everywhere. A program under test prints the same. The order in which it lists
-its orders and its handles are not in there; the test compares those with its
-own before the message.
+everywhere. The order in which a program lists its orders and its handles are not
+in there; the test compares those with its own before the message. The test of the
+programs ([`programs/common/book_steps.c`](../programs/common/book_steps.c)) has
+the reference program inside and reads the same lists.
 
 `reference/check.sh` makes these lists and replays them:
 
