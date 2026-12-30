@@ -90,7 +90,8 @@ jobs:
         env:
           WORKLOADS: ${{ matrix.workloads }}
         if: ${{ !startsWith(matrix.workloads, 'faults') }}
-      - run: PART=${WORKLOADS#*: } programs/faults.sh
+      - run: |
+          PART="${WORKLOADS#*: }" programs/faults.sh
         env:
           WORKLOADS: ${{ matrix.workloads }}
         if: startsWith(matrix.workloads, 'faults') && runner.os == 'Linux'
