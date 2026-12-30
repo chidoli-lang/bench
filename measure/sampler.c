@@ -5,8 +5,10 @@
 // is the time by CLOCK_MONOTONIC in nanoseconds, the clock of the frames, before the files are read,
 // the time after that, and the numbers. "-" stands for a file that could not be read or held
 // something else at that moment: not recorded, which never means that nothing happened.
-// It stops at SIGTERM or SIGINT, or when its input ends, so that it does not stay behind when
-// the script that started it is gone. Only then it prints, so that it writes nothing during a run.
+// The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
+// ends, so there is always one reading before a run and one after it. It does the same when the
+// process that started it is gone, so that it does not stay behind. It prints only at its end, so
+// that it writes nothing during a run.
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <fcntl.h>
@@ -18,11 +20,13 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { MOST_FILES = 8, MOST_SAMPLES = 1 << 18 };
+enum { MOST_FILES = 8, MOST_SAMPLES = 1 << 18, MOST_DIGITS = 18 };
 static struct sample {
     int64_t before, after, value[MOST_FILES];
 } samples[MOST_SAMPLES];
-#define MISSING INT64_MIN
+static int64_t count;
+static int files, file[MOST_FILES];
+#define MISSING INT64_MIN // no number of at most MOST_DIGITS digits
 static volatile sig_atomic_t stopped;
 
 static void stop(int signal) { (void)signal, stopped = 1; }
@@ -32,54 +36,60 @@ static _Noreturn void fail(const char *what, const char *which) {
 }
 static int64_t now(void) {
     struct timespec t;
+    int64_t ns;
     if (clock_gettime(CLOCK_MONOTONIC, &t)) fail("no clock", strerror(errno));
-    return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+    if (__builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) || __builtin_add_overflow(ns, (int64_t)t.tv_nsec, &ns)) {
+        fail("clock", "too large");
+    }
+    return ns;
 }
-static int64_t number(int file) {
-    char text[64];
-    ssize_t n = pread(file, text, sizeof text - 1, 0);
-    if (n <= 0 || n == sizeof text - 1) return MISSING;
-    text[n] = 0;
-    char *end;
-    errno = 0;
-    long long v = strtoll(text, &end, 10);
-    if (errno || end == text || (*end && strcmp(end, "\n"))) return MISSING;
-    return v;
+// The whole file must be one number and the end of its line. Without that end a part may be
+// missing, so it is no number.
+static int64_t number(int from) {
+    char text[MOST_DIGITS + 3];
+    ssize_t n = pread(from, text, sizeof text, 0), i = 0;
+    int minus = n > 0 && text[0] == '-';
+    int64_t v = 0;
+    for (i = minus; i < n && text[i] >= '0' && text[i] <= '9'; i++) {
+        if (i - minus == MOST_DIGITS) return MISSING;
+        v = v * 10 + (text[i] - '0');
+    }
+    if (i == minus || i != n - 1 || text[i] != '\n') return MISSING;
+    return minus ? -v : v;
+}
+static void read_all(void) {
+    if (count == MOST_SAMPLES) fail("too many samples", "stopped");
+    struct sample *s = &samples[count];
+    s->before = now();
+    for (int k = 0; k < files; k++) s->value[k] = number(file[k]);
+    s->after = now();
+    count++;
 }
 
 int main(int argc, char **argv) {
+    pid_t parent = getppid();
     char *end;
     long pause = argc > 2 ? strtol(argv[1], &end, 10) : 0;
-    int files = argc - 2, file[MOST_FILES];
+    files = argc - 2;
     if (pause < 1 || pause > 1000 || *end || files > MOST_FILES) fail("use", "sampler PAUSE FILE...");
     for (int k = 0; k < files; k++) {
         // One that is not there at the start is an error of the call, not a missing value.
         if ((file[k] = open(argv[k + 2], O_RDONLY)) < 0) fail(argv[k + 2], strerror(errno));
     }
     struct sigaction action = {.sa_handler = stop};
-    sigaction(SIGTERM, &action, NULL);
-    sigaction(SIGINT, &action, NULL);
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGTERM, &action, NULL) || sigaction(SIGINT, &action, NULL)) fail("signals", strerror(errno));
     memset(samples, 1, sizeof samples); // so that no page of it is new during a run
-    fputs("ready\n", stderr);
-
-    int64_t count = 0;
-    // Asked without waiting: poll does not say on a Mac that the other end of a pipe was closed.
-    int flags = fcntl(STDIN_FILENO, F_GETFL);
-    if (flags < 0 || fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) < 0) fail("input", strerror(errno));
     struct timespec length = {pause / 1000, pause % 1000 * 1000000};
-    while (!stopped) {
-        if (count == MOST_SAMPLES) fail("too many samples", "stopped");
-        struct sample *s = &samples[count];
-        s->before = now();
-        for (int k = 0; k < files; k++) s->value[k] = number(file[k]);
-        s->after = now();
-        count++;
+
+    read_all();
+    fputs("ready\n", stderr);
+    while (!stopped && getppid() == parent) {
         if (nanosleep(&length, NULL) && errno != EINTR) fail("no pause", strerror(errno));
-        char text[64];
-        ssize_t got = read(STDIN_FILENO, text, sizeof text);
-        if (got == 0) break;
-        if (got < 0 && errno != EAGAIN && errno != EINTR) fail("input", strerror(errno));
+        read_all();
     }
+    read_all(); // begins after the signal
+
     for (int64_t i = 0; i < count; i++) {
         printf("%" PRId64 " %" PRId64, samples[i].before, samples[i].after);
         for (int k = 0; k < files; k++) samples[i].value[k] == MISSING ? printf(" -") : printf(" %" PRId64, samples[i].value[k]);

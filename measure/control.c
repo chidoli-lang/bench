@@ -1,7 +1,7 @@
 // The control of METHOD.md, "One measurement": a fixed program that runs before the programs of
 // each round. It is no entry. Its work never changes, so if its times do, the machine did.
 // A frame goes eight times through 1 MiB and computes with each number and the one before it,
-// so no step can be done before the last one. It depends on the clock rate and on the caches.
+// so no step can be done before the last one. Its time depends on the clock rate and the caches.
 #include "../programs/common/run.h"
 
 enum { FRAMES = 1050, COUNT = 131072, PASSES = 8 };
