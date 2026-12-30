@@ -89,7 +89,10 @@ static inline bool table_remove(struct Table *t, int32_t key, int64_t *removed) 
     t->places[hole] = 0;
     if (row != last) {
         int32_t moved = t->keys[last];
-        t->places[table_place(t, moved)] = row + 1;
+        // The number of its row finds it, without reading the keys on the way.
+        uint32_t place = table_hash(moved) >> t->shift;
+        while (t->places[place] != last + 1) place = (place + 1) & t->mask;
+        t->places[place] = row + 1;
         t->keys[row] = moved;
         t->values[row] = t->values[last];
     }

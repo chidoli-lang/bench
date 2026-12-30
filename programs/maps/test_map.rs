@@ -22,13 +22,13 @@ pub fn test_map<S: BuildHasher + Default>() {
                     step_answer(v);
                 }
             }
-            2 => {
+            2 | 9 => {
                 if let Some(v) = map.get_mut(&key) {
                     step_answer(*v);
                     *v = step_value();
                 }
             }
-            3 => {
+            3 | 10 => {
                 if let Some(v) = map.remove(&key) {
                     step_answer(v);
                 }
@@ -43,7 +43,9 @@ pub fn test_map<S: BuildHasher + Default>() {
                 }
             }
             6 => step_answer(map.capacity() as i64),
-            _ => step_answer(map.hasher().hash_one(key) as i64),
+            7 => step_answer(map.hasher().hash_one(key) as i64),
+            8 => {} // its marks cannot be read
+            _ => panic!("unknown step"),
         }
     }
 }

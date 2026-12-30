@@ -16,12 +16,12 @@ main :: proc() {
 			return
 		case 1:
 			if value := table.find(&m, key); value != nil do steps.step_answer(value^)
-		case 2:
+		case 2, 9:
 			if value := table.find(&m, key); value != nil {
 				steps.step_answer(value^)
 				value^ = steps.step_value()
 			}
-		case 3:
+		case 3, 10:
 			if v, ok := table.remove(&m, key); ok do steps.step_answer(v)
 		case 4:
 			table.put(&m, key, steps.step_value())

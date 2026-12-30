@@ -55,8 +55,16 @@ stands for the key as an `i64`.
 | remove | the value it had | "not there"; the program goes on, and nothing has changed |
 | add | not asked for: in a frame it never is | the key is there with the value |
 
-A frame never has more than 100,000 keys. With one more a map grows, or it stops the
-program and says that it is full, if it has room for a fixed number.
+A frame never has more than 100,000 keys. A map takes more and grows when it has to,
+or, if it has room for a fixed number, stops the program at the next one and says that
+it is full.
+
+A program may use a call for "replace" that would add a missing key, since in a frame
+none is missing.
+
+**Inside a map** the hash function wraps, and so does the distance from one place to
+another in a table that is searched in a circle: `(b -w a) and (places - 1)`, with
+`u32` numbers. This holds for the maps written by hand as for that of Chidoli.
 
 **The same hash function (second table).** For a key with the bits `k` (`u32`):
 
@@ -115,6 +123,14 @@ also for 2^18 places, are in [maps_hash_quality.txt](maps_hash_quality.txt),
 which `reference/maps_hash_quality.c` prints. The form for the highest bits has
 no mark there; a map that has one and takes the highest bits as the place is
 counted before it gets a form.
+
+**A whole hash value as the mark.** The `std::unordered_map` of libc++ (on the Mac) keeps
+the whole value and compares a key only if it is the same. With `r * (2^32 + 1)` 7 pairs
+of the 100,000 keys have the same value, and one missing key has that of a key of the
+map; each costs one more comparison of two `i32`. With 64 random bits there was no such
+pair in 20 times, and with 32 random bits 18 and 7 in 20 times together, at most 3 and
+2 in one. The limits below compare with random numbers and say nothing where those give
+0, so these numbers are published and have no limit.
 
 **Before a program of the second table is measured**, all of this is counted
 with the number of places, the bits and the size of the groups of its own map,

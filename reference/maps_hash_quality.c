@@ -168,6 +168,33 @@ static int good(int marks, const int64_t *f, const int64_t *median) {
     return 1;
 }
 
+// How often two keys of the map have the same hash value, and a missing key and one of
+// the map; `mask` says which bits count. A map that keeps the whole value
+// (libc++) compares such keys in vain if they meet.
+static int by_value(const void *a, const void *b) {
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return (x > y) - (x < y);
+}
+static void same_values(enum Form f, uint64_t seed, uint64_t mask, int64_t *pairs, int64_t *missing) {
+    static uint64_t v[COUNT];
+    for (uint32_t i = 0; i < COUNT; i++) v[i] = hash(f, seed, key_of(i)) & mask;
+    qsort(v, COUNT, sizeof *v, by_value);
+    *pairs = *missing = 0;
+    for (int64_t i = 0; i < COUNT; i++) {
+        for (int64_t j = i + 1; j < COUNT && v[j] == v[i]; j++) ++*pairs;
+    }
+    for (uint32_t i = 0; i < MISSES; i++) {
+        uint64_t w = hash(f, seed, key_of(COUNT + 4 * i)) & mask;
+        int64_t low = 0, high = COUNT;
+        while (low < high) {
+            int64_t mid = (low + high) / 2;
+            if (v[mid] < w) low = mid + 1;
+            else high = mid;
+        }
+        for (; low < COUNT && v[low] == w; low++) ++*missing;
+    }
+}
+
 int main(void) {
     static const struct { const char *name; enum Way way; int64_t size, group; } ways[] = {
         {"lowest 17 bits, 16 marks at once", LOWEST, 1 << 17, 16},
@@ -215,5 +242,19 @@ int main(void) {
             printf("  %s, %s\n", used ? "used" : "not used", ok ? "within the limits" : "misses a limit");
         }
     }
+    printf("the same whole hash value: two keys of the map; a missing key and one of the map\n");
+    int64_t most[2][2] = {{0}}, all[2][2] = {{0}}, n[2];
+    for (int half = 0; half < 2; half++) {
+        for (int s = 0; s < SEEDS; s++) {
+            same_values(RANDOM, (uint64_t)s, half ? UINT32_MAX : UINT64_MAX, &n[0], &n[1]);
+            for (int i = 0; i < 2; i++) {
+                all[half][i] += n[i];
+                if (n[i] > most[half][i]) most[half][i] = n[i];
+            }
+        }
+        printf("  random, %d bits: 20 times together %" PRId64 "; %" PRId64 ", most %" PRId64 "; %" PRId64 "\n", half ? 32 : 64, all[half][0], all[half][1], most[half][0], most[half][1]);
+    }
+    same_values(LOW, 0, UINT64_MAX, &n[0], &n[1]);
+    printf("  r, r: %" PRId64 "; %" PRId64 "\n", n[0], n[1]);
     return bad;
 }

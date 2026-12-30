@@ -19,15 +19,15 @@ output() { # file, seconds that the run took, checksum
 }
 
 start=$(date +%s)
-"$O/$n" >"$T/$n.out" || fail "status $?"
+programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
 output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" || fail "wrong times or another checksum"
 
-got=$("$O/$n.check" 2>&1) || fail "$got"
+got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
 case $got in "same: 1050 frames of "*) ;; *) fail "no comparison" ;; esac
 
 for b in 5 $LARGEST; do
     start=$(date +%s)
-    BENCH_BIAS=$b "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
+    BENCH_BIAS=$b programs/limited.sh "$O/$n.bias" >"$T/$n.out" || fail "status $? with bias $b"
     output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want_$b")" || fail "wrong times or another checksum with bias $b"
 done
 
@@ -35,8 +35,8 @@ case $n in
 *-practical) ;;
 *)
     # The inner shell takes the message about the signal.
-    # shellcheck disable=SC2016 # $1 belongs to the inner shell.
-    if BENCH_BIAS=$OVER sh -c '"$1"; exit $?' - "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
+    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
+    if BENCH_BIAS=$OVER sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
         fail "no stop at an overflow"
     fi
     grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
@@ -45,11 +45,11 @@ case $n in
 esac
 
 # The steps of pool_steps.c, and then one object too many for the pool.
-if [ -f "programs/$1/pool_test.c" ]; then
-    got=$("$O/$n.pool" 2>&1) || fail "pool: $got"
+if [ "$1" = spawn ]; then
+    got=$(programs/limited.sh "$O/$n.pool" 2>&1) || fail "pool: status $?: $got"
     case $got in "same: "*" steps") ;; *) fail "the steps of the pool were not done" ;; esac
-    # shellcheck disable=SC2016 # $1 belongs to the inner shell.
-    if POOL_FULL=1 sh -c '"$1"; exit $?' - "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"; then
+    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
+    if POOL_FULL=1 sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"; then
         fail "a full pool did not refuse"
     fi
     [ "$(cat "$T/$n.out")" = full ] || fail "the pool stopped before it was full, or went on"
@@ -57,25 +57,31 @@ if [ -f "programs/$1/pool_test.c" ]; then
 fi
 
 # The steps of map_steps.c.
-if [ -f "programs/$1/map_test.cpp" ]; then
-    got=$("$O/$n.map" 2>&1) || fail "map: $got"
-    case $got in "same: "*" steps") ;; *) fail "the steps of the map were not done" ;; esac
-    got=$(MAP_TEST=run "$O/$n.map" 2>&1) || fail "map in the frames: $got"
+case $1 in maps*) map=yes ;; *) map=no ;; esac
+if [ $map = yes ]; then
+    got=$(programs/limited.sh "$O/$n.map" 2>&1) || fail "map: status $?: $got"
+    case $got in "same: 4066806 steps") ;; *) fail "the steps of the map were not done: $got" ;; esac
+    got=$(MAP_TEST=run programs/limited.sh "$O/$n.map" 2>&1) || fail "map in the frames: status $?: $got"
     # How large the map is, as its library says it. reference/maps_hash_quality.c counts with
-    # these numbers of places. Rust says how many keys fit, 7/8 of the places.
+    # these numbers of places. Rust says how many
+    # keys fit without growing, 7/8 of the places; that number falls while removed keys
+    # leave traces.
     case $n in
-    c_* | odin-*) room=262144 same=yes ;;
+    c_* | odin-*) room=262144 same=yes ;; # the usual map of Odin has half as many at first
     cpp_*) [ "$(uname -s)" = Linux ] && room=107897 || room=100003; same=yes ;;
     rust-*) room=114688 same=no ;;
     zig-*) room=131072 same=yes ;;
     chidoli_*) room='' same=no ;; # Chidoli does not say it
     esac
-    want="same: 136602101 steps${room:+, room $room, in the frames from }"
+    first=$room
+    case $1/$n in maps/odin-*) first=131072 ;; esac
+    want="same: 136703153 steps${room:+, room $first before the first key, then 1051 times from }"
     [ "$same" = no ] || want="$want$room to $room"
+    case $n in zig-*) want="$want, 31072 places always free" ;; esac
     case $got in "$want"*) ;; *) fail "the frames were not done with the map, or it has another size: $got" ;; esac
     [ "$same$room" != no114688 ] || case $got in *" to 114688") ;; *) fail "the map grew: $got" ;; esac
-    # shellcheck disable=SC2016 # $1 belongs to the inner shell.
-    MAP_TEST=full sh -c '"$1"; exit $?' - "$O/$n.map" >"$T/$n.out" 2>"$T/$n.stop"
+    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
+    MAP_TEST=full sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.map" >"$T/$n.out" 2>"$T/$n.stop"
     status=$?
     case $1/$n in
     maps/chidoli* | maps_same_hash/c_* | maps_same_hash/odin-*) # room for a fixed number
@@ -84,13 +90,15 @@ if [ -f "programs/$1/map_test.cpp" ]; then
         ;;
     *)
         [ $status = 0 ] || fail "the map did not grow: status $status"
-        grep -q '^same: ' "$T/$n.out" || fail "the map did not grow: $(tail -1 "$T/$n.out")"
+        # It took one key more and then all others, and is larger than before.
+        awk 'NR == 1 { ok = $0 == "full" } NR == 2 { ok = ok && /^same: 600018 steps, room / && $14 > $5 } END { exit !(ok && NR == 2) }' "$T/$n.out" ||
+            fail "the map did not grow: $(tail -1 "$T/$n.out")"
         ;;
     esac
 fi
 if [ "$1" = maps_same_hash ]; then
     case $n in c_* | odin-*) form=h ;; *) form=r ;; esac
-    got=$(MAP_TEST=hash MAP_FORM=$form "$O/$n.map" 2>&1) || fail "hash function: $got"
+    got=$(MAP_TEST=hash MAP_FORM=$form programs/limited.sh "$O/$n.map" 2>&1) || fail "hash function: status $?: $got"
     case $got in "same: 200018 steps") ;; *) fail "the hash values were not compared" ;; esac
 fi
 

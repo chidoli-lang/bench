@@ -15,15 +15,16 @@ main :: proc() {
 			return
 		case 1:
 			if v, ok := m[key]; ok do steps.step_answer(v)
-		case 2:
+		case 2, 9:
 			if v, ok := &m[key]; ok {
 				steps.step_answer(v^)
 				v^ = steps.step_value()
 			}
 		case 3:
-			there := key in m
-			_, v := delete_key(&m, key)
-			if there do steps.step_answer(v)
+			if k, v := delete_key(&m, key); k == key do steps.step_answer(v)
+		case 10:
+			// The library gives 0 and 0 if the key is not there.
+			if k, v := delete_key(&m, key); k != 0 || v != 0 do steps.step_answer(v)
 		case 4:
 			m[key] = steps.step_value()
 		case 5:

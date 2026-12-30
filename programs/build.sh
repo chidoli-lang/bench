@@ -6,10 +6,9 @@
 #   <name>          to be measured: prints the times and the checksum
 #   <name>.check    compares the state after every frame with the reference program
 #   <name>.bias     like the first, but bias is the number in BENCH_BIAS
-# A workload with a pool_test.* has one executable more, from that source and with the
-# same options:
+# spawn has one executable more, from pool_test.* and with the same options:
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
-# and one with a map_test.*:
+# and the maps have one from map_test.*:
 #   <name>.map      does the steps of map_steps.c with the map of the program
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
@@ -133,14 +132,15 @@ pids=
 make() {
     each "$@" &
     pids="$pids $!"
-    [ $SOURCE != main ] || echo "$1" >>"$O/names.txt"
+    [ "$SOURCE" != main ] || echo "$1" >>"$O/names.txt"
 }
-for SOURCE in main pool_test map_test; do
-    [ -f "$S/$SOURCE.cpp" ] || continue
+# The tests that a workload must have; without the source of one the build fails.
+case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; *) SOURCES=main ;; esac
+for SOURCE in $SOURCES; do
     case $SOURCE in main) KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
-        [ $SOURCE = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
+        [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
         zig_modules="$zig_modules --dep run -Mtask=programs/maps/task.zig"
         ;;
     esac

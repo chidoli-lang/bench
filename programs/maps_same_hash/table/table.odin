@@ -91,7 +91,10 @@ remove :: #force_inline proc(t: ^Table, key: i32) -> (removed: i64, ok: bool) {
 	t.places[hole] = 0
 	if row != last {
 		moved := t.keys[last]
-		t.places[place_of(t, moved)] = row + 1
+		// The number of its row finds it, without reading the keys on the way.
+		place := hash(moved) >> t.shift
+		for t.places[place] != last + 1 do place = (place + 1) & t.mask
+		t.places[place] = row + 1
 		t.keys[row] = moved
 		t.values[row] = t.values[last]
 	}

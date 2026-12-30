@@ -16,7 +16,9 @@ fn main() {
         var what = step_next()
         for what != 0 {
             let key = step_key()
-            if what == 1 {
+            // 9 is a replacement of a key that is not there. put would add it, so the
+            // program has to ask first.
+            if what == 1 or what == 9 {
                 match get(m, key) {
                     Some(v) {
                         step_answer(v)
@@ -24,19 +26,13 @@ fn main() {
                     None {}
                 }
             } else if what == 2 {
-                // put adds a key that is not there, so it is asked for first.
-                match get(m, key) {
-                    Some(v) {
-                        match put(mut m, key, step_value()) {
-                            Some(old) {
-                                step_answer(old)
-                            }
-                            None {}
-                        }
+                match put(mut m, key, step_value()) {
+                    Some(old) {
+                        step_answer(old)
                     }
                     None {}
                 }
-            } else if what == 3 {
+            } else if what == 3 or what == 10 {
                 match remove(mut m, key) {
                     Some(v) {
                         step_answer(v)

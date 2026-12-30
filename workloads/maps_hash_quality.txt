@@ -55,3 +55,7 @@ place: remainder by 100003
   r, r                    63175.0        -        -        -        -        -  used, within the limits
   h, h                    63164.0        -        -        -        -        -  not used, within the limits
   h, r                    63232.0        -        -        -        -        -  not used, within the limits
+the same whole hash value: two keys of the map; a missing key and one of the map
+  random, 64 bits: 20 times together 0; 0, most 0; 0
+  random, 32 bits: 20 times together 18; 7, most 3; 2
+  r, r: 7; 1

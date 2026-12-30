@@ -18,9 +18,9 @@
 #      there, in about 3.5 million steps that are the same for all languages. No handle finds a
 #      removed object, also after its place was given away, and a full pool stops.
 #   7. The map of a program finds, replaces, removes, adds and changes exactly what is
-#      there, in about 2 million steps that are the same for all languages, and then in
+#      there, in about 4 million steps that are the same for all languages, and then in
 #      those of the 1,050 frames, each lookup too. With one key more than the room asked
-#      for it grows or stops. In maps_same_hash it gets the hash values of the page, and in maps the
+#      for it stops, or takes it and grows with 99,999 others. In maps_same_hash it gets the hash values of the page, and in maps the
 #      function inside Chidoli's map gives them.
 # JOBS programs are tested at once, by default as many as there are processors.
 cd "$(dirname "$0")/.." || exit 1

@@ -6,21 +6,23 @@ template <class Hash> void test_map() {
     Map<Hash> map = new_map<Hash>();
     while (std::int32_t what = step_next()) {
         std::int32_t key = step_key();
-        auto it = map.find(key);
-        bool there = it != map.end();
         switch (what) {
         case STEP_FIND:
-            if (there) step_answer(it->second);
+            if (auto it = map.find(key); it != map.end()) step_answer(it->second);
             break;
         case STEP_REPLACE:
-            if (!there) break;
-            step_answer(it->second);
-            it->second = step_value();
+        case STEP_REPLACE_MISSING:
+            if (auto it = map.find(key); it != map.end()) {
+                step_answer(it->second);
+                it->second = step_value();
+            }
             break;
         case STEP_REMOVE:
-            if (!there) break;
-            step_answer(it->second);
-            map.erase(it);
+        case STEP_REMOVE_MISSING:
+            if (auto it = map.find(key); it != map.end()) {
+                step_answer(it->second);
+                map.erase(it);
+            }
             break;
         case STEP_ADD: map.emplace(key, step_value()); break;
         case STEP_CHANGE:

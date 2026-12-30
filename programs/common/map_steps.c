@@ -2,7 +2,8 @@
 //   (none)  every operation, with keys that are there and keys that are not
 //   run     every operation of the 1,050 frames of the workload, with the lists of the
 //           reference program, and what that finds, lookup by lookup
-//   full    one key more than the room that the program asks for
+//   full    one key more than the room that the program asks for, and if the map takes it
+//           100,000 more, so that it must grow
 //   hash    the hash value for keys of workloads/maps_hash.txt and many others
 #define REFERENCE_LIBRARY
 #include "../../reference/maps.c"
@@ -13,7 +14,7 @@ static int64_t item_count;
 static void reference_value(uint64_t v) { (void)v; }
 int64_t bench_bias(void) { return 0; }
 
-enum { SPECIAL = 8, KEYS = 2 * COUNT + SPECIAL, RANDOM = 500000, STEPS = 3000000 };
+enum { SPECIAL = 8, KEYS = 2 * COUNT + SPECIAL, RANDOM = 500000, STEPS = 5000000 };
 static const int32_t special[SPECIAL] = {1, 2, -1, -2, INT32_MAX, INT32_MIN, 65536, 1 << 30};
 
 struct Step {
@@ -31,7 +32,7 @@ static int32_t in_count;
 static int64_t next_value = 1000;
 static int64_t answers;
 static uint64_t sum;
-static int64_t room_first, room_least, room_most; // of STEP_ROOM
+static int64_t rooms, room_first, room_least, room_most, places_free; // of STEP_ROOM and STEP_FREE
 
 static inline void put_item(int64_t v) { items[item_count++] = v; }
 static uint64_t mixed(int64_t v) {
@@ -52,7 +53,7 @@ static void add(int32_t i) {
     new_step(STEP_ADD, keys[i], held[i], 0, 0);
 }
 static void take(int32_t i) {
-    new_step(STEP_REMOVE, keys[i], 0, has[i], held[i]);
+    new_step(has[i] ? STEP_REMOVE : STEP_REMOVE_MISSING, keys[i], 0, has[i], held[i]);
     if (!has[i]) return;
     has[i] = 0;
     int32_t last = in[--in_count];
@@ -61,7 +62,7 @@ static void take(int32_t i) {
 }
 static void replace(int32_t i) {
     next_value += 7;
-    new_step(STEP_REPLACE, keys[i], next_value, has[i], held[i]);
+    new_step(has[i] ? STEP_REPLACE : STEP_REPLACE_MISSING, keys[i], next_value, has[i], held[i]);
     if (has[i]) held[i] = next_value;
 }
 static void change(int64_t by) {
@@ -86,6 +87,7 @@ static void operations(void) {
     for (int32_t i = 0; i < COUNT; i += 2) take(i);
     find_all();
     for (int32_t i = 0; i < KEYS; i += 2) take(i);
+    find_all();
     for (int32_t i = 1; i < KEYS; i += 3) replace(i);
     find_all();
     change(1);
@@ -111,10 +113,16 @@ static void operations(void) {
         else if (what < 6) take(i);
         else if (what < 7) replace(i);
         else find(i);
-        if (n % 100000 == 0) change(n % 7 - 3);
+        if (n % 100000 == 0) change(n % 7 - 3), find_all();
     }
     find_all();
     change(2);
+    find_all(); // the sum of a change does not say which key has which value
+}
+
+static void room(void) {
+    new_step(STEP_ROOM, 0, 0, -1, 0);
+    new_step(STEP_FREE, 0, 0, -1, 0);
 }
 
 // One frame of the workload, from the lists and the values of the reference program.
@@ -142,7 +150,7 @@ static void frame_of_run(int64_t number) {
     for (int64_t i = 0; i < COUNT; i++) all += mixed(value[i]);
     new_step(STEP_CHANGE, 0, delta, COUNT, 0);
     steps[count - 1].answer = (int64_t)all;
-    new_step(STEP_ROOM, 0, 0, -1, 0);
+    room();
 }
 
 static void hashes(void) {
@@ -186,23 +194,33 @@ static int more(void) {
     }
     int64_t p = part++;
     if (is("run")) {
-        if (p > FRAMES) return 0;
+        if (p > FRAMES + 1) return 0;
+        if (p > FRAMES) { // the last state, key by key
+            for (int64_t i = 0; i < COUNT; i++) new_step(STEP_FIND, keys[i], 0, 1, value[i]);
+            return 1;
+        }
         if (p > 0) return frame_of_run(p - 1), 1;
         setup();
         (void)state; // the last state is compared by run_check.c
+        new_step(STEP_ROOM, 0, 0, -1, 0); // before the first key
         for (int64_t i = 0; i < COUNT; i++) new_step(STEP_ADD, keys[i], value[i], 0, 0);
-        new_step(STEP_ROOM, 0, 0, -1, 0);
+        room();
         return 1;
     }
     if (is("full")) {
         if (p == 0) {
+            new_step(STEP_ROOM, 0, 0, -1, 0);
             for (int32_t i = 0; i < COUNT; i++) add(i);
         } else if (p == 1) {
             printf("full\n");
             fflush(stdout);
             in_count = 0; // room in this list
-            add(COUNT);
+            for (int32_t i = COUNT; i < 2 * COUNT; i++) {
+                add(i);
+                if (i == COUNT) find_all();
+            }
             find_all();
+            new_step(STEP_ROOM, 0, 0, -1, 0);
         }
         return p < 2;
     }
@@ -214,7 +232,7 @@ static int more(void) {
 }
 
 static void fail(const char *what) {
-    static const char *const names[] = {"end", "find", "replace", "remove", "add", "change", "room", "hash"};
+    static const char *const names[] = {"end", "find", "replace", "remove", "add", "change", "room", "hash", "free", "replace missing", "remove missing"};
     printf("step %" PRId64 " (%s, key %d): %s\n", done + now, names[steps[now].what], steps[now].key, what);
     fflush(stdout);
     _Exit(1);
@@ -224,6 +242,11 @@ int32_t step_next(void) {
     if (steps) {
         struct Step s = steps[now];
         if (s.what == STEP_ROOM) {
+            // A map that says how large it is must say it each time.
+            if (answers > 1) fail("more than one answer");
+            if (done + now > 0 && (answers == 1) != (room_first != 0)) fail("only sometimes an answer");
+            rooms += answers;
+        } else if (s.what == STEP_FREE) {
             if (answers > 1) fail("more than one answer");
         } else {
             if (answers < s.answers) fail("answers are missing");
@@ -236,7 +259,8 @@ int32_t step_next(void) {
     sum = 0;
     if (now == count && !more()) {
         printf("same: %" PRId64 " steps", done);
-        if (room_first) printf(", room %" PRId64 ", in the frames from %" PRId64 " to %" PRId64, room_first, room_least, room_most);
+        if (rooms) printf(", room %" PRId64 " before the first key, then %" PRId64 " times from %" PRId64 " to %" PRId64, room_first, rooms - 1, room_least, room_most);
+        if (places_free) printf(", %" PRId64 " places always free", places_free);
         printf("\n");
         if (fflush(stdout) || ferror(stdout)) exit(1);
         return STEP_END;
@@ -248,8 +272,15 @@ int64_t step_value(void) { return steps[now].value; }
 void step_answer(int64_t v) {
     answers++;
     sum += mixed(v);
+    if (steps[now].what == STEP_FREE) {
+        if (places_free && places_free != v) fail("another number of free places");
+        places_free = v;
+    }
     if (steps[now].what != STEP_ROOM) return;
-    if (!room_first) room_first = room_least = room_most = v;
-    if (v < room_least) room_least = v;
+    if (!room_first) {
+        room_first = v;
+        return;
+    }
+    if (!room_least || v < room_least) room_least = v;
     if (v > room_most) room_most = v;
 }

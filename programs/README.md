@@ -52,9 +52,10 @@ is the measured one. `test.sh` also tests that
   handle finds or removes a removed object, also after its place was given away, and
   a full pool stops with a message;
 - a map finds, replaces, removes, adds and changes exactly what is there: first in
-  about 2 million steps with keys that are there and keys that are not
-  (`common/map_steps.c`), then in all operations of the 1,050 frames, lookup by lookup.
-  With one key more than the room asked for it grows, or stops with a message;
+  4,066,806 steps with keys that are there and keys that are not
+  (`common/map_steps.c`), then in all operations of the 1,050 frames, lookup by lookup,
+  and at the end key by key. With one key more than the room asked for it stops with a
+  message, or it takes that key and 99,999 others, grows and keeps all;
 - in the second table of `maps` each map gets the hash values of the page. Chidoli's
   function is taken from the C code that the compiler makes;
 - the whole executable, also what no frame reaches, contains no instruction that
@@ -129,10 +130,27 @@ First table, `maps`: the map of each standard library with its usual hash functi
 | C++ | `std::unordered_map` | `std::hash`: the key itself with both libraries | 107,897 (libstdc++), 100,003 (libc++) |
 | Rust | `std::collections::HashMap` | `RandomState`: SipHash with a random number for each run | 131,072 |
 | Zig | `std.AutoHashMapUnmanaged` | Wyhash | 131,072 |
-| Odin | `map[i32]i64` | its own, with a number from the address of the map | 262,144 |
+| Odin | `map[i32]i64` | its own, with a number from the address of the map | 131,072; it doubles them while it gets its first keys |
 
-C has no map in its library and no row. No map grows or changes its number of places in
-the 1,050 frames; the test compares the numbers, but for Chidoli, which does not say it.
+C has no map in its library and no row. The map of Odin keeps a quarter of its places free, so
+the 131,072 that it takes when asked are too few for 100,000 keys. It grows once before
+the first frame, outside the measured time, and the frames use 262,144 places. No other
+map grows, and none changes its number of places in the frames; the test compares the
+numbers each time, but for Chidoli, which does not say it. Rust says only how many keys fit without growing.
+
+What the documentation says about keys that an attacker chooses, so that many get the
+same place:
+
+| Language | Version | |
+| --- | --- | --- |
+| Chidoli | v0.4.0 | nothing; the function is fixed and simple, so such keys are easy to find |
+| C++ | libstdc++ 15.2 | the standard lets a function mix in a secret number against this; this library gives the key itself for integers |
+| Rust | 1.101.0 (`hashbrown` 0.17.1) | the function is chosen to resist such attacks and starts with a random number; now it is SipHash 1-3, which may change |
+| Zig | 0.17.1 | nothing found in `hash_map.zig` and `hash/wyhash.zig` |
+| Odin | dev-2026-12a | nothing found in `dynamic_map_internal.odin`; a comment there says that the number from the address goes in after the key is mixed |
+
+The names of files and functions on this page are those of these versions; libc++ is
+that of the Mac, see `versions.txt` of a build.
 
 Second table, `maps_same_hash`: the same function everywhere. Chidoli's program is the one of the
 first table and is not built again.
@@ -150,12 +168,18 @@ first table and is not built again.
 The maps by hand are made after Chidoli's: keys and values in rows, and a table of twice
 as many places or more with the numbers of the rows. The one of Odin keeps the checks of indices that the
 language makes, also inside the map; in C the numbers inside it need none, since the
-mask keeps every place in the table and the table holds only numbers of rows.
+mask keeps every place in the table and the table holds only numbers of rows. Inside
+all three, distances between places wrap on purpose, as the page of the workload says.
 
 The documentation of the map of Zig advises to call `rehash` now and then when keys are
-often removed and added, since removed ones leave traces. Here the same keys come back,
-and counting showed no growth: 31,072 places stay free, and a lookup looks at 4.0
-places (4.1 with the usual function) in the first frame and in the last. So it is not called.
+often removed and added, since removed ones leave traces. Here they do not pile up: the
+test counts after the first keys and after each frame, and always 31,072 of the 131,072
+places have neither a key nor a trace, which are all that the 100,000 keys leave. So it
+is not called.
+
+Zig also has `putAssumeCapacity`, which adds a key without asking whether there is
+room. It is not used: the page lets every map grow, the maps of C++ and Rust ask as well,
+and without checks it would write past the room instead of growing.
 
 | Language | Integer overflow | Bounds | Missing keys |
 | --- | --- | --- | --- |

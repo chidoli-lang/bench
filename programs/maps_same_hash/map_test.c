@@ -5,17 +5,19 @@ int main(void) {
     struct Table map = table_new(100000);
     for (int32_t what; (what = step_next()) != STEP_END;) {
         int32_t key = step_key();
-        int64_t *value = what <= STEP_REPLACE ? table_find(&map, key) : NULL, removed;
+        int64_t *value, removed;
         switch (what) {
         case STEP_FIND:
-            if (value) step_answer(*value);
+            if ((value = table_find(&map, key))) step_answer(*value);
             break;
         case STEP_REPLACE:
-            if (!value) break;
+        case STEP_REPLACE_MISSING:
+            if (!(value = table_find(&map, key))) break;
             step_answer(*value);
             *value = step_value();
             break;
         case STEP_REMOVE:
+        case STEP_REMOVE_MISSING:
             if (table_remove(&map, key, &removed)) step_answer(removed);
             break;
         case STEP_ADD: table_put(&map, key, step_value()); break;
