@@ -19,6 +19,8 @@
 # those with the same hash function. Chidoli's is the same in both and is built once.
 # guarantees is no workload: its programs call the functions of the others with forbidden
 # values, see programs/guarantees.txt. Each has one executable, linked with guarantee.c.
+# instructions is none either: programs/instructions.sh reads the machine code of its programs.
+# It is also linked with guarantee.c. instructions_base has the options of the oldest processors.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
 # one build, which stands in both classes.
 # The compilers: CLANG, CLANGXX, GCC, GXX, RUSTC, ZIG, ODIN, CHIDOLI; all are needed. Without one,
@@ -27,7 +29,7 @@
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
 S=programs/$W
-case $W in orders_64 | orders_4096) S=programs/orders CAPACITY=${W#orders_} ;; *) CAPACITY="" ;; esac
+case $W in orders_64 | orders_4096) S=programs/orders CAPACITY=${W#orders_} ;; instructions_base) S=programs/instructions CAPACITY="" ;; *) CAPACITY="" ;; esac
 O=out/programs/$W
 C=programs/common
 PROGRAMS=${PROGRAMS:-c cpp rust zig odin chidoli}
@@ -45,6 +47,12 @@ Darwin/arm64)
     BACK_ENDS=clang
     ;;
 *) echo "no options for this machine" >&2; exit 1 ;;
+esac
+# The same without the instructions of rule 7, to show that programs/instructions.sh sees it.
+case $W/$(uname -s) in
+instructions_base/Linux) CPU=-march=x86-64 RUST_CPU=x86-64 ZIG_CPU=x86_64 ODIN_CPU=x86-64 ;;
+# With -march=armv8-a Clang still takes the instructions of apple-m1.
+instructions_base/Darwin) CPU=-mcpu=generic RUST_CPU=generic ZIG_CPU=generic ODIN_CPU=generic ;;
 esac
 case " $PROGRAMS " in *" cpp "*)
     # Clang can find another GCC than $GXX, and with it another library.
@@ -97,13 +105,15 @@ part() { # name, source, more arguments
     run "$CLANG" -std=c17 -O2 -ffp-contract=off $CPU -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
 }
 [ "$W" = sprites ] && draw=yes || draw=""
+ALONE="" # whether the program is linked once, with guarantee.c
+case $W in guarantees | instructions*) ALONE=yes ;; esac
 third="" # whether there is an OBJECT_C
 case $W in sprites | orders_*) third=yes ;; esac
 R=${W%_same_hash}
 [ -z "$CAPACITY" ] || R=orders
 echo "typedef int nothing;" >"$P/none.c"
 part guarantee $C/guarantee.c && part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c || exit 1
-[ "$W" = guarantees ] || part check $C/run_check.c ${draw:+-DDRAWS} ${CAPACITY:+-DCAPACITY=$CAPACITY} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$R.c\"" || exit 1
+[ "$ALONE" ] || part check $C/run_check.c ${draw:+-DDRAWS} ${CAPACITY:+-DCAPACITY=$CAPACITY} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$R.c\"" || exit 1
 
 if [ "$draw" ]; then
     part third shared/sprites_draw.c || exit 1
@@ -165,7 +175,7 @@ make() {
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; orders_*) SOURCES="main book_test" ;; *) SOURCES=main ;; esac
 [ -z "${ONLY:-}" ] || SOURCES=main
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) [ "$W" = guarantees ] && KINDS=guarantee || KINDS=${ONLY:-measure check bias} ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) [ "$ALONE" ] && KINDS=guarantee || KINDS=${ONLY:-measure check bias} ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"

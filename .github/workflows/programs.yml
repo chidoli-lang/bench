@@ -95,5 +95,9 @@ jobs:
         env:
           WORKLOADS: ${{ matrix.workloads }}
         if: startsWith(matrix.workloads, 'faults') && runner.os == 'Linux'
+      # Which instructions the compilers use (rule 7), in one of the jobs.
+      - run: |
+          programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
+        if: startsWith(matrix.workloads, 'sprites')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always() && !startsWith(matrix.workloads, 'faults')

@@ -403,5 +403,32 @@ function that does a frame, the options and the number of particles. That page
 says for each input which other way to compute changes its result: joined or rearranged operations, a
 wider type, other rounding, very small numbers that become 0, or another comparison. The other workloads compute with integers only.
 
-**Not done yet:** the program that shows which instructions each compiler uses. It comes before the
-programs are reviewed.
+## Which instructions the compilers use
+
+`programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh`
+builds a small program, the same in each language, with the options of the measured ones, and reads
+its machine code. It prints this table and every option. This is Linux with Clang 21.1.8 and GCC
+15.2.0, Rust 1.101.0, Zig 0.17.1, Odin dev-2026-12a and Chidoli v0.4.0; both classes are alike:
+
+| Program | knows the processor | a loop over `f32` | a loop over `u32` | the type with eight `f32` |
+| --- | --- | --- | --- | --- |
+| C, C++, Clang and GCC | yes | yes | yes | yes |
+| Rust | yes | yes | yes | yes |
+| Odin | yes | yes | yes | yes |
+| Zig | yes | **no** | **no** | yes |
+| Chidoli, Clang | yes | yes | yes | **no** |
+| Chidoli, GCC | yes | yes | **no** | **no** |
+
+"Yes" under "knows the processor" means that the program has two instructions that are new in
+`x86-64-v3` and that need no SIMD. In the other columns it means that the work is done with the
+registers of 256 bits. A "no" there is a result and not an error of the option:
+
+- Zig 0.16 and 0.17 do not turn a loop into SIMD instructions, on purpose, because of an error in LLVM:
+  [the notes of 0.17](https://ziglang.org/download/0.17.0/release-notes.html) say so and expect it back
+  in 0.18. They name no option for it. `@Vector` is not concerned.
+- Chidoli v0.4.0 does the work of an `f32x8` with two registers of 128 bits.
+- GCC turns the first loop of Chidoli into SIMD instructions and not the second.
+
+The results page repeats this table. The same program without the option has none of these instructions,
+so the test can fail. On the Mac the registers have 128 bits, and an instruction that came with `apple-m1`
+shows whether the compiler knows the processor.
