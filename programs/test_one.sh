@@ -46,6 +46,9 @@ if [ $# = 5 ]; then
     exit $bad
 fi
 
+# Rule 8 of METHOD.md: no times are kept, however this ends.
+trap ': >"$T/$n.out"' EXIT
+trap 'exit 1' HUP INT TERM
 start=$(date +%s)
 # The output of a program that then ended with an error says nothing.
 if programs/limited.sh "$O/$n" >"$T/$n.out"; then
@@ -53,7 +56,7 @@ if programs/limited.sh "$O/$n" >"$T/$n.out"; then
 else
     fail "status $?"
 fi
-: >"$T/$n.out" # rule 8 of METHOD.md: no times are kept
+: >"$T/$n.out"
 
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || different $? after each frame
 case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac

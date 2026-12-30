@@ -435,7 +435,8 @@ names them.
 The programs of all languages were written with the help of one AI. The first
 measurement does not wait for proposals from outside: few people know this
 repository, so a period in which nobody answers would only look like a check.
-Each program is reviewed instead, before any figure of it is seen.
+Each program is reviewed instead, before those who work on the comparison see
+any figure of it.
 
 **The reviewer** is an AI of another maker than the one that helped to write the
 programs. **The question** is the same for every language and workload: would an
@@ -443,6 +444,14 @@ experienced user of this language write the program so, and is there a usual way
 that is faster and keeps the rules of this page? The reviewer gets the
 description of the workload, this page, the program with its options, and links
 to the official documentation of the language, Chidoli's too.
+
+**The same conditions:** before the first review, one model with its version and
+settings, the text of the question, the tools it may use and the rule for
+choosing the documentation are published. They hold for every language in both
+rounds. A review covers all that the language has for the workload: both maps,
+both sizes of the book, both classes, and the variants for each compiler and
+processor. The published answer begins with the list of files and options that it
+covers.
 
 **The steps** are the same for all languages at the same time:
 
@@ -463,13 +472,20 @@ to the official documentation of the language, Chidoli's too.
    later that makes a result wrong is repaired under a new tag, with its reason,
    and all programs are measured again.
 
-**No figures before the freeze.** Until step 5 nobody collects or looks at a
-figure listed under "What is measured" for one of these programs. A proposal is
-accepted because it is the usual way or repairs an error, never because of a
-figure. The tests run the programs with their clock, but only check that the
-times are numbers that fit the length of the run, and delete them. The limits
-come from the control program and other programs made for it; none of them holds
-the task of a workload. The programs of rule 7 show instructions, not times.
+From step 1 on, the descriptions, the options, the limits, the versions and the
+measuring scripts stay as they are. If one of them has to change, the reason is
+published and step 1 begins again for all languages.
+
+**No figures before the freeze.** Until step 5 nobody who works on the
+comparison collects or looks at a performance figure of one of these programs,
+of a variant or of a part of its workload, profiles included. The reviewer does
+not either. If it happens by accident, the page of the results says so. A
+proposal is accepted because it is the usual way or repairs an error, never
+because of a figure. The tests run the programs with their clock, but only check
+that the times are numbers that fit the length of the run, and delete them. The
+limits and the test of the machine come from the control program and other
+programs made for it; none of them holds the task of a workload. The programs of
+rule 7 show instructions, not times.
 
 **What is published:** for each review the maker, the name and the version of
 the model, its settings, the commit, all that it was given and its whole answer;
