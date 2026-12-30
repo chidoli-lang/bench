@@ -62,6 +62,52 @@ values after the frame.
 orders that must be open. For each of them in that order `number`, `price`,
 `amount`. The program also makes sure that it has no other.
 
+**What a message can hold.** Numbers of orders, prices and amounts are from 1 to
+2^63 - 1, the amount of an `ADD` at most 10^17, so that every answer fits in an
+`i64`. A program must do the right thing for every message in these limits, not
+only for those of the generator.
+
+**Any list of messages** can be given to the reference program, and it tells the
+state after each one. This is what the test of METHOD.md, rule 3, compares with.
+A list is a text with one message in a line, and the parts of a basket in their
+order; lines that begin with `#` are skipped:
+
+    ADD number price amount
+    FILL number amount
+    CANCEL number
+    BASKET parts number amount number amount ...
+
+| Argument of `orders_64` and `orders_4096` | Output |
+| --- | --- |
+| `replay LIST` | a line for each message: its place in the list from 1, the answer, `accepted`, `cash`, `traded`, the number of open orders, how many more fit, and a digest |
+| `states LIST A B` | the complete state after each of the messages `A` to `B`, 8 bytes per value, lowest byte first: the answer, the five numbers above, then `number`, `price` and `amount` of each open order, by rising number |
+| `right LIST` | the list without the wrong messages |
+| `messages SEED N` | the messages that the generator makes for a seed in `N` frames, as a list |
+
+The digest begins anew for each message and is made as in the [common
+part](README.md), from the same values as in `states` but without the answer. So
+the state after every message of a long list can be compared by it, and `states`
+shows all orders where a digest differs, or for a complete comparison
+everywhere. A program under test prints the same. The order in which it lists
+its orders and its handles are not in there; the test compares those with its
+own before the message.
+
+`reference/check.sh` makes these lists and replays them:
+
+| List | What is in it |
+| --- | --- |
+| `limits` | right messages at each limit, `cash` of exactly 2^63 - 1 among them, and wrong ones just beyond |
+| `cases` | with an empty, a half full and a full book: every kind of wrong message, and baskets of 2 to 8 parts that fail at every part, for every reason, after parts that took something from other orders, used other orders up, or took from the same order. After each the book is filled until one order more is refused, and emptied again. Before each stands the expected reason. |
+| `seed` | 50,000 messages of the generator for each of the seeds 1 and 2 |
+
+In an empty book only the first part of a basket can fail, and only since its
+order is not there, so that is the only case of a basket there.
+[orders_lists.txt](orders_lists.txt) gives for each size and list the number of
+messages, how many are wrong, and `cksum` of the list and of the output of
+`replay`. The script also makes sure that each reason is the expected one, that
+no wrong message changes the state, and that without the wrong messages all
+others have the same answers and states.
+
 **What the messages are like.** In the measured frames about one in five is
 wrong: most often an order that is not there, and about equally often a number
 that is there already, a product that does not fit, a sum with `cash` that does

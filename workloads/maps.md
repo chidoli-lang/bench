@@ -74,8 +74,40 @@ How many different places the 100,000 keys get, beside random numbers:
 
 The first two pairs are what the table above gives; the last two show why it
 matters. With the remainder by 107,897, a prime number, it is 65,243 places, and
-65,109 with random numbers. Before a program is measured, the same count is made
-with the number of places that its own map has, and published.
+65,109 with random numbers.
+
+**Marks.** Many maps keep a few more bits of each hash value, often the highest
+7 of 64, and compare a key only if they are the same. Good places are not enough
+there: if the mark depends on the place, keys that meet have the same mark, and
+the map compares many keys in vain. So three rates are counted, each as how
+often two marks are the same, in hundredths of 1 in 128, which is what random
+marks give (100):
+
+- *place*: two keys of the map with the same place;
+- *missing*: a key that is not in the map, and one in the map with its place;
+- *false*: all marks that do not belong to the key and that the lookups of a
+  frame look at, in a table that reads 16 marks at once.
+
+| 2^17 places, lowest bits, mark from the highest 7 | Rarest and commonest mark | Place | Missing | False |
+| --- | --- | --- | --- | --- |
+| random numbers, 20 times: least, median, most | 710, 716, 724 and 838, 852, 883 | 92, 100, 109 | 85, 103, 111 | 97, 100, 102 |
+| `r * (2^32 + 1)` | 693 and 845 | 107 | 107 | 100 |
+| `h * 2^32 + r`, **not used** | 719 and 851 | 12,800 | 12,800 | 1,227 |
+
+The last row shows why the marks alone say little: they are spread as well as
+random ones, and still two keys that meet always have the same. All numbers,
+also for 2^18 places, are in [maps_hash_quality.txt](maps_hash_quality.txt),
+which `reference/maps_hash_quality.c` prints. The form for the highest bits has
+no mark there; a map that has one and takes the highest bits as the place is
+counted before it gets a form.
+
+**Before a program of the second table is measured**, all of this is counted
+with the number of places, the bits and the size of the groups of its own map,
+and published. The form is good enough if it uses at least 99% of the places
+that random numbers use (median of 20), and if none of the three rates is more
+than 1.25 times that of random numbers. Otherwise the map gets another form,
+which is written here, or no row. Like the other limits of METHOD.md, these two
+are settled before the review begins.
 
 **Test.** The checksum does not depend on the hash function, so each program of
 the second table is tested alone: the function that it gives to its map, or the

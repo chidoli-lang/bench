@@ -2,6 +2,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+// For the correctness run only: built with -DSPRITES_RECORD, each call first
+// writes the list as it came to the file that the variable SPRITES_RECORD names:
+// the count in 8 bytes, then 20 bytes for each rectangle in the order of the
+// list. The measured object file has no such code.
+#ifdef SPRITES_RECORD
+#include <stdio.h>
+static void record(const struct Rect *rects, int64_t count) {
+    static FILE *file;
+    if (!file) {
+        const char *name = getenv("SPRITES_RECORD");
+        file = name ? fopen(name, "wb") : NULL;
+    }
+    _Static_assert(sizeof *rects == 20, "no padding");
+    if (!file || count < 0 || fwrite(&count, sizeof count, 1, file) != 1 ||
+        fwrite(rects, sizeof *rects, (size_t)count, file) != (size_t)count || fflush(file)) {
+        fputs("the list of rectangles cannot be recorded\n", stderr);
+        exit(1);
+    }
+}
+#endif
+
 struct Screen {
     int32_t width, height;
     uint32_t *pixels;
@@ -22,6 +43,9 @@ struct Screen *sprites_open(int32_t width, int32_t height) {
 }
 
 uint64_t sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count) {
+#ifdef SPRITES_RECORD
+    record(rects, count);
+#endif
     uint64_t sum = 0;
     for (int64_t i = 0; i < count; i++) {
         struct Rect r = rects[i];

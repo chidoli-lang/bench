@@ -60,6 +60,14 @@ rectangles. Without it nobody would notice a frame that is not drawn, since
 later ones hide it. The correctness run also compares the screen after every
 frame.
 
+**The list itself** is compared too, since two lists in a different order can
+give the same screen and the same sum. For this the unchanged program is linked
+with `shared/sprites_draw.c` built with `-DSPRITES_RECORD`. Then `sprites_draw`
+first writes the list as it came, before it draws, to the file that the variable
+`SPRITES_RECORD` names. `reference/compare_rects.sh PROGRAM` compares every
+field of every rectangle in order, for all 1,050 frames, and names the first
+difference. The object file for the measurement has no such code.
+
 **Last state:** for each sprite in order `x`, `y`, `vx`, `vy`, `timer`, `color`,
 then `sprites_hash` of the screen.
 

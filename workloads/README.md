@@ -80,11 +80,19 @@ Each program, for example `out/reference/spawn`, can also print more:
 | `trace` | the digest of the state after each frame; it begins anew for each |
 | `state N` | the state after `N` frames |
 | `results` | the results of all frames |
-| `items N` | single results of frame `N`. `maps`: for each lookup 1 if the key is there and 0 if not, then the value `v`. `orders`: each answer. `sprites`: each pixel of the screen after the frame, row by row. |
+| `items N` | single results of frame `N`. `maps`: for each lookup 1 if the key is there and 0 if not, then the value `v`. `orders`: each answer. `sprites`: `x`, `y`, `width`, `height` and `color` of each rectangle in the order of the list, as it is before drawing, then each pixel of the screen after the frame, row by row. |
 
 The last three write 8 bytes per value, lowest byte first. The correctness run
 of a program (METHOD.md) compares its state and its results after each frame
-with them, and each lookup, each answer and each pixel.
+with them, and each lookup, each answer, each rectangle and each pixel.
+
+    reference/check.sh       tests more, after build.sh
+
+It replays the lists of messages for the test of [`orders`](orders.md) and
+compares the recorded rectangles of [`sprites`](sprites.md). Both scripts run
+for every change of this repository, with GCC and Clang on Linux and with Clang
+on a Mac, and once more on Linux with a stop at undefined behavior and wrong use
+of memory.
 
 Each checksum was found by two programs written separately: the reference
 program and one in Chidoli, for `orders` one in a scripting language that checks

@@ -8,8 +8,9 @@
 //   <program> results    writes the results of all frames
 //   <program> items N    writes single results of the frame N: in maps for each
 //                        lookup 1 or 0 (found or not) and the value used, in
-//                        orders each answer, in sprites each pixel of the screen
-//                        after it; nothing in the others
+//                        orders each answer, in sprites each rectangle in the
+//                        order of the list (x, y, width, height, color) and
+//                        then each pixel; nothing in the others
 // What is written has 8 bytes per value, lowest byte first.
 #include "../shared/bias.h"
 #include <errno.h>
@@ -61,6 +62,9 @@ static inline void *zeros(size_t count, size_t size) {
 static void setup(void);
 static void frame(int64_t number); // does one frame and puts its results
 static void state(void);           // puts the state
+#ifdef EXTRA_MODES
+static int extra(int argc, char **argv); // -1 if the arguments are not for it
+#endif
 
 static int64_t number_of(const char *s, int64_t max) {
     char *end;
@@ -75,6 +79,10 @@ static int64_t number_of(const char *s, int64_t max) {
 
 int main(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
+#ifdef EXTRA_MODES
+    int status = extra(argc, argv);
+    if (status >= 0) return status || fflush(stdout) || ferror(stdout) ? 1 : 0;
+#endif
     int trace = argc == 2 && strcmp(what, "trace") == 0;
     int results = argc == 2 && strcmp(what, "results") == 0;
     int want_state = argc == 3 && strcmp(what, "state") == 0;

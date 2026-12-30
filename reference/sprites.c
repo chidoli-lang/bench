@@ -64,6 +64,15 @@ static void frame(int64_t number) {
         }
         rects[i] = (struct Rect){s->x, s->y, 1, 1, s->color};
     }
+    if (items) {
+        for (int64_t i = 0; i < COUNT; i++) {
+            put_item(rects[i].x);
+            put_item(rects[i].y);
+            put_item(rects[i].width);
+            put_item(rects[i].height);
+            put_item(rects[i].color);
+        }
+    }
     put_u64(sprites_draw(screen, rects, COUNT));
     if (items) {
         static uint32_t pixels[WIDTH * TILE * HEIGHT * TILE];

@@ -341,7 +341,10 @@ with the options of each class, and
 - compares every answer and every state with those of a simple program written
   only for this test, which copies everything and makes no use of the measured
   programs. Handles are compared with it by what they find, since each program
-  numbers its places in its own way.
+  numbers its places in its own way. This program is `reference/orders.c`; it
+  takes any list of messages and gives the complete state after each one. The
+  lists with every kind of wrong message come with it
+  ([`orders`](workloads/orders.md)).
 
 The test itself is tested in each program, with errors put in on purpose: a step
 of the undoing left out, where there is one; a change written before the check;
@@ -361,8 +364,10 @@ The page says that this workload compares maps, not one algorithm. The rules:
   its library, so it has no row here.
 - **Second table: the same hash function**, which is the one built into
   Chidoli's map for these keys, given in the description of the workload with
-  test values and with the form for maps that use other bits of it. A map
-  qualifies if this is its own function or if it takes one from outside. A
+  test values and with the form for maps that use other bits of it. How evenly
+  it spreads the keys over the places, and how often the marks that a map keeps
+  beside its keys are the same by chance, is counted for each map and published.
+  A map qualifies if this is its own function or if it takes one from outside. A
   language whose map does neither (Odin), or that has none (C), gets a map
   written by hand after the one of Chidoli, and the row says so. The page also
   says that the function was chosen because Chidoli's map takes no other.
