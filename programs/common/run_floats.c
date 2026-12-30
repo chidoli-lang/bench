@@ -54,6 +54,7 @@ static void shuffle(int64_t *list, int64_t n, int64_t *rng) {
 static void read_inputs(void) {
     FILE *f = fopen("workloads/floats.txt", "r");
     char kind[40], line[1000];
+    int64_t end[2] = {-1, -1};
     if (!f) fail("no workloads/floats.txt");
     while (fscanf(f, "%39s", kind) == 1) {
         if (kind[0] == '#') {
@@ -67,11 +68,13 @@ static void read_inputs(void) {
             for (int i = 0; i < PAIRS; i++) {
                 if (fscanf(f, "%" SCNx32 " %" SCNx32, &s->terms[i][0], &s->terms[i][1]) != 2) fail("a wrong line of a sum");
             }
+        } else if (!strcmp(kind, "end")) {
+            if (fscanf(f, "%" SCNd64 " %" SCNd64, &end[0], &end[1]) != 2 || fscanf(f, "%39s", kind) != EOF) fail("a wrong end");
         } else {
             fail("a wrong line");
         }
     }
-    fclose(f);
+    if (ferror(f) || fclose(f) || end[0] != particle_count || end[1] != sum_count) fail("inputs are missing");
     // See the end of reference/floats.c.
     if (particle_count % 2 == 0 || particle_count % 3 == 0 || sum_count == 0) fail("another number of inputs");
 }

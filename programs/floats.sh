@@ -115,9 +115,9 @@ particles_lanes)
     ;;
 spawn)
     wrong no_sum 'a value at a wrong place' 's/bench_put_f64(results\[at(r, FRAMES)\].pos);/bench_put_i64(0);/' & pids="$pids $!"
-    wrong apart 'the sum of 0 \(sum_mixed_[12]\)' 's/removed.pos += (double)(e.x + e.y);/removed.pos += (double)e.x + (double)e.y;/' & pids="$pids $!"
-    wrong turned 'the sum of 0 \(sum_mixed_[12]\)' 's/int64_t i = order\[at(add(offset, k) % COUNT, COUNT)\];/int64_t i = order[at(add(offset, BATCH - 1 - k) % COUNT, COUNT)];/' & pids="$pids $!"
-    wrong small 'the sum of 0 \(sum_small\)' 's/removed.pos += (double)(e.x + e.y);/float s = e.x + e.y; removed.pos += __builtin_fabsf(s) < 0x1p-126f ? 0 : (double)s;/' & pids="$pids $!"
+    wrong apart 'the sum of 0 \(sum_mixed_[0-9]+\)' 's/removed.pos += (double)(e.x + e.y);/removed.pos += (double)e.x + (double)e.y;/' & pids="$pids $!"
+    wrong turned 'the sum of 0 \(sum_mixed_[0-9]+\)' 's/int64_t i = order\[at(add(offset, k) % COUNT, COUNT)\];/int64_t i = order[at(add(offset, BATCH - 1 - k) % COUNT, COUNT)];/' & pids="$pids $!"
+    wrong small 'the sum of 0 \(sum_small_[a-z]+\)' 's/removed.pos += (double)(e.x + e.y);/float s = e.x + e.y; removed.pos += __builtin_fabsf(s) < 0x1p-126f ? 0 : (double)s;/' & pids="$pids $!"
     wrong joined 'x of [0-9]+ \(move_[a-z_]+\)' 's/e->x += e->vx \* DT;/e->x = __builtin_fmaf(e->vx, DT, e->x);/' & pids="$pids $!"
     ;;
 esac

@@ -90,7 +90,7 @@ static float move(int way, float x, float v) {
 // (dx * dx) + (dy * dy) < r * r, with dx = x - post.x and dy = y - post.y
 struct Post { float x, y, r; };
 static const struct Post posts[2] = {{4, 2, 3}, {12, 6, 4}};
-enum { JOINED_FIRST = 1, JOINED_SECOND, WIDE_ALL, WIDE_SQUARES, MOVED_SECOND, MOVED_FIRST, OPENED_X, OPENED_Y, OPENED_BOTH, OR_EQUAL };
+enum { JOINED_FIRST = 1, JOINED_SECOND, WIDE_ALL, WIDE_SQUARES, MOVED_SECOND, MOVED_FIRST, OPENED_X, OPENED_Y, OPENED_BOTH, OR_EQUAL, WIDE_X, WIDE_Y, AWAY_X, AWAY_Y };
 // x * x - 2 * x * p + p * p
 static float opened(float x, float p) {
     F a = x, b = p, s = a * a, t = 2 * b;
@@ -114,6 +114,10 @@ static bool touches(int way, struct Post p, float x, float y) {
     case WIDE_SQUARES: wx = dx, wy = dy; return wx * wx + wy * wy < rr;
     case MOVED_SECOND: t = rr - t; return s < t;
     case MOVED_FIRST: s = rr - s; return t < s;
+    case WIDE_X: wx = wx - p.x, wx = wx * wx, s = (float)wx, sum = s + t; return sum < rr;
+    case WIDE_Y: wy = wy - p.y, wy = wy * wy, t = (float)wy, sum = s + t; return sum < rr;
+    case AWAY_X: s = away((double)dx * (double)dx), sum = s + t; return sum < rr;
+    case AWAY_Y: t = away((double)dy * (double)dy), sum = s + t; return sum < rr;
     case OPENED_X: s = opened(x, p.x), sum = s + t; return sum < rr;
     case OPENED_Y: t = opened(y, p.y), sum = s + t; return sum < rr;
     case OPENED_BOTH: s = opened(x, p.x), t = opened(y, p.y), sum = s + t; return sum < rr;
@@ -149,15 +153,25 @@ static void find_move(const char *name, int way) {
 // A particle that does not move, at the edge of one post and not at the other. Its velocity
 // is +0 and becomes -0 if it touches.
 static void find_touch(const char *name, int way) {
+    // Only the square of a number with about 13 bits lies in the middle of two f32.
+    bool short_numbers = way == AWAY_X || way == AWAY_Y;
+    int found = 0;
     for (int p = 0; p < 2; p++) {
-        int found = 0;
         for (int want = 0; want < 2; want++) {
-            for (int tries = 0; tries < 300000; tries++) {
-                double r = posts[p].r, dy = (double)number(-6, 1);
-                if (dy * dy >= r * r) continue;
-                double dx = sqrt(r * r - dy * dy);
-                float y = (float)(posts[p].y + dy), x = (float)(posts[p].x + (next() % 2 ? dx : -dx));
-                for (int64_t n = (int64_t)(next() % 5) - 2; n != 0; n += n < 0 ? 1 : -1) x = nextafterf(x, n < 0 ? -100 : 100);
+            for (int tries = 0; tries < (short_numbers ? 3000000 : 300000); tries++) {
+                // One coordinate is taken, the other then lies at the edge or beside it.
+                bool y_first = way != AWAY_X;
+                double r = posts[p].r, first = (double)number(-6, 1);
+                if (short_numbers) first = nearbyint(first * 0x1p11) * 0x1p-11;
+                float x, y, a = (float)((y_first ? posts[p].y : posts[p].x) + first), b;
+                // Near 0 an f32 has more bits than the difference can keep.
+                if (!short_numbers) a += (float)(next() % 1024) * 0x1p-24f;
+                first = (double)a - (double)(y_first ? posts[p].y : posts[p].x);
+                if (first * first >= r * r) continue;
+                double second = sqrt(r * r - first * first);
+                b = (float)((y_first ? posts[p].x : posts[p].y) + (next() % 2 ? second : -second));
+                for (int64_t n = (int64_t)(next() % 5) - 2; n != 0; n += n < 0 ? 1 : -1) b = nextafterf(b, n < 0 ? -100 : 100);
+                x = y_first ? b : a, y = y_first ? a : b;
                 if (way == OR_EQUAL) x = posts[p].x + posts[p].r, y = posts[p].y;
                 if (touches(RIGHT, posts[p], x, y) != want || touches(way, posts[p], x, y) == want || touches(RIGHT, posts[1 - p], x, y) || touches(way, posts[1 - p], x, y)) continue;
                 particle(name, x, y, 0, 0);
@@ -165,31 +179,47 @@ static void find_touch(const char *name, int way) {
                 break;
             }
         }
-        if (!found) fail("nothing found", name);
     }
+    // At one post a way can always give the right answer: x - 12 is exact near the second.
+    if (!found) fail("nothing found", name);
 }
 
-// A particle that comes to the edge of a post in this frame. Another order of the operations,
-// dx = (x - post.x) + (v * 0.016), gives another answer, although the new place is right.
-static bool early(struct Post p, float x, float y, float vx, float vy) {
-    F ax = x, ay = y, sx = vx, sy = vy, c = DT, dx = ax - p.x, dy = ay - p.y, rr = p.r * p.r;
-    sx = sx * c, sy = sy * c, dx = dx + sx, dy = dy + sy;
+// A particle that comes to the edge of a post in this frame. The new place that is stored is
+// right, but the comparison takes another one: dx = (x - post.x) + (v * 0.016), or a place
+// computed with joined operations or as an f64.
+enum { EARLY = 1, PLACE_JOINED, PLACE_WIDE };
+static float distance(int way, float x, float v, float p) {
+    F a = x, b = v, c = DT, d = a - p;
+    D wide = v;
+    if (way == EARLY) {
+        b = b * c;
+        return d + b;
+    }
+    if (way == PLACE_JOINED) {
+        a = fmaf(v, DT, x);
+        return a - p;
+    }
+    wide = wide * (double)DT, wide = wide + (double)x, wide = wide - (double)p;
+    return (float)wide;
+}
+static bool other_place(int way, struct Post p, float x, float y, float vx, float vy) {
+    F dx = distance(way, x, vx, p.x), dy = distance(way, y, vy, p.y), rr = p.r * p.r;
     dx = dx * dx, dy = dy * dy, dx = dx + dy;
     return dx < rr;
 }
-static void find_early(const char *name, bool along_x) {
+static void find_place(const char *name, int way, bool along_x) {
     for (int p = 0; p < 2; p++) {
         for (int want = 0; want < 2; want++) {
             for (int tries = 0;; tries++) {
                 if (tries == 10000000) fail("nothing found", name);
                 double r = posts[p].r, other = (double)number(-6, 0), edge = sqrt(r * r - other * other);
-                float v = number(-4, 4);
+                float v = number(-4, 10);
                 if (next() % 2) edge = -edge;
                 double dx = along_x ? edge : other, dy = along_x ? other : edge;
                 float vx = along_x ? v : 0, vy = along_x ? 0 : v;
                 float x = (float)(posts[p].x + dx - (double)vx * (double)DT), y = (float)(posts[p].y + dy - (double)vy * (double)DT);
                 float x2 = move(RIGHT, x, vx), y2 = move(RIGHT, y, vy);
-                if (touches(RIGHT, posts[p], x2, y2) != want || early(posts[p], x, y, vx, vy) == want || touches(RIGHT, posts[1 - p], x2, y2) || early(posts[1 - p], x, y, vx, vy)) continue;
+                if (touches(RIGHT, posts[p], x2, y2) != want || other_place(way, posts[p], x, y, vx, vy) == want || touches(RIGHT, posts[1 - p], x2, y2) || other_place(way, posts[1 - p], x, y, vx, vy)) continue;
                 particle(name, x, y, vx, vy);
                 break;
             }
@@ -199,14 +229,20 @@ static void find_early(const char *name, bool along_x) {
 
 // The sum of f64(x + y) from the first to the last of 40,000, whose values repeat.
 enum { TERMS = 40000, PAIRS = 13 };
-enum { TURNED = 1, LANES_2, LANES_4, LANES_8, HALVES, WIDE_TERM, APART, NARROW, SMALL, NO_START, AWAY_TERM };
+enum { TURNED = 1, LANES_2, LANES_4, LANES_8, HALVES, WIDE_TERM, APART, NARROW, SMALL, SMALL_X, SMALL_Y, NO_START, AWAY_TERM, BLOCKS = 200 };
 static double sum(int way, const float *x, const float *y) {
     static double terms[TERMS];
     D total = 0, lanes[8] = {0};
     F narrow = 0;
     set_rounding(mode(way));
     for (int i = 0; i < TERMS; i++) {
-        F a = x[i % PAIRS], b = y[i % PAIRS], t = a + b;
+        // BLOCKS + n: backward in each part of 2^n terms.
+        int size = way > BLOCKS ? 1 << (way - BLOCKS) : 1, first = i / size * size, last = first + size <= TERMS ? first + size - 1 : TERMS - 1;
+        int from = (first + last - i) % PAIRS;
+        F a = x[from], b = y[from], t;
+        if (way == SMALL_X) a = no_small(a);
+        if (way == SMALL_Y) b = no_small(b);
+        t = a + b;
         D wa = a, wb = b, wt = t;
         if (way == WIDE_TERM) wt = wa + wb;
         if (way == AWAY_TERM && exact_sum((double)a, (double)b)) wt = away((double)a + (double)b);
@@ -227,7 +263,9 @@ static double sum(int way, const float *x, const float *y) {
     set_rounding(FE_TONEAREST);
     return way == NARROW ? (double)narrow : total;
 }
+static int sums;
 static void put_sum(const char *name, const float *x, const float *y) {
+    sums++;
     printf("sum %s %016" PRIx64, name, bits_64(sum(RIGHT, x, y)));
     for (int i = 0; i < PAIRS; i++) printf(" %08" PRIx32 " %08" PRIx32, bits(x[i]), bits(y[i]));
     printf("\n");
@@ -255,12 +293,20 @@ int main(void) {
     moves("move_small_result", SMALL_OUT, 0x1.8p-126f, -0x1.8p-121f);
     moves("move_no_step", SKIPPED, -0.0f, 0);
     moves("move_minus_zero", SIGN_LOST, -0.0f, -0.0f);
-    find_early("touch_early_x", true);
-    find_early("touch_early_y", false);
+    find_place("touch_early_x", EARLY, true);
+    find_place("touch_early_y", EARLY, false);
+    find_place("touch_place_joined_x", PLACE_JOINED, true);
+    find_place("touch_place_joined_y", PLACE_JOINED, false);
+    find_place("touch_place_wide_x", PLACE_WIDE, true);
+    find_place("touch_place_wide_y", PLACE_WIDE, false);
     find_touch("touch_joined_first", JOINED_FIRST);
     find_touch("touch_joined_second", JOINED_SECOND);
     find_touch("touch_wide", WIDE_ALL);
     find_touch("touch_wide_squares", WIDE_SQUARES);
+    find_touch("touch_wide_x", WIDE_X);
+    find_touch("touch_wide_y", WIDE_Y);
+    find_touch("touch_away_x", AWAY_X);
+    find_touch("touch_away_y", AWAY_Y);
     find_touch("touch_second_moved", MOVED_SECOND);
     find_touch("touch_first_moved", MOVED_FIRST);
     find_touch("touch_opened_x", OPENED_X);
@@ -275,17 +321,35 @@ int main(void) {
     while (particles % 2 == 0 || particles % 3 == 0) particle("plain", 1, 2, 3, 4);
 
     float x[PAIRS], y[PAIRS];
-    for (int list = 0; list < 2; list++) {
+    // Lists are made until each other way changes the sum of one, and a list that shows less
+    // than half of what is left is not taken.
+    int ways[26] = {TURNED, LANES_2, LANES_4, LANES_8, HALVES, WIDE_TERM, APART, NARROW, AWAY_TERM, UP, DOWN, ZERO}, left = 12;
+    for (int n = 1; n <= 14; n++) ways[left++] = BLOCKS + n;
+    for (int tries = 0; left > 0; tries++) {
+        if (tries == 1000) fail("nothing found", "sum_mixed");
         for (int i = 0; i < PAIRS; i++) x[i] = number(-10, 30), y[i] = ldexpf(number(-3, 3), ilogbf(x[i]));
-        static const int ways[] = {TURNED, LANES_2, LANES_4, LANES_8, HALVES, WIDE_TERM, APART, NARROW, AWAY_TERM, UP, DOWN, ZERO};
-        for (size_t i = 0; i < sizeof ways / sizeof *ways; i++) differs("sum_mixed", ways[i], x, y);
-        put_sum(list ? "sum_mixed_2" : "sum_mixed_1", x, y);
+        int still[26], count = 0;
+        for (int i = 0; i < left; i++) {
+            if (bits_64(sum(ways[i], x, y)) == bits_64(sum(RIGHT, x, y))) still[count++] = ways[i];
+        }
+        if (2 * count > left || count == left) continue;
+        char name[40];
+        snprintf(name, sizeof name, "sum_mixed_%d", sums + 1);
+        put_sum(name, x, y);
+        for (int i = 0; i < count; i++) ways[i] = still[i];
+        left = count;
     }
-    for (int i = 0; i < PAIRS; i++) x[i] = number(-140, -128), y[i] = i % 2 ? 0 : FLT_MIN, x[i] = i % 2 ? x[i] : -FLT_MIN * 1.5f;
-    differs("sum_small", SMALL, x, y);
-    put_sum("sum_small", x, y);
+    for (int i = 0; i < PAIRS; i++) x[i] = number(-140, -128), y[i] = 0;
+    differs("sum_small_x", SMALL_X, x, y);
+    put_sum("sum_small_x", x, y);
+    differs("sum_small_y", SMALL_Y, y, x);
+    put_sum("sum_small_y", y, x);
+    for (int i = 0; i < PAIRS; i++) y[i] = FLT_MIN, x[i] = -FLT_MIN * (1.5f + (float)i / 32);
+    differs("sum_small_result", SMALL, x, y);
+    put_sum("sum_small_result", x, y);
     for (int i = 0; i < PAIRS; i++) x[i] = y[i] = -0.0f;
     differs("sum_minus_zero", NO_START, x, y);
     put_sum("sum_minus_zero", x, y);
+    printf("end %d %d\n", particles, sums);
     if (fflush(stdout) || ferror(stdout)) return 1;
 }
