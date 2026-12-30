@@ -407,8 +407,8 @@ wider type, other rounding, very small numbers that become 0, or another compari
 
 `programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh`
 builds a small program, the same in each language, with the options of the measured ones, and reads the
-machine code of five functions. It prints a table like this one and every command, also those with which
-Chidoli calls the C compiler. The numbers say how many elements the widest instructions do at once. This
+machine code of five functions. It prints a table like this one and the commands that compile the source, also
+those with which Chidoli calls the C compiler; `commands.txt` has all. The numbers say how many elements the widest instructions do at once. This
 is Linux with Clang 21.1.8, GCC 15.2.0, Rust 1.101.0, Zig 0.17.1, Odin dev-2026-12a and Chidoli v0.4.0:
 
 | Program | knows the processor | a loop over `f32` | a loop over `u32` | the type with eight `f32` |
