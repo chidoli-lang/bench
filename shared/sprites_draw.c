@@ -1,5 +1,6 @@
 #include "sprites_draw.h"
 #include <stdlib.h>
+#include <string.h>
 
 struct Screen {
     int32_t width, height;
@@ -42,6 +43,10 @@ uint32_t sprites_hash(const struct Screen *screen) {
         h = (h ^ screen->pixels[i]) * 16777619u;
     }
     return h;
+}
+
+void sprites_copy(const struct Screen *screen, uint32_t *pixels) {
+    memcpy(pixels, screen->pixels, (size_t)screen->width * (size_t)screen->height * sizeof *pixels);
 }
 
 void sprites_close(struct Screen *screen) {

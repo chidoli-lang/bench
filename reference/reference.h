@@ -6,8 +6,10 @@
 //   <program> trace      prints the digest of the state after each frame
 //   <program> state N    writes the state after N frames
 //   <program> results    writes the results of all frames
-//   <program> items N    writes what the frame N found one by one: each lookup in
-//                        maps, each answer in orders; nothing in the others
+//   <program> items N    writes single results of the frame N: in maps for each
+//                        lookup 1 or 0 (found or not) and the value used, in
+//                        orders each answer, in sprites each pixel of the screen
+//                        after it; nothing in the others
 // What is written has 8 bytes per value, lowest byte first.
 #include "../shared/bias.h"
 #include <errno.h>

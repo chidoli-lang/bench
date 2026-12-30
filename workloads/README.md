@@ -1,12 +1,12 @@
 # The workloads
 
 One page describes each workload without naming a language, so that every
-program does the same work:
-[`spawn`](spawn.md), [`particles_columns`](particles_columns.md),
-[`maps`](maps.md), [`particles_lanes`](particles_lanes.md),
-[`sprites`](sprites.md) and [`orders`](orders.md). How they are measured is in
-[METHOD.md](../METHOD.md). If a page and a reference program differ, that is an
-error of this repository; please open an issue.
+program does the same work: [`spawn`](spawn.md),
+[`particles_columns`](particles_columns.md), [`maps`](maps.md),
+[`particles_lanes`](particles_lanes.md), [`sprites`](sprites.md) and
+[`orders`](orders.md). How they are measured is in [METHOD.md](../METHOD.md). If
+a page and a reference program differ, that is an error of this repository;
+please open an issue.
 
 ## Common to all
 
@@ -22,8 +22,9 @@ Everything about floating-point numbers is in rule 9 of METHOD.md.
 
 **Wrapping.** Where a page writes `+w`, `-w` or `*w`, the result is taken modulo
 2^32 or 2^64, by the type, and nothing is checked. Every other operation of
-integers never overflows with the given input; the programs with checks check
-it.
+integers never overflows with the given input, and the programs with checks
+check it. The one exception is `orders`: there an amount that does not fit is
+found in both classes before its result is used, and makes the message wrong.
 
 **`bias`** is an `i64` that each program gets once, at its start, from
 `bench_bias` in [`shared/bias.h`](../shared/bias.h). It is always 0. A compiler
@@ -79,11 +80,11 @@ Each program, for example `out/reference/spawn`, can also print more:
 | `trace` | the digest of the state after each frame; it begins anew for each |
 | `state N` | the state after `N` frames |
 | `results` | the results of all frames |
-| `items N` | each lookup of `maps` or each answer of `orders` in frame `N` |
+| `items N` | single results of frame `N`. `maps`: for each lookup 1 if the key is there and 0 if not, then the value `v`. `orders`: each answer. `sprites`: each pixel of the screen after the frame, row by row. |
 
 The last three write 8 bytes per value, lowest byte first. The correctness run
 of a program (METHOD.md) compares its state and its results after each frame
-with them, and each lookup and each answer.
+with them, and each lookup, each answer and each pixel.
 
 Each checksum was found by two programs written separately: the reference
 program and one in Chidoli, for `orders` one in a scripting language that checks

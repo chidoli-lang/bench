@@ -17,7 +17,8 @@ is the `i32` with the bits of `x`. Different `i` give different keys.
 `key(i + bias)` otherwise. Then `lookup` is shuffled and after it `live`, with
 one `rng` for both: `rng = 123456789 + bias` (`i64`); for `s` from 99,999 down
 to 1, `rng = (rng * 1103515245 + 12345) % 2147483647`, and the places `s` and
-`rng % (s + 1)` change their keys.
+`rng % (s + 1)` change their keys. Last, `turn[k] = k` for `k` from 0 to 9,999
+is shuffled in the same way with the same `rng`, for `s` from 9,999 down to 1.
 
 **Frame `n`**, with `offset = n * 10000 % 100000`, all numbers `i64`:
 
@@ -31,14 +32,15 @@ to 1, `rng = (rng * 1103515245 + 12345) % 2147483647`, and the places `s` and
    `live[(offset + k) % 100000]` leaves the map, and `removed = removed +w` its
    value.
 4. Put back. For `k` from 0 to 9,999, with
-   `q = live[(offset + (9999 - k)) % 100000]`: `q` is added with the value
+   `q = live[(offset + turn[k]) % 100000]`: `q` is added with the value
    `removed +w ((q *w 3) +w (n + k))`.
 5. Change all. `sum = 0`. Every value of the map becomes itself
    `+w (n % 5 - 2)`, and `sum = sum +w` the new value. The order is that of the
    map.
 
-All removals come before the first key is put back. Here `q` stands for the key
-as an `i64`.
+All removals come before the first key is put back, and `turn` gives the keys
+put back an order that has nothing to do with the one of the removals. Here `q`
+stands for the key as an `i64`.
 
 **Results of a frame:** `looked`, `found`, `replaced`, `removed`, `sum`.
 
@@ -78,7 +80,7 @@ with the number of places that its own map has, and published.
 **Test.** The checksum does not depend on the hash function, so each program of
 the second table is tested alone: the function that it gives to its map, or the
 one built into the map, must give the values in [maps_hash.txt](maps_hash.txt).
-Each line there has a key, `h`, `r` and `r * (2^32 + 1)`, the last three in
-hexadecimal.
+Each line there has a key and then, in hexadecimal, `h`, `r`, `h * (2^32 + 1)`
+and `r * (2^32 + 1)`; the column that counts is the form which the map gets.
 
 **Build after a change:** the 7 in step 2 becomes 9, 11, 13 and so on.

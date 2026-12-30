@@ -19,6 +19,8 @@ struct Screen *sprites_open(int32_t width, int32_t height); // NULL if it fails
 // so that a call left out is noticed even if later ones hide what it drew.
 uint64_t sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count);
 uint32_t sprites_hash(const struct Screen *screen);
+// Copies all pixels, row by row, for the correctness run only.
+void sprites_copy(const struct Screen *screen, uint32_t *pixels);
 void sprites_close(struct Screen *screen);
 #ifdef __cplusplus
 }
