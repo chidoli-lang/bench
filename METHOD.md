@@ -432,40 +432,59 @@ names them.
 
 ### 8. Who looks at the programs before the measurement
 
-One author wrote the programs of all languages with the help of an AI. The first
+The programs of all languages were written with the help of one AI. The first
 measurement does not wait for proposals from outside: few people know this
 repository, so a period in which nobody answers would only look like a check.
 Each program is reviewed instead, before any figure of it is seen.
 
-- **The reviewer** is an AI of another maker than the one that helped to write
-  the programs. It is no expert from outside, and it knows some languages better
-  than others. The page of the results says both, beside the results: no outside
-  expert has looked at the programs.
-- **The question** is the same for every language and workload: would an
-  experienced user of this language write the program so, and is there a usual
-  way that is faster and keeps the rules of this page? The reviewer gets the
-  description of the workload, this page, the program with its options, and a
-  link to the official documentation of the language, Chidoli's too.
-- **The same chance for all:** each language of each workload gets a review of
-  its own by the same version of the reviewer with the same settings, and a
-  second one after the changes. There is no third. A review that ends without an
-  answer is repeated. If one language gets another way of writing that would help
-  others too, it is checked for all of them.
-- **No figures:** until everything is frozen, nobody measures or looks at the
-  speed, the memory, the size or the compile time of these programs, neither the
-  author nor the reviewer. A change is accepted because it is the usual way or
-  repairs an error, never because of a figure.
-- **Published:** the questions, all answers, and for each proposal whether it was
-  accepted and why. Proposals from people that arrive before the freeze are
-  answered in the same way.
+**The reviewer** is an AI of another maker than the one that helped to write the
+programs. **The question** is the same for every language and workload: would an
+experienced user of this language write the program so, and is there a usual way
+that is faster and keeps the rules of this page? The reviewer gets the
+description of the workload, this page, the program with its options, and links
+to the official documentation of the language, Chidoli's too.
 
-Then the programs, the descriptions, the scripts, the limits and the versions of
-the compilers are frozen under one tag and measured together. After that only an
-error that would make a result wrong is repaired. The repair is published with
-its reason under a new tag, and all programs are measured again.
+**The steps** are the same for all languages at the same time:
 
-**Proposals are welcome at any time.** One that arrives after the freeze gets an
-answer too and counts from the next measurement, in which all programs are
+1. The reviews begin when all programs of all languages, the descriptions, the
+   scripts, the options, the limits and the versions of the compilers, Chidoli's
+   too, are published in one commit and pass the checks of this repository.
+2. The first round: one review for each language of each workload, all of this
+   commit. No program changes before the round is complete.
+3. The accepted proposals are carried out, also those of people that arrived by
+   then. One that would help other languages is carried out there too. All
+   decisions are published with the new commit.
+4. The second round: one review for each language of each workload, all of the
+   new commit. Now only errors that would make a result wrong are repaired, in
+   every program that has them, and the repair is published and tested. Other
+   proposals are listed on the page of the results and wait for the next
+   measurement.
+5. Everything is frozen under one tag and measured together. An error found
+   later that makes a result wrong is repaired under a new tag, with its reason,
+   and all programs are measured again.
+
+**No figures before the freeze.** Until step 5 nobody collects or looks at a
+figure listed under "What is measured" for one of these programs. A proposal is
+accepted because it is the usual way or repairs an error, never because of a
+figure. The tests run the programs with their clock, but only check that the
+times are numbers that fit the length of the run, and delete them. The limits
+come from the control program and other programs made for it; none of them holds
+the task of a workload. The programs of rule 7 show instructions, not times.
+
+**What is published:** for each review the maker, the name and the version of
+the model, its settings, the commit, all that it was given and its whole answer;
+and for each proposal whether it was accepted and why. Each review is a session
+of its own. A request is repeated only if it failed without an answer, and every
+attempt is listed. An answer without a proposal is an answer.
+
+**What such a review does not show.** The page of the results says beside them:
+no review by an independent human expert was arranged; the reviews were made by
+an AI, which knows some languages better than others; they do not show that every
+program is equally well written or as fast as it could be. What people from
+outside contributed is listed separately.
+
+**Proposals are welcome at any time**, and each gets an answer. One that arrives
+after step 3 counts from the next measurement, in which all programs are
 measured again. The page of the results asks for them.
 
 ### 9. Floating-point numbers

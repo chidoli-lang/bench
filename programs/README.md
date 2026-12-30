@@ -4,9 +4,9 @@ One directory per workload, with one main file per language. There are
 [`particles_columns`](particles_columns), [`spawn`](spawn),
 [`particles_lanes`](particles_lanes), [`sprites`](sprites), [`orders`](orders), which is built
 with room for 64 orders as `orders_64` and for 4,096 as `orders_4096`, and `maps`, whose two
-tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
-measured with them**, and their review by rule 8 of [METHOD.md](../METHOD.md) has not begun;
-comments are welcome now.
+tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **They have not been
+compared, and nobody has looked at a figure of them.** Their review by rule 8 of
+[METHOD.md](../METHOD.md) has not begun; comments are welcome now.
 
     programs/build.sh WORKLOAD      builds its programs, with Chidoli v0.4.0
     programs/test.sh WORKLOAD       tests them, without measuring

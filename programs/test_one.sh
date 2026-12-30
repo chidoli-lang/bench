@@ -53,6 +53,7 @@ if programs/limited.sh "$O/$n" >"$T/$n.out"; then
 else
     fail "status $?"
 fi
+: >"$T/$n.out" # rule 8 of METHOD.md: no times are kept
 
 got=$(programs/limited.sh "$O/$n.check" 2>&1) || different $? after each frame
 case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac
@@ -66,6 +67,7 @@ for b in $biases $LARGEST; do
     else
         fail "status $? with bias $b"
     fi
+    : >"$T/$n.out"
 done
 
 case $n in
