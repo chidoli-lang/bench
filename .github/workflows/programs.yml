@@ -26,11 +26,13 @@ jobs:
   # Builds every program in every language and tests it. Nothing is measured here.
   # Clang and GCC are those of the machine; the others have the versions of METHOD.md.
   programs:
-    name: programs (${{ matrix.os }})
+    name: programs (${{ matrix.os }}, ${{ matrix.workloads }})
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        # In parallel, since the tests of the maps take longest.
+        workloads: [particles_columns spawn, maps, maps_same_hash]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -80,6 +82,6 @@ jobs:
           } >>"$GITHUB_ENV"
       - run: shellcheck programs/*.sh
         if: runner.os == 'Linux'
-      - run: for w in particles_columns spawn; do programs/build.sh $w && programs/test.sh $w || exit 1; done
+      - run: for w in ${{ matrix.workloads }}; do programs/build.sh $w && programs/test.sh $w || exit 1; done
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always()

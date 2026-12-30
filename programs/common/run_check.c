@@ -24,6 +24,9 @@ static void reference_value(uint64_t v) {
     expected[count++] = v;
 }
 
+// maps: what each lookup finds. map_steps.c compares it, since a program does not say it.
+__attribute__((unused)) static inline void put_item(int64_t v) { (void)v; }
+
 // Rounding to nearest, and very small numbers are kept. Read in the thread of the
 // program: when it asks for bias, before and after each frame, and at the end. So
 // the reference program runs with the right settings too.

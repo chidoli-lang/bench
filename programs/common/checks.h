@@ -26,6 +26,10 @@ static inline uint32_t add_u32(uint32_t a, uint32_t b) {
     if (__builtin_add_overflow(a, b, &r)) stop("integer overflow");
     return r;
 }
+static inline uint32_t to_u32(int64_t a) {
+    if (a < 0 || a > UINT32_MAX) stop("integer overflow");
+    return (uint32_t)a;
+}
 // The index i of an array with n elements.
 static inline int64_t at(int64_t i, int64_t n) {
     if (i < 0 || i >= n) stop("index outside");
@@ -35,9 +39,13 @@ static inline int64_t at(int64_t i, int64_t n) {
 static inline int64_t add(int64_t a, int64_t b) { return a + b; }
 static inline int64_t mul(int64_t a, int64_t b) { return a * b; }
 static inline uint32_t add_u32(uint32_t a, uint32_t b) { return a + b; }
+static inline uint32_t to_u32(int64_t a) { return (uint32_t)a; }
 static inline int64_t at(int64_t i, int64_t n) {
     (void)n;
     return i;
 }
 #endif
+// +w and *w of the pages: modulo 2^64, never checked.
+static inline int64_t wrap_add(int64_t a, int64_t b) { return (int64_t)((uint64_t)a + (uint64_t)b); }
+static inline int64_t wrap_mul(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uint64_t)b); }
 #endif

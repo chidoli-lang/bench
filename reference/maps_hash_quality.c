@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { COUNT = 100000, MISSES = COUNT / 4, SEEDS = 20, GROUP = 16 };
+enum { COUNT = 100000, MISSES = COUNT / 4, SEEDS = 20 };
 
 static uint32_t key_of(uint32_t i) {
     uint32_t x = i * UINT32_C(0x9E3779B1);
@@ -53,7 +53,7 @@ static int64_t place(uint64_t v, enum Way way, int64_t size) {
     return (int64_t)(v >> (size == 1 << 17 ? 47 : 46));
 }
 
-static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t size) {
+static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t size, int64_t group) {
     static uint64_t all[COUNT + MISSES], slot[1 << 18];
     static uint8_t used[1 << 18];
     static int32_t first[1 << 18], after[COUNT];
@@ -87,16 +87,17 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
         if (marks[i] > n.most) n.most = marks[i];
     }
     if (way != LOWEST) return n;
-    // A table that looks at 16 marks at once, from the place on, and goes on by 16,
-    // 32, 48 and so on until 16 with a free one: a common way to use marks.
+    // A table that looks at a group of 16 or 8 marks at once, from the place on, and
+    // goes on by 1, 2, 3 and so on groups until one with a free place: a common way to
+    // use marks. With groups of 1 it goes on one by one.
     memset(used, 0, sizeof used);
     for (int64_t i = 0; i < COUNT; i++) {
         int64_t p = PLACE(all[i]), by = 0, at = -1;
         while (at < 0) {
-            for (int64_t k = 0; k < GROUP && at < 0; k++) {
+            for (int64_t k = 0; k < group && at < 0; k++) {
                 if (!used[(p + k) & mask]) at = (p + k) & mask;
             }
-            by += GROUP;
+            by = group == 1 ? 1 : by + group;
             p += by;
         }
         used[at] = 1;
@@ -108,7 +109,7 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
         if (i < COUNT && i % 4 == 0) continue;
         int64_t p = PLACE(all[i]), by = 0;
         for (int found = 0, free_one = 0; !found && !free_one;) {
-            for (int64_t k = 0; k < GROUP; k++) {
+            for (int64_t k = 0; k < group; k++) {
                 int64_t at = (p + k) & mask;
                 if (!used[at]) {
                     free_one = 1;
@@ -119,7 +120,7 @@ static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t si
                     n.false_marks += MARK(slot[at]) == MARK(all[i]);
                 }
             }
-            by += GROUP;
+            by = group == 1 ? 1 : by + group;
             p += by;
         }
     }
@@ -168,9 +169,15 @@ static int good(int marks, const int64_t *f, const int64_t *median) {
 }
 
 int main(void) {
-    static const struct { const char *name; enum Way way; int64_t size; } ways[] = {
-        {"lowest 17 bits", LOWEST, 1 << 17},   {"lowest 18 bits", LOWEST, 1 << 18},    {"highest 17 bits", HIGHEST, 1 << 17},
-        {"highest 18 bits", HIGHEST, 1 << 18}, {"remainder by 107897", REMAINDER, 107897},
+    static const struct { const char *name; enum Way way; int64_t size, group; } ways[] = {
+        {"lowest 17 bits, 16 marks at once", LOWEST, 1 << 17, 16},
+        {"lowest 17 bits, 8 marks at once", LOWEST, 1 << 17, 8},
+        {"lowest 17 bits, one mark after the other", LOWEST, 1 << 17, 1},
+        {"lowest 18 bits, 16 marks at once", LOWEST, 1 << 18, 16},
+        {"highest 17 bits", HIGHEST, 1 << 17, 0},
+        {"highest 18 bits", HIGHEST, 1 << 18, 0},
+        {"remainder by 107897", REMAINDER, 107897, 0},
+        {"remainder by 100003", REMAINDER, 100003, 0},
     };
     static const struct { const char *name; enum Form form; } forms[] = {{"r, r", LOW}, {"h, h", HIGH}, {"h, r", MIXED}};
     int bad = 0;
@@ -181,7 +188,7 @@ int main(void) {
         int64_t v[FIGURES][SEEDS], least[FIGURES], median[FIGURES], most[FIGURES];
         for (int s = 0; s < SEEDS; s++) {
             int64_t f[FIGURES];
-            figures(count(RANDOM, (uint64_t)s, way, ways[w].size), f);
+            figures(count(RANDOM, (uint64_t)s, way, ways[w].size, ways[w].group), f);
             for (int i = 0; i < FIGURES; i++) v[i][s] = f[i];
         }
         for (int i = 0; i < FIGURES; i++) {
@@ -199,7 +206,7 @@ int main(void) {
         printf("\n");
         for (size_t k = 0; k < sizeof forms / sizeof *forms; k++) {
             int64_t f[FIGURES];
-            figures(count(forms[k].form, 0, way, ways[w].size), f);
+            figures(count(forms[k].form, 0, way, ways[w].size, ways[w].group), f);
             for (int i = 0; i < FIGURES; i++) f[i] *= 2;
             line(forms[k].name, marks, f);
             // The form that workloads/maps.md gives to a map of this kind.

@@ -39,7 +39,7 @@ case $n in
     if BENCH_BIAS=$OVER sh -c '"$1"; exit $?' - "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
         fail "no stop at an overflow"
     fi
-    grep -Eq "integer overflow|attempt to (add|multiply) with overflow" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
+    grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
 esac
@@ -54,6 +54,44 @@ if [ -f "programs/$1/pool_test.c" ]; then
     fi
     [ "$(cat "$T/$n.out")" = full ] || fail "the pool stopped before it was full, or went on"
     grep -Eqi 'pool is full|PoolFull|R0506' "$T/$n.stop" || fail "it does not say that the pool is full: $(head -3 "$T/$n.stop")"
+fi
+
+# The steps of map_steps.c.
+if [ -f "programs/$1/map_test.cpp" ]; then
+    got=$("$O/$n.map" 2>&1) || fail "map: $got"
+    case $got in "same: "*" steps") ;; *) fail "the steps of the map were not done" ;; esac
+    got=$(MAP_TEST=run "$O/$n.map" 2>&1) || fail "map in the frames: $got"
+    # How large the map is, as its library says it. reference/maps_hash_quality.c counts with
+    # these numbers of places. Rust says how many keys fit, 7/8 of the places.
+    case $n in
+    c_* | odin-*) room=262144 same=yes ;;
+    cpp_*) [ "$(uname -s)" = Linux ] && room=107897 || room=100003; same=yes ;;
+    rust-*) room=114688 same=no ;;
+    zig-*) room=131072 same=yes ;;
+    chidoli_*) room='' same=no ;; # Chidoli does not say it
+    esac
+    want="same: 136602101 steps${room:+, room $room, in the frames from }"
+    [ "$same" = no ] || want="$want$room to $room"
+    case $got in "$want"*) ;; *) fail "the frames were not done with the map, or it has another size: $got" ;; esac
+    [ "$same$room" != no114688 ] || case $got in *" to 114688") ;; *) fail "the map grew: $got" ;; esac
+    # shellcheck disable=SC2016 # $1 belongs to the inner shell.
+    MAP_TEST=full sh -c '"$1"; exit $?' - "$O/$n.map" >"$T/$n.out" 2>"$T/$n.stop"
+    status=$?
+    case $1/$n in
+    maps/chidoli* | maps_same_hash/c_* | maps_same_hash/odin-*) # room for a fixed number
+        [ $status != 0 ] && [ "$(cat "$T/$n.out")" = full ] || fail "the map stopped before it was full, or went on"
+        grep -Eq 'map is full' "$T/$n.stop" || fail "it does not say that the map is full: $(head -3 "$T/$n.stop")"
+        ;;
+    *)
+        [ $status = 0 ] || fail "the map did not grow: status $status"
+        grep -q '^same: ' "$T/$n.out" || fail "the map did not grow: $(tail -1 "$T/$n.out")"
+        ;;
+    esac
+fi
+if [ "$1" = maps_same_hash ]; then
+    case $n in c_* | odin-*) form=h ;; *) form=r ;; esac
+    got=$(MAP_TEST=hash MAP_FORM=$form "$O/$n.map" 2>&1) || fail "hash function: $got"
+    case $got in "same: 200018 steps") ;; *) fail "the hash values were not compared" ;; esac
 fi
 
 # Counts the lines of machine code and shows the first joined operation.

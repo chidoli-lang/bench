@@ -1,7 +1,8 @@
 # The programs
 
 One directory per workload, with one main file per language. So far there are
-[`particles_columns`](particles_columns) and [`spawn`](spawn). **Nothing has been
+[`particles_columns`](particles_columns), [`spawn`](spawn) and `maps`, whose two
+tables have the directories [`maps`](maps) and [`maps_same_hash`](maps_same_hash). **Nothing has been
 measured with them**, and the 28 days for proposals have not begun; comments are
 welcome now.
 
@@ -50,13 +51,20 @@ is the measured one. `test.sh` also tests that
   3,531,622 steps that are the same for all languages (`common/pool_steps.c`). No
   handle finds or removes a removed object, also after its place was given away, and
   a full pool stops with a message;
+- a map finds, replaces, removes, adds and changes exactly what is there: first in
+  about 2 million steps with keys that are there and keys that are not
+  (`common/map_steps.c`), then in all operations of the 1,050 frames, lookup by lookup.
+  With one key more than the room asked for it grows, or stops with a message;
+- in the second table of `maps` each map gets the hash values of the page. Chidoli's
+  function is taken from the C code that the compiler makes;
 - the whole executable, also what no frame reaches, contains no instruction that
   joins a multiplication and an addition. Dynamic libraries are not read; no frame
   calls one in its source;
 - with the largest `bias` that the workload allows each program runs to the end, and
   with one more those of the class "same checks" stop with a message about an
   overflow. In `particles_columns` it is `i + bias` of the last `i` that no longer
-  fits, in `spawn` the first step of `rng`.
+  fits, in `spawn` the first step of `rng`, and in `maps` the `u32` of the last key that
+  is not there.
 
 ## Who makes the checks in `particles_columns`
 
@@ -111,7 +119,54 @@ Not checked by hand are the counters of loops and `used + 1` in the pools, which
 stay below the room. The versions are checked. The pools compare them in the
 practical class too, since that is what a handle is for.
 
-**Not done yet:** a test for each operation that is checked for overflow, since the
+## The maps
+
+First table, `maps`: the map of each standard library with its usual hash function.
+
+| Language | Map | Hash function | Places after asking for 100,000 keys |
+| --- | --- | --- | --- |
+| Chidoli | `Map[i32, i64]` | the one of the page | 262,144 and rows side by side |
+| C++ | `std::unordered_map` | `std::hash`: the key itself with both libraries | 107,897 (libstdc++), 100,003 (libc++) |
+| Rust | `std::collections::HashMap` | `RandomState`: SipHash with a random number for each run | 131,072 |
+| Zig | `std.AutoHashMapUnmanaged` | Wyhash | 131,072 |
+| Odin | `map[i32]i64` | its own, with a number from the address of the map | 262,144 |
+
+C has no map in its library and no row. No map grows or changes its number of places in
+the 1,050 frames; the test compares the numbers, but for Chidoli, which does not say it.
+
+Second table, `maps_same_hash`: the same function everywhere. Chidoli's program is the one of the
+first table and is not built again.
+
+| Language | Map | The place | Marks | Form |
+| --- | --- | --- | --- | --- |
+| Chidoli | its own | highest 18 bits | none | `h` |
+| C | by hand: `table.h` | highest 18 bits | none | `h` |
+| Odin | by hand: `table/table.odin` | highest 18 bits | none | `h` |
+| C++, libstdc++ | `std::unordered_map` | remainder by 107,897 (`_Mod_range_hashing` in `bits/hashtable_policy.h`) | none; keys are compared | `r`, 64 bits |
+| C++, libc++ | `std::unordered_map` | remainder by 100,003 (`__constrain_hash` in `__hash_table`) | the whole hash value | `r`, 64 bits |
+| Rust | `HashMap` | lowest 17 bits (`h1` in `hashbrown`) | highest 7 bits, 16 at once on x86-64 and 8 on ARM | `r`, 64 bits |
+| Zig | `std.HashMapUnmanaged` | lowest 17 bits (`hash & mask` in `hash_map.zig`) | highest 7 bits, one after the other | `r`, 64 bits |
+
+The maps by hand are made after Chidoli's: keys and values in rows, and a table of twice
+as many places or more with the numbers of the rows. The one of Odin keeps the checks of indices that the
+language makes, also inside the map; in C the numbers inside it need none, since the
+mask keeps every place in the table and the table holds only numbers of rows.
+
+The documentation of the map of Zig advises to call `rehash` now and then when keys are
+often removed and added, since removed ones leave traces. Here the same keys come back,
+and counting showed no growth: 31,072 places stay free, and a lookup looks at 4.0
+places (4.1 with the usual function) in the first frame and in the last. So it is not called.
+
+| Language | Integer overflow | Bounds | Missing keys |
+| --- | --- | --- | --- |
+| Chidoli | language | language | language |
+| C | by hand: `add`, `mul`, `to_u32` | by hand: `at` | by hand: `table.h` |
+| C++ | by hand: `add`, `mul`, `to_u32` | option, for `[]`, as above | library: `find` |
+| Rust | option, as above; the conversion to `u32` by the library: `try_from` | language | library |
+| Zig | option, as above | option, as above | library |
+| Odin | by hand: `run.add`, `run.mul`, `run.to_u32` | language | library, or by hand: `table.odin` |
+
+**Not done yet:** a request for more room than a map can have; a test for each operation that is checked for overflow, since the
 test with `bias` reaches only the first one, and one for each kind of access to an element with an index
 outside, as rule 1 of [METHOD.md](../METHOD.md) asks for, the inputs of rule 9
 that show joined or rearranged operations one by one, and the program that shows
