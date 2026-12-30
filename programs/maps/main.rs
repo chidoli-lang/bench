@@ -1,5 +1,6 @@
+mod hash;
 mod task;
 
 fn main() {
-    task::run::<std::hash::RandomState>();
+    task::run::<hash::ChosenHash>();
 }

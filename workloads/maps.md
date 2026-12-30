@@ -127,7 +127,8 @@ counted before it gets a form.
 **A whole hash value as the mark.** The `std::unordered_map` of libc++ (on the Mac) keeps
 the whole value and compares a key only if it is the same. With `r * (2^32 + 1)` 7 pairs
 of the 100,000 keys have the same value, and one missing key has that of a key of the
-map; each costs one more comparison of two `i32`. With 64 random bits there was no such
+map. Such a pair can cost a lookup one more comparison of two `i32`; how often the
+lookups of a frame meet one is not counted. With 64 random bits there was no such
 pair in 20 times, and with 32 random bits 18 and 7 in 20 times together, at most 3 and
 2 in one. The limits below compare with random numbers and say nothing where those give
 0, so these numbers are published and have no limit.

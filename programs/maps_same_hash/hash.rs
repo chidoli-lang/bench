@@ -1,6 +1,6 @@
 use std::hash::{BuildHasherDefault, Hasher};
 
-pub type SameHash = BuildHasherDefault<Same>;
+pub type ChosenHash = BuildHasherDefault<Same>;
 
 // The hash function of the second table (workloads/maps.md): r in both halves.
 #[derive(Default)]

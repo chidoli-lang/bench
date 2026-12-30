@@ -3,15 +3,13 @@ package main
 import "../common/run"
 import "keys"
 
-Map :: map[i32]i64
-
-first_map :: proc(bias: i64) -> Map {
-	m := make(Map, keys.COUNT)
+first_map :: proc(bias: i64) -> keys.Map {
+	m := make(keys.Map, keys.COUNT)
 	for i in i64(0) ..< keys.COUNT do m[keys.key_of(run.add(i, bias))] = keys.first_value(i, bias)
 	return m
 }
 
-step :: proc(m: ^Map, l: keys.Lists, n: i64) -> (r: keys.Results) {
+step :: proc(m: ^keys.Map, l: keys.Lists, n: i64) -> (r: keys.Results) {
 	offset := run.mul(n, keys.BATCH) % keys.COUNT
 	for key in l.lookup {
 		v, ok := m[key]

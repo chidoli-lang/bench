@@ -1,6 +1,6 @@
-const std = @import("std");
 const task = @import("task");
+const hash = @import("hash.zig");
 
 pub fn main() !void {
-    try task.play(std.AutoHashMapUnmanaged(i32, i64));
+    try task.play(hash.Map);
 }

@@ -68,7 +68,9 @@ if [ "$W" = maps ] && grep -q '^chidoli' "$T/names"; then
     # The map with i32 keys must use this function, and it must be the one of the page.
     grep -q '^CHD_DEFINE_MAP([a-z0-9_]*, int32_t, int64_t, chd_map_short_home,' "$O/parts/chidoli_main.c" || { echo "Chidoli's map has another hash function" >&2; exit 1; }
     cut -d ' ' -f 1,2 workloads/maps_hash.txt >"$T/hash"
-    cut -d ' ' -f 1 "$T/hash" | "$O/chidoli_hash" >"$T/hash_chidoli"
+    [ "$(wc -l <"$T/hash" | tr -d ' ')" = 10 ] || { echo "no 10 hash values to compare" >&2; exit 1; }
+    cut -d ' ' -f 1 "$T/hash" >"$T/hash_keys"
+    programs/limited.sh "$O/chidoli_hash" <"$T/hash_keys" >"$T/hash_chidoli" || { echo "chidoli_hash: status $?" >&2; exit 1; }
     diff "$T/hash" "$T/hash_chidoli" || { echo "Chidoli's hash values differ from the page" >&2; exit 1; }
 fi
 xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -n 1 programs/test_one.sh "$W" <"$T/names" || exit 1

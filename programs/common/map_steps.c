@@ -32,7 +32,7 @@ static int32_t in_count;
 static int64_t next_value = 1000;
 static int64_t answers;
 static uint64_t sum;
-static int64_t rooms, room_first, room_least, room_most, places_free; // of STEP_ROOM and STEP_FREE
+static int64_t rooms, room_first, room_least, room_most, frees, places_free; // of STEP_ROOM and STEP_FREE
 
 static inline void put_item(int64_t v) { items[item_count++] = v; }
 static uint64_t mixed(int64_t v) {
@@ -83,6 +83,16 @@ static void operations(void) {
     for (int32_t i = 0; i < COUNT; i++) add(i);
     find_all();
     change(-2);
+    // The key 0 with the value 0 looks like nothing in some libraries.
+    if (keys[0] != 0) exit(2);
+    int64_t kept = next_value;
+    next_value = -7;
+    replace(0);
+    take(0);
+    take(0);
+    find(0);
+    next_value = kept;
+    add(0);
     // Every second one goes; a removed key is not there and stays so.
     for (int32_t i = 0; i < COUNT; i += 2) take(i);
     find_all();
@@ -215,14 +225,16 @@ static int more(void) {
             printf("full\n");
             fflush(stdout);
             in_count = 0; // room in this list
-            for (int32_t i = COUNT; i < 2 * COUNT; i++) {
-                add(i);
-                if (i == COUNT) find_all();
-            }
+            add(COUNT);
+        } else if (p == 2) {
+            printf("one more\n"); // the map took it
+            fflush(stdout);
+            find_all();
+            for (int32_t i = COUNT + 1; i < 2 * COUNT; i++) add(i);
             find_all();
             new_step(STEP_ROOM, 0, 0, -1, 0);
         }
-        return p < 2;
+        return p < 3;
     }
     if (p > 0) return 0;
     if (is("hash")) hashes();
@@ -260,7 +272,7 @@ int32_t step_next(void) {
     if (now == count && !more()) {
         printf("same: %" PRId64 " steps", done);
         if (rooms) printf(", room %" PRId64 " before the first key, then %" PRId64 " times from %" PRId64 " to %" PRId64, room_first, rooms - 1, room_least, room_most);
-        if (places_free) printf(", %" PRId64 " places always free", places_free);
+        if (frees) printf(", %" PRId64 " times %" PRId64 " places free", frees, places_free);
         printf("\n");
         if (fflush(stdout) || ferror(stdout)) exit(1);
         return STEP_END;
@@ -273,7 +285,7 @@ void step_answer(int64_t v) {
     answers++;
     sum += mixed(v);
     if (steps[now].what == STEP_FREE) {
-        if (places_free && places_free != v) fail("another number of free places");
+        if (frees++ && places_free != v) fail("another number of free places");
         places_free = v;
     }
     if (steps[now].what != STEP_ROOM) return;

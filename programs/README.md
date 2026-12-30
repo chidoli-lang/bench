@@ -52,7 +52,7 @@ is the measured one. `test.sh` also tests that
   handle finds or removes a removed object, also after its place was given away, and
   a full pool stops with a message;
 - a map finds, replaces, removes, adds and changes exactly what is there: first in
-  4,066,806 steps with keys that are there and keys that are not
+  4,066,811 steps with keys that are there and keys that are not
   (`common/map_steps.c`), then in all operations of the 1,050 frames, lookup by lookup,
   and at the end key by key. With one key more than the room asked for it stops with a
   message, or it takes that key and 99,999 others, grows and keeps all;
@@ -151,6 +151,9 @@ same place:
 
 The names of files and functions on this page are those of these versions; libc++ is
 that of the Mac, see `versions.txt` of a build.
+
+`hash.hpp`, `hash.rs` and `hash.zig` of a table say which map or hash function it has,
+for the measured program and for its test.
 
 Second table, `maps_same_hash`: the same function everywhere. Chidoli's program is the one of the
 first table and is not built again.

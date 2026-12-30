@@ -9,6 +9,9 @@ n=$2
 read -r LARGEST OVER <"$T/limits" || exit 1
 
 bad=0
+# Whether a program ended itself with an error: not well, not after too long a time or by a
+# kill, and it was there.
+refused() { case $1 in 0 | 124 | 126 | 127 | 137 | 143) return 1 ;; esac; }
 fail() { echo "$n: $1" >&2; bad=1; }
 output() { # file, seconds that the run took, checksum
     awk -v seconds="$2" -v want="$3" '
@@ -34,11 +37,9 @@ done
 case $n in
 *-practical) ;;
 *)
-    # The inner shell takes the message about the signal.
-    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
-    if BENCH_BIAS=$OVER sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"; then
-        fail "no stop at an overflow"
-    fi
+    BENCH_BIAS=$OVER programs/limited.sh "$O/$n.bias" >"$T/$n.out" 2>"$T/$n.stop"
+    status=$?
+    refused $status || fail "no stop at an overflow: status $status"
     grep -Eq "integer overflow|attempt to (add|multiply) with overflow|R0104|integer does not fit in destination type" "$T/$n.stop" || fail "it does not name an overflow of integers: $(head -3 "$T/$n.stop")"
     [ ! -s "$T/$n.out" ] || fail "output after an overflow"
     ;;
@@ -48,10 +49,9 @@ esac
 if [ "$1" = spawn ]; then
     got=$(programs/limited.sh "$O/$n.pool" 2>&1) || fail "pool: status $?: $got"
     case $got in "same: "*" steps") ;; *) fail "the steps of the pool were not done" ;; esac
-    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
-    if POOL_FULL=1 sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"; then
-        fail "a full pool did not refuse"
-    fi
+    POOL_FULL=1 programs/limited.sh "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"
+    status=$?
+    refused $status || fail "a full pool did not refuse: status $status"
     [ "$(cat "$T/$n.out")" = full ] || fail "the pool stopped before it was full, or went on"
     grep -Eqi 'pool is full|PoolFull|R0506' "$T/$n.stop" || fail "it does not say that the pool is full: $(head -3 "$T/$n.stop")"
 fi
@@ -60,7 +60,7 @@ fi
 case $1 in maps*) map=yes ;; *) map=no ;; esac
 if [ $map = yes ]; then
     got=$(programs/limited.sh "$O/$n.map" 2>&1) || fail "map: status $?: $got"
-    case $got in "same: 4066806 steps") ;; *) fail "the steps of the map were not done: $got" ;; esac
+    case $got in "same: 4066811 steps") ;; *) fail "the steps of the map were not done: $got" ;; esac
     got=$(MAP_TEST=run programs/limited.sh "$O/$n.map" 2>&1) || fail "map in the frames: status $?: $got"
     # How large the map is, as its library says it. reference/maps_hash_quality.c counts with
     # these numbers of places. Rust says how many
@@ -77,21 +77,20 @@ if [ $map = yes ]; then
     case $1/$n in maps/odin-*) first=131072 ;; esac
     want="same: 136703153 steps${room:+, room $first before the first key, then 1051 times from }"
     [ "$same" = no ] || want="$want$room to $room"
-    case $n in zig-*) want="$want, 31072 places always free" ;; esac
+    case $n in zig-*) want="$want, 1051 times 31072 places free" ;; esac
     case $got in "$want"*) ;; *) fail "the frames were not done with the map, or it has another size: $got" ;; esac
     [ "$same$room" != no114688 ] || case $got in *" to 114688") ;; *) fail "the map grew: $got" ;; esac
-    # shellcheck disable=SC2016 # $@ belongs to the inner shell.
-    MAP_TEST=full sh -c '"$@"; exit $?' - programs/limited.sh "$O/$n.map" >"$T/$n.out" 2>"$T/$n.stop"
+    MAP_TEST=full programs/limited.sh "$O/$n.map" >"$T/$n.out" 2>"$T/$n.stop"
     status=$?
     case $1/$n in
     maps/chidoli* | maps_same_hash/c_* | maps_same_hash/odin-*) # room for a fixed number
-        [ $status != 0 ] && [ "$(cat "$T/$n.out")" = full ] || fail "the map stopped before it was full, or went on"
+        refused $status && [ "$(cat "$T/$n.out")" = full ] || fail "the map stopped before it was full, or went on: status $status"
         grep -Eq 'map is full' "$T/$n.stop" || fail "it does not say that the map is full: $(head -3 "$T/$n.stop")"
         ;;
     *)
         [ $status = 0 ] || fail "the map did not grow: status $status"
         # It took one key more and then all others, and is larger than before.
-        awk 'NR == 1 { ok = $0 == "full" } NR == 2 { ok = ok && /^same: 600018 steps, room / && $14 > $5 } END { exit !(ok && NR == 2) }' "$T/$n.out" ||
+        awk 'NR == 1 { ok = $0 == "full" } NR == 2 { ok = ok && $0 == "one more" } NR == 3 { ok = ok && /^same: 600018 steps, room / && $14 > $5 } END { exit !(ok && NR == 3) }' "$T/$n.out" ||
             fail "the map did not grow: $(tail -1 "$T/$n.out")"
         ;;
     esac
