@@ -403,5 +403,41 @@ function that does a frame, the options and the number of particles. That page
 says for each input which other way to compute changes its result: joined or rearranged operations, a
 wider type, other rounding, very small numbers that become 0, or another comparison. The other workloads compute with integers only.
 
-**Not done yet:** the program that shows which instructions each compiler uses. It comes before the
-programs are reviewed.
+## Which instructions the compilers use
+
+`programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh`
+builds a small program, the same in each language, with the options of the measured ones, and reads the
+machine code of five functions. It prints a table like this one and the commands that compile the source, also
+those with which Chidoli calls the C compiler; `commands.txt` has all. The numbers say how many elements the widest instructions do at once. This
+is Linux with Clang 21.1.8, GCC 15.2.0, Rust 1.101.0, Zig 0.17.1, Odin dev-2026-12a and Chidoli v0.4.0:
+
+| Program | knows the processor | a loop over `f32` | a loop over `u32` | the type with eight `f32` |
+| --- | --- | --- | --- | --- |
+| C with Clang and GCC, C++ with Clang | yes | 8 | 8 | 8 |
+| C++ with GCC, same checks | yes | 8 | **1** | 8 |
+| C++ with GCC, practical | yes | 8 | 8 | 8 |
+| Rust, Odin | yes | 8 | 8 | 8 |
+| Zig | yes | **1** | **1** | 8 |
+| Chidoli with Clang | yes | 8 | 8 | **4** |
+| Chidoli with GCC | yes | 8 | **1** | **4** |
+
+Where only a language stands, both classes and both compilers are alike. "Knows the processor" means
+that the option is in the command and that two instructions are used that are new in `x86-64-v3` and
+need no SIMD. A smaller number is a result and not an error of the option:
+
+- Zig 0.16 and 0.17 run without the pass of LLVM that turns loops into SIMD instructions, on purpose,
+  because of an error in LLVM: [the notes of 0.17](https://ziglang.org/download/0.17.0/release-notes.html)
+  say so and expect it back in 0.18. They name no option for it. `@Vector` is not concerned.
+- Chidoli v0.4.0 does the work of an `f32x8` in two halves with registers of 128 bits.
+
+The results page repeats this table. What a small program shows need not hold for each loop of a measured
+one. The programs differ where the languages do: who checks an index, and whether several slices are known
+to be of one length. That can decide whether a compiler does several elements at once.
+
+`instructions_base` is built for the oldest processors, `x86-64` and on the Mac `generic`, and must show
+none of the instructions that need the option, so the script can tell the difference. Rust has other code
+for the eight `f32` there, since `lanes.rs` needs AVX2. On the Mac the registers have 128 bits, and the
+instruction that shows the processor, `eor3`, is a SIMD one. All programs but that of Zig get it from a
+loop, since Chidoli v0.4.0 has no type with several whole numbers; a compiler that left the loop as it is would
+fail there and not pass. Of AVX-512 and SVE the script looks for the registers and the usual instructions,
+not for all.

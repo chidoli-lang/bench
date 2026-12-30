@@ -1,0 +1,84 @@
+// See programs/instructions.sh. The same in each language.
+extern "guarantee_case" fn guarantee_case() -> i32
+
+extern "guarantee_value" fn guarantee_value() -> i64
+
+extern "guarantee_answer" fn guarantee_answer(v: i64)
+
+let count: i64 = 1000
+
+struct Row {
+    x: f32
+    v: f32
+    p: u32
+    q: u32
+    r: u32
+    y: u64
+}
+
+fn advance(rows: mut soa []Row, n: i64) {
+    for i in 0..n {
+        rows[i].x += rows[i].v * 0.25
+    }
+}
+
+fn back(rows: mut soa []Row, n: i64) {
+    var i: i64 = 0
+    for i <= n - 8 {
+        let x = load8(rows.x, i) - load8(rows.v, i)
+        store8(mut rows.x, i, x)
+        i += 8
+    }
+}
+
+fn larger(rows: mut soa []Row, n: i64) {
+    for i in 0..n {
+        rows[i].p = select(rows[i].p > rows[i].q, rows[i].p, rows[i].q)
+    }
+}
+
+fn mix(rows: mut soa []Row, n: i64) {
+    for i in 0..n {
+        rows[i].p = rows[i].p ^ rows[i].q ^ rows[i].r
+    }
+}
+
+fn chain(rows: ref soa []Row, n: i64, first: u64) -> u64 {
+    var h = first
+    for i in 0..n {
+        let y = rows[i].y
+        h = (h >> u32(y & 63)) ^ (y & ~h)
+    }
+    return h
+}
+
+fn main() {
+    arena mem(65536) {
+        var rows: soa []Row = alloc_zeroed(mut mem, count)
+        let from = guarantee_value()
+        for i in 0..rows.len {
+            rows[i].x = f32(i + from)
+            rows[i].v = f32(i % 7)
+            rows[i].p = u32((i * 37 + from) % 1000)
+            rows[i].q = u32(i * 91 % 1000)
+            rows[i].r = u32(i + from)
+            rows[i].y = u64(i + from) * 1234567890123
+        }
+        let n = i64(guarantee_case())
+        advance(mut rows, n)
+        back(mut rows, n)
+        larger(mut rows, n)
+        var sum: i64 = 0
+        for i in 0..rows.len {
+            sum += i64(rows[i].x * 4.0) + i64(rows[i].p)
+        }
+        guarantee_answer(sum)
+        mix(mut rows, n)
+        sum = 0
+        for i in 0..rows.len {
+            sum += i64(rows[i].p)
+        }
+        guarantee_answer(sum)
+        guarantee_answer(i64(chain(rows, n, 1) >> 1))
+    }
+}
