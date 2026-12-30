@@ -8,11 +8,11 @@ foreign import objects "system:c"
 @(default_calling_convention = "c")
 foreign objects {
 	bench_bias :: proc() -> i64 ---
-	bench_clock :: proc() -> i64 ---
-	bench_frame :: proc(number, time: i64) -> i32 ---
+	bench_start :: proc(number: i64) ---
+	bench_stop :: proc() -> i32 ---
 	bench_put_i64 :: proc(v: i64) ---
 	bench_put_f32 :: proc(v: f32) ---
-	bench_end :: proc() ---
+	bench_finish :: proc() ---
 }
 
 CHECKS :: #config(CHECKS, false)

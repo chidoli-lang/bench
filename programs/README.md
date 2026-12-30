@@ -8,8 +8,9 @@ proposals have not begun; comments are welcome now.
     programs/build.sh       builds all of them, with Chidoli v0.4.0
     programs/test.sh        tests them, without measuring
 
-`build.sh` names the compilers that it needs and writes each command to
-`out/programs/<workload>/commands.txt`. Both scripts run for every pull request
+`build.sh` names the compilers that it needs. In `out/programs/<workload>/` it
+writes every command as it ran to `commands.txt`, and the versions and the
+variables that can change a build to `versions.txt`. Both scripts run for every pull request
 and every push to `main`, on Linux and on a Mac.
 
 ## How they are written
@@ -25,8 +26,8 @@ and every push to `main`, on Linux and on a Mac.
   each loop was chosen before any time was seen.
 - **Clock and output are the same C functions for all**
   ([`common/run.h`](common/run.h)), in object files of their own, compiled by
-  Clang. The clock is called twice for each frame, and everything else outside the
-  measured time.
+  Clang. `bench_start` reads the clock at its end and `bench_stop` at its
+  beginning. The time is computed there, so no program does it.
 
 ## How they are tested
 
@@ -36,11 +37,16 @@ beside it, and all bits of every value of the state are compared after each of t
 1,050 frames. The source and the options are the same, so the tested program
 is the measured one. `test.sh` also tests that
 
-- the result depends on `bias`: with 5 it is that of the reference program with 5;
-- numbers are rounded to nearest and very small ones are kept, at each frame;
-- the executable contains no instruction that joins a multiplication and an
-  addition;
-- each program of the class "same checks" stops if `i + bias` overflows.
+- the times are numbers from 0 on, not all 0, and together not longer than the run;
+- the result depends on `bias`: with two other values it is that of the reference
+  program with them;
+- numbers are rounded to nearest and very small ones are kept, when the program
+  asks for `bias`, before and after each frame, and at the end;
+- the whole executable, also what no frame reaches, contains no instruction that
+  joins a multiplication and an addition. Dynamic libraries are not read; the step
+  of `particles_columns` calls none in its source;
+- each program of the class "same checks" stops with a message about an overflow if
+  `i + bias` is too large for the last `i` only, and runs to the end if it just fits.
 
 ## Who makes the checks in `particles_columns`
 
@@ -48,7 +54,7 @@ is the measured one. `test.sh` also tests that
 | --- | --- | --- | --- |
 | Chidoli | language | language | none in this workload |
 | C | by hand: `add` | by hand: `at` | |
-| C++ | by hand: `add` | option: `-D_GLIBCXX_ASSERTIONS`, for `[]` | |
+| C++ | by hand: `add` | option, for `[]`: `-D_GLIBCXX_ASSERTIONS`; on the Mac, with another library, `-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST` | |
 | Rust | option: `-C overflow-checks=on` | language | |
 | Zig | option: `-Osafe` | option: `-Osafe` | |
 | Odin | by hand: `run.add` | language | |

@@ -68,12 +68,11 @@ static void put_state(const struct Particles *ps) {
 int main(void) {
     struct Particles ps = first_state(COUNT, bench_bias());
     for (int64_t frame = 0; frame < FRAMES; frame++) {
-        int64_t start = bench_clock();
+        bench_start(frame);
         step(&ps);
-        int64_t end = bench_clock();
-        if (bench_frame(frame, end - start)) put_state(&ps);
+        if (bench_stop()) put_state(&ps);
     }
-    bench_end();
+    bench_finish();
     free(ps.px);
     free(ps.py);
     free(ps.vx);

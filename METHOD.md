@@ -271,7 +271,8 @@ Three things are added, and nothing else:
 The programs of the first class get the same options plus their checks:
 `-C overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
 `-D_GLIBCXX_ASSERTIONS` for C++, whose library is the one of GCC with both
-compilers on Linux.
+compilers on Linux. The library on the Mac is another one and gets
+`-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST`.
 
 The complete commands, as they ran, are published, with the environment
 variables and settings files that can change them. Cargo runs without settings

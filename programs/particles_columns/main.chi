@@ -4,15 +4,15 @@ let dt: f32 = 0.016
 
 extern "bench_bias" fn bench_bias() -> i64
 
-extern "bench_clock" fn bench_clock() -> i64
+extern "bench_start" fn bench_start(number: i64)
 
-extern "bench_frame" fn bench_frame(number: i64, time: i64) -> i32
+extern "bench_stop" fn bench_stop() -> i32
 
 extern "bench_put_i64" fn bench_put_i64(v: i64)
 
 extern "bench_put_f32" fn bench_put_f32(v: f32)
 
-extern "bench_end" fn bench_end()
+extern "bench_finish" fn bench_finish()
 
 struct Particle {
     px: f32
@@ -63,13 +63,12 @@ fn main() {
         var ps: soa []Particle = alloc_zeroed(mut mem, count)
         first_state(mut ps, bench_bias())
         for frame in 0..frames {
-            let start = bench_clock()
+            bench_start(frame)
             step(mut ps)
-            let end = bench_clock()
-            if bench_frame(frame, end - start) != 0 {
+            if bench_stop() != 0 {
                 put_state(ps)
             }
         }
     }
-    bench_end()
+    bench_finish()
 }

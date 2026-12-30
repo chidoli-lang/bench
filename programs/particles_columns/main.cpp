@@ -55,10 +55,9 @@ static void put_state(const Particles &ps) {
 int main() {
     Particles ps = first_state(bench_bias());
     for (std::int64_t frame = 0; frame < frames; frame++) {
-        std::int64_t start = bench_clock();
+        bench_start(frame);
         step(ps);
-        std::int64_t end = bench_clock();
-        if (bench_frame(frame, end - start)) put_state(ps);
+        if (bench_stop()) put_state(ps);
     }
-    bench_end();
+    bench_finish();
 }

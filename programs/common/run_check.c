@@ -6,6 +6,7 @@
 
 static uint64_t *expected;
 static int64_t count, room, position, frames;
+static int running;
 
 static void fail(const char *what) {
     printf("frame %" PRId64 ", value %" PRId64 ": %s\n", frames - 1, position, what);
@@ -24,7 +25,8 @@ static void reference_value(uint64_t v) {
 }
 
 // Rounding to nearest, and very small numbers are kept. Read in the thread of the
-// program, at the start and after each frame.
+// program: when it asks for bias, before and after each frame, and at the end. So
+// the reference program runs with the right settings too.
 static void check_floats(void) {
     volatile float small = FLT_MIN, half = 0.5f, bits = 0x1p-149f;
     volatile double small_64 = DBL_MIN;
@@ -34,19 +36,30 @@ static void check_floats(void) {
     if (small * half == 0 || bits * 2.0f == 0 || small_64 * 0.5 == 0) fail("small numbers become zero");
 }
 
-// The time is not looked at, so there is no clock.
-int64_t bench_clock(void) { return 0; }
+// In place of shared/bias.c.
+int64_t bench_bias(void) {
+    check_floats();
+    return 0;
+}
 
-int32_t bench_frame(int64_t number, int64_t time) {
-    (void)time;
+// There is no clock.
+void bench_start(int64_t number) {
+    if (running) fail("a frame was not stopped");
     if (position != count) fail("values are missing");
     if (number != frames || frames == FRAMES) fail("a wrong number of a frame");
-    if (number == 0) setup();
-    frames++;
-    count = position = 0;
     check_floats();
-    frame(number);
+    running = 1;
+}
+
+int32_t bench_stop(void) {
+    if (!running) fail("no frame was started");
+    running = 0;
+    check_floats();
+    if (frames == 0) setup();
+    count = position = 0;
+    frame(frames);
     state();
+    frames++;
     return 1;
 }
 
@@ -65,9 +78,11 @@ void bench_put_f32(float v) {
     put(b);
 }
 
-void bench_end(void) {
+void bench_finish(void) {
+    check_floats();
+    if (running) fail("a frame was not stopped");
     if (position != count) fail("values are missing");
     if (frames != FRAMES) fail("frames are missing");
     printf("same: %" PRId64 " frames of %" PRId64 " values\n", frames, count);
-    if (fflush(stdout)) exit(1);
+    if (fflush(stdout) || ferror(stdout)) exit(1);
 }

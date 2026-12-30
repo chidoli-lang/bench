@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds every program of a workload (particles_columns by default) into
-# out/programs/<workload>/, with the commands that are written to commands.txt
-# there. Each program is linked three times, from the same source and with the same
+# out/programs/<workload>/. commands.txt there holds every command as it ran, and
+# versions.txt the compilers. Each program is linked three times, from the same source and with the same
 # options, only with other files of programs/common/:
 #   <name>          to be measured: prints the times and the checksum
 #   <name>.check    compares the state after every frame with the reference program
@@ -32,22 +32,50 @@ Darwin/arm64)
 *) echo "no options for this machine" >&2; exit 1 ;;
 esac
 [ -f "$S/main.c" ] || { echo "no workload $W" >&2; exit 2; }
-rm -rf "$O" && mkdir -p "$O/parts" "$O/log" || exit 1
+rm -rf "${O:?}" && mkdir -p "$O/parts" "$O/log" || exit 1
 
+# Writes a command so that a shell can run it again, and runs it.
+run() {
+    for word; do
+        case $word in
+        '' | *[!A-Za-z0-9_./:=+,@%-]*) printf "'%s' " "$(printf '%s' "$word" | sed "s/'/'\\\\''/g")" ;;
+        *) printf '%s ' "$word" ;;
+        esac
+    done >>"$LOG"
+    echo >>"$LOG"
+    "$@"
+}
+{
+    uname -srm
+    for v in "$CLANG --version" "$CLANGXX --version" "$GCC --version" "$GXX --version" "$RUSTC --version --verbose" "$ZIG version" "$ODIN version"; do
+        # shellcheck disable=SC2086 # a command with its arguments
+        echo "\$ $v" && $v 2>&1 | head -8
+    done
+    # Chidoli has no command for its version, so this is the checksum of the compiler.
+    echo "\$ cksum $CHIDOLI" && cksum "$(command -v "$CHIDOLI")"
+    echo "variables that can change a build:"
+    # Only these names, since the output may be public.
+    env | grep -E '^(CC|CPATH|C_INCLUDE_PATH|CPLUS_INCLUDE_PATH|LIBRARY_PATH|LD_LIBRARY_PATH|COMPILER_PATH|GCC_EXEC_PREFIX|CCC_OVERRIDE_OPTIONS|SDKROOT|MACOSX_DEPLOYMENT_TARGET|SOURCE_DATE_EPOCH|RUSTFLAGS|RUSTC_BOOTSTRAP|ODIN_ROOT|ZIG_LIB_DIR|ZIG_GLOBAL_CACHE_DIR|ZIG_LOCAL_CACHE_DIR)=' | sort
+} >"$O/versions.txt" 2>&1
+
+P=$PWD/$O/parts
 # The parts that are the same object files for all programs.
+LOG=$O/log/0-parts.commands
+# shellcheck disable=SC2086 # CPU is one word.
 part() { # name, source, more arguments
     n=$1 s=$2
     shift 2
-    "$CLANG" -std=c17 -O2 -ffp-contract=off -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
+    run "$CLANG" -std=c17 -O2 -ffp-contract=off $CPU -Wall -Wextra -Werror "$@" -c "$s" -o "$O/parts/$n.o"
 }
-part bias shared/bias.c && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
+echo "typedef int nothing;" >"$P/none.c"
+part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
     part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$W.c\"" || exit 1
-P=$PWD/$O/parts
 
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
 for b in $BACK_ENDS; do
     [ "$b" = gcc ] && real=$GCC || real=$CLANG
     printf '#!/bin/sh\nexec %s "$@" %s\n' "$real" "$CPU" >"$P/$b" && chmod +x "$P/$b" || exit 1
+    sed "s|^|# $P/$b: |" "$P/$b" >>"$LOG"
 done
 
 # Runs a command three times. OUT stands for the executable, and A and B for the
@@ -55,11 +83,11 @@ done
 three() { # name, command
     n=$1
     shift
-    echo "$n: $*" >"$O/log/$n.command"
+    LOG=$O/log/$n.commands
     for kind in measure check bias; do
         case $kind in
         measure) out=$O/$n a=$P/measure.o b=$P/bias.o ;;
-        check) out=$O/$n.check a=$P/check.o b=$P/bias.o ;;
+        check) out=$O/$n.check a=$P/check.o b=$P/none.o ;; # check.o has a bias of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
         esac
         (
@@ -68,7 +96,7 @@ three() { # name, command
                 word=$(printf '%s\n' "$word" | sed "s|OUT|$out|g; s|OBJECT_A|$a|g; s|OBJECT_B|$b|g")
                 set -- "$@" "$word"
             done
-            "$@"
+            run "$@"
         ) >"$O/log/$n.$kind" 2>&1 || {
             echo "not built: $n ($kind)" >&2
             cat "$O/log/$n.$kind" >&2
@@ -77,7 +105,7 @@ three() { # name, command
     done
 }
 pids=
-run() { three "$@" & pids="$pids $!"; }
+make() { three "$@" & pids="$pids $!"; echo "$1" >>"$O/names.txt"; }
 for class in checked practical; do
     checks="" assertions="" rust_checks=off zig_mode=fast odin_checks=false
     [ $class = checked ] && checks=-DCHECKS assertions=$ASSERTIONS rust_checks=on zig_mode=safe odin_checks=true
@@ -90,25 +118,25 @@ for class in checked practical; do
                 [ "$b" = gcc ] && cc=$GCC
                 [ $p = cpp ] && cc=$CLANGXX std=c++20 more=$assertions
                 [ $p = cpp ] && [ "$b" = gcc ] && cc=$GXX
-                run "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/main.$p" OBJECT_A OBJECT_B -o OUT
+                make "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/main.$p" OBJECT_A OBJECT_B -o OUT
             done
             ;;
         rust) # the options that Cargo gives for --release
-            run "rust-$class" "$RUSTC" --edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks \
+            make "rust-$class" "$RUSTC" --edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks \
                 "$S/main.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B -o OUT
             ;;
         zig)
-            run "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
+            make "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
                 --dep run -Mroot=$S/main.zig -Mrun=$C/run.zig OBJECT_A OBJECT_B
             ;;
         odin)
-            run "odin-$class" "$ODIN" build "$S" -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks \
+            make "odin-$class" "$ODIN" build "$S" -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks \
                 "-extra-linker-flags:OBJECT_A OBJECT_B" -out:OUT
             ;;
         chidoli)
             [ $class = checked ] || continue
             for b in $BACK_ENDS; do
-                run "chidoli_$b-both" env "CC=$P/$b" "$CHIDOLI" build "$S/main.chi" -o OUT --link OBJECT_A --link OBJECT_B
+                make "chidoli_$b-both" env "CC=$P/$b" "$CHIDOLI" build "$S/main.chi" -o OUT --link OBJECT_A --link OBJECT_B
             done
             ;;
         *) echo "no program $p" >&2; exit 2 ;;
@@ -117,6 +145,6 @@ for class in checked practical; do
 done
 bad=0
 for p in $pids; do wait "$p" || bad=1; done
-cat "$O"/log/*.command >"$O/commands.txt"
+cat "$O"/log/*.commands >"$O/commands.txt"
 [ $bad = 0 ] || exit 1
-echo "built: $(wc -l <"$O/commands.txt" | tr -d ' ') programs"
+echo "built: $(wc -l <"$O/names.txt" | tr -d ' ') programs"

@@ -8,17 +8,30 @@
 #include <time.h>
 
 enum { FRAMES = 1050 };
-static int64_t times[FRAMES], frames;
+static int64_t times[FRAMES], frames, start;
+static int running;
 static uint64_t digest = UINT64_C(14695981039346656037);
 
-int64_t bench_clock(void) {
+static int64_t now(void) {
     struct timespec t;
-    if (clock_gettime(CLOCK_MONOTONIC, &t)) abort();
-    return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+    int64_t ns;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) || __builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) ||
+        __builtin_add_overflow(ns, (int64_t)t.tv_nsec, &ns)) {
+        abort();
+    }
+    return ns;
 }
 
-int32_t bench_frame(int64_t number, int64_t time) {
-    if (number != frames || frames == FRAMES) abort();
+void bench_start(int64_t number) {
+    if (running || number != frames || frames == FRAMES) abort();
+    running = 1;
+    start = now();
+}
+
+int32_t bench_stop(void) {
+    int64_t end = now(), time;
+    if (!running || __builtin_sub_overflow(end, start, &time) || time < 0) abort();
+    running = 0;
     times[frames++] = time;
     return frames == FRAMES;
 }
@@ -31,9 +44,9 @@ void bench_put_f32(float v) {
     put(b);
 }
 
-void bench_end(void) {
-    if (frames != FRAMES) abort();
+void bench_finish(void) {
+    if (running || frames != FRAMES) abort();
     for (int i = 0; i < FRAMES; i++) printf("%" PRId64 "\n", times[i]);
     printf("%" PRIu64 "\n", digest);
-    if (fflush(stdout)) abort();
+    if (fflush(stdout) || ferror(stdout)) abort();
 }

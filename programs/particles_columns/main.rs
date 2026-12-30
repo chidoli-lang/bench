@@ -62,12 +62,11 @@ fn put_state(ps: &Particles) {
 fn main() {
     let mut ps = first_state(bench_bias());
     for frame in 0..FRAMES {
-        let start = bench_clock();
+        bench_start(frame);
         step(&mut ps);
-        let end = bench_clock();
-        if bench_frame(frame, end - start) != 0 {
+        if bench_stop() != 0 {
             put_state(&ps);
         }
     }
-    bench_end();
+    bench_finish();
 }

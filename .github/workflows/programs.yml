@@ -22,6 +22,7 @@ jobs:
   # Builds every program in every language and tests it. Nothing is measured here.
   # Clang and GCC are those of the machine; the others have the versions of METHOD.md.
   programs:
+    name: programs (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -75,3 +76,5 @@ jobs:
         if: runner.os == 'Linux'
       - run: programs/build.sh
       - run: programs/test.sh
+      - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
+        if: always()

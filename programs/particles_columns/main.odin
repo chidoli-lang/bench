@@ -54,10 +54,9 @@ main :: proc() {
 	ps := first_state(run.bench_bias())
 	defer delete(ps)
 	for frame in i64(0) ..< FRAMES {
-		start := run.bench_clock()
+		run.bench_start(frame)
 		step(ps)
-		end := run.bench_clock()
-		if run.bench_frame(frame, end - start) != 0 do put_state(ps)
+		if run.bench_stop() != 0 do put_state(ps)
 	}
-	run.bench_end()
+	run.bench_finish()
 }

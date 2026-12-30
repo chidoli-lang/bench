@@ -53,11 +53,11 @@ pub fn main() !void {
     const gpa = std.heap.c_allocator;
     var ps = try firstState(gpa, run.bench_bias());
     defer ps.deinit(gpa);
+    const columns = ps.slice();
     for (0..frames) |frame| {
-        const start = run.bench_clock();
-        step(ps.slice());
-        const end = run.bench_clock();
-        if (run.bench_frame(@intCast(frame), end - start) != 0) putState(ps.slice());
+        run.bench_start(@intCast(frame));
+        step(columns);
+        if (run.bench_stop() != 0) putState(columns);
     }
-    run.bench_end();
+    run.bench_finish();
 }
