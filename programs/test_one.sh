@@ -21,6 +21,10 @@ fail() {
     # programs/faults.sh waits for one message. After it the rest would take time for nothing.
     [ -z "$FAULT" ] || ! printf '%s\n' "$n: $1" | grep -Eq "^$n: $FAULT" || exit 1
 }
+# run_check.c says what differs and ends with 1; any other status is no comparison.
+different() {
+    if [ "$1" = 1 ]; then fail "$got"; else fail "status $* of the comparison: $(one_line "$got")"; fi
+}
 one_line() { printf %s "$1" | tr '\n' ' '; }
 # Three questions about an output, so that a missing one is not taken for a wrong result.
 output() { # file, seconds that the run took, checksum, what to add to a message
@@ -46,9 +50,9 @@ start=$(date +%s)
 programs/limited.sh "$O/$n" >"$T/$n.out" || fail "status $?"
 output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" ""
 
-got=$(programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
+got=$(programs/limited.sh "$O/$n.check" 2>&1) || different $? after each frame
 case $got in "same: 1050 frames, "*" values after each") ;; *) fail "no comparison" ;; esac
-got=$(BENCH_STOP=last programs/limited.sh "$O/$n.check" 2>&1) || fail "$got"
+got=$(BENCH_STOP=last programs/limited.sh "$O/$n.check" 2>&1) || different $? at the end
 case $got in "same: 1050 frames, "*" values at the end") ;; *) fail "no comparison at the end" ;; esac
 
 for b in $biases $LARGEST; do
@@ -132,7 +136,7 @@ if [ $map = yes ]; then
     status=$?
     case $1/$n in
     maps/chidoli* | maps_same_hash/c_* | maps_same_hash/odin-*) # room for a fixed number
-        refused $status && [ "$(cat "$T/$n.out")" = full ] || fail "the map stopped before it was full, or went on: status $status"
+        refused $status && [ "$(cat "$T/$n.out")" = full ] || fail "the map stopped before it was full, or went on: status $status: $(one_line "$(cat "$T/$n.out" "$T/$n.stop")")"
         grep -Eq 'map is full' "$T/$n.stop" || fail "it does not say that the map is full: $(head -3 "$T/$n.stop")"
         ;;
     *)
