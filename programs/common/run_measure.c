@@ -1,0 +1,52 @@
+// Prints the nanoseconds of each frame and then the checksum.
+#define _POSIX_C_SOURCE 200809L
+#include "run.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+enum { FRAMES = 1050 };
+static int64_t times[FRAMES], frames, start;
+static int running;
+static uint64_t digest = UINT64_C(14695981039346656037);
+
+static int64_t now(void) {
+    struct timespec t;
+    int64_t ns;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) || __builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) ||
+        __builtin_add_overflow(ns, (int64_t)t.tv_nsec, &ns)) {
+        abort();
+    }
+    return ns;
+}
+
+void bench_start(int64_t number) {
+    if (running || number != frames || frames == FRAMES) abort();
+    running = 1;
+    start = now();
+}
+
+int32_t bench_stop(void) {
+    int64_t end = now(), time;
+    if (!running || __builtin_sub_overflow(end, start, &time) || time < 0) abort();
+    running = 0;
+    times[frames++] = time;
+    return frames == FRAMES;
+}
+
+static void put(uint64_t v) { digest = (digest ^ v) * UINT64_C(1099511628211); }
+void bench_put_i64(int64_t v) { put((uint64_t)v); }
+void bench_put_f32(float v) {
+    uint32_t b;
+    memcpy(&b, &v, 4);
+    put(b);
+}
+
+void bench_finish(void) {
+    if (running || frames != FRAMES) abort();
+    for (int i = 0; i < FRAMES; i++) printf("%" PRId64 "\n", times[i]);
+    printf("%" PRIu64 "\n", digest);
+    if (fflush(stdout) || ferror(stdout)) abort();
+}

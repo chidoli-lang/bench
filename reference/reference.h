@@ -12,6 +12,9 @@
 //                        order of the list (x, y, width, height, color) and
 //                        then each pixel; nothing in the others
 // What is written has 8 bytes per value, lowest byte first.
+//
+// With REFERENCE_LIBRARY there is no main; programs/common/run_check.c then
+// takes each value and compares it with that of a program to be measured.
 #include "../shared/bias.h"
 #include <errno.h>
 #include <inttypes.h>
@@ -22,6 +25,10 @@
 
 enum { WARMUP = 50, MEASURED = 1000, FRAMES = WARMUP + MEASURED };
 
+#ifdef REFERENCE_LIBRARY
+static void reference_value(uint64_t v);
+static inline void put_u64(uint64_t v) { reference_value(v); }
+#else
 static uint64_t digest = UINT64_C(14695981039346656037);
 static enum { DIGEST, WRITE, SKIP } mode;
 static int items; // whether put_item writes
@@ -39,10 +46,11 @@ static void put_u64(uint64_t v) {
         digest = (digest ^ v) * UINT64_C(1099511628211);
     }
 }
-static inline void put_i64(int64_t v) { put_u64((uint64_t)v); }
 static inline void put_item(int64_t v) {
     if (items) write_u64((uint64_t)v);
 }
+#endif
+static inline void put_i64(int64_t v) { put_u64((uint64_t)v); }
 static inline void put_f32(float v) {
     uint32_t b;
     memcpy(&b, &v, 4);
@@ -66,6 +74,7 @@ static void state(void);           // puts the state
 static int extra(int argc, char **argv); // -1 if the arguments are not for it
 #endif
 
+#ifndef REFERENCE_LIBRARY
 static int64_t number_of(const char *s, int64_t max) {
     char *end;
     errno = 0;
@@ -111,3 +120,4 @@ int main(int argc, char **argv) {
     if (argc == 1) printf("%" PRIu64 "\n", digest);
     return fflush(stdout) || ferror(stdout) ? 1 : 0;
 }
+#endif

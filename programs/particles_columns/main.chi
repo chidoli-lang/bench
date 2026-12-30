@@ -1,0 +1,74 @@
+let count: i64 = 1000000
+let frames: i64 = 1050
+let dt: f32 = 0.016
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_i64" fn bench_put_i64(v: i64)
+
+extern "bench_put_f32" fn bench_put_f32(v: f32)
+
+extern "bench_finish" fn bench_finish()
+
+struct Particle {
+    px: f32
+    py: f32
+    vx: f32
+    vy: f32
+    mass: f32
+    kind: u8
+    tag: i64
+}
+
+fn first_state(ps: mut soa []Particle, bias: i64) {
+    for i in 0..ps.len {
+        ps[i] = Particle{
+            px: f32(i + bias) * 0.25,
+            py: f32(i + bias) * 0.125,
+            vx: f32(i % 1024 + bias) * 0.5 + 0.1,
+            vy: f32(i % 512 + bias) * 0.25 + 1.0,
+            mass: 1.0,
+            kind: u8(i % 4),
+            tag: i,
+        }
+    }
+}
+
+fn step(ps: mut soa []Particle) {
+    for i in 0..ps.len {
+        ps[i].px += ps[i].vx * dt
+        ps[i].py += ps[i].vy * dt
+    }
+}
+
+fn put_state(ps: ref soa []Particle) {
+    for i in 0..ps.len {
+        let p = ps[i]
+        bench_put_f32(p.px)
+        bench_put_f32(p.py)
+        bench_put_f32(p.vx)
+        bench_put_f32(p.vy)
+        bench_put_f32(p.mass)
+        bench_put_i64(i64(p.kind))
+        bench_put_i64(p.tag)
+    }
+}
+
+fn main() {
+    arena mem(count * 29 + 256) {
+        var ps: soa []Particle = alloc_zeroed(mut mem, count)
+        first_state(mut ps, bench_bias())
+        for frame in 0..frames {
+            bench_start(frame)
+            step(mut ps)
+            if bench_stop() != 0 {
+                put_state(ps)
+            }
+        }
+    }
+    bench_finish()
+}
