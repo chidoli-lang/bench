@@ -1,16 +1,15 @@
 # How the languages are measured
 
-Draft of 2026-12-30, open for comments. The last section holds proposals
-that are not decided yet. It carries out the plan in
-[chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994). One
-trial, on 2026-12-30, tested the method with three workloads. Its programs and
-figures will not be used as results. No result is published yet.
+Draft of 2026-12-30, open for comments. The last section holds proposals that
+are not decided yet. It carries out the plan in
+[chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994).
+One trial, on 2026-12-30, tested the method with three workloads. Its programs
+and figures will not be used as results. No result is published yet.
 
 ## Question
 
-Where is Chidoli strong and where is it weak, beside C, C++, Rust, Odin and
-Zig? The answer feeds the work on Chidoli. There is no total score and no
-ranking.
+Where is Chidoli strong and where is it weak, beside C, C++, Rust, Odin and Zig?
+The answer feeds the work on Chidoli. There is no total score and no ranking.
 
 ## Languages and compilers
 
@@ -34,9 +33,9 @@ They never share a table.
 1. **Same checks.** Integer overflow, bounds and use of a removed object are
    checked in every program. For each language and check, a table says who does
    it: the language, an option, or code written by hand.
-2. **Practical settings.** The release build that users of the language
-   normally choose. Chidoli keeps its checks here, since it has no build
-   without them, and the page says so.
+2. **Practical settings.** The release build that users of the language normally
+   choose. Chidoli keeps its checks here, since it has no build without them,
+   and the page says so.
 
 ## Programs
 
@@ -51,8 +50,10 @@ They never share a table.
 
 The first five exist for Chidoli and C in the main repository. Rules for all:
 
-- Same algorithm, input and number of steps. The input depends on a value read
-  at the start, so that no compiler can compute the result.
+- Same algorithm, input and number of steps, except in `maps` and `orders`,
+  which compare what a language offers for the task (proposals 3 and 4). The
+  input depends on a value read at the start, so that no compiler can compute
+  the result.
 - Each program prints a checksum of all its results. Different checksums make
   the run invalid.
 - Written as users of the language would write it, with its own features.
@@ -65,7 +66,7 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 | --- | --- |
 | Speed | the time of each frame: median and 99th percentile |
 | Memory | largest resident memory of the process |
-| Compile time | from nothing: no cache of an earlier build; and after a change of one constant in the main file |
+| Compile time | without a cache of the program; and after a change of one constant in the main file |
 | Size | the stripped executable, and what it links dynamically |
 | Amount of code | tokens after the usual formatter, without shared parts; for information |
 
@@ -76,16 +77,18 @@ Reading the clock is the same call in every language, and its cost is reported.
 1. 50 frames to warm up, then 1,000 measured frames, in one process.
 2. Ten rounds. Each round runs every program once, in a new random order, so
    that heat and other slow changes hit all languages alike. The seed is kept.
-3. The figure of a program is the median of its ten medians, with the lowest
-   and highest beside it. The 99th percentile is treated the same way.
+3. The figure of a program is the median of its ten medians, with the lowest and
+   highest beside it. The 99th percentile is treated the same way.
 4. Before the programs of a round, a fixed C program runs. It is a control, not
    an entry. If the highest of its ten medians is more than 3% above the lowest,
    the machine was not steady and all rounds are repeated.
 5. Two medians that differ by less than 5% of the smaller one are reported as
    not told apart by this method. That does not say that they are equal.
 
-The limits in 4 and 5 are first guesses, to be settled before the first
-published measurement.
+A run or a set of rounds is repeated at most twice. Every attempt is kept and
+published with the reason for repeating. If the third one fails too, the result
+is published as unsteady. The limits in 4 and 5 are first guesses; they are
+settled before the programs are opened for improvements.
 
 ## The machine
 
@@ -96,12 +99,13 @@ Before a measurement on Linux, checked by the script and written to the result:
 
 - mains power, performance profile, no other load;
 - automatic updates stopped for the time of the measurement;
-- the program bound to one fast core, since the cores can differ;
-- temperature and clock before and after each run. A run in which the clock
-  fell by more than 5% is repeated after a pause.
+- each measured program bound to one fast core (builds are not), since the cores
+  can differ;
+- temperature and clock before and after each run. A run in which the clock fell
+  by more than 5% is repeated after a pause.
 
-A laptop is not a server: it has fewer cores and less cooling. The results
-speak about one thread on such a machine, and the page says so.
+A laptop is not a server: it has fewer cores and less cooling. The results speak
+about one thread on such a machine, and the page says so.
 
 ## What is published
 
@@ -119,32 +123,38 @@ the proposals.
 A program of the first class stops, or refuses the operation, in these cases:
 
 - **Integer overflow:** `+`, `-`, `*` and negation, of signed and unsigned
-  integers alike, wherever the program counts or computes an amount. Where
-  wrapping is meant (random numbers, hash functions, checksums) every program
-  says so with the wrapping operation of its language and checks nothing.
-- **Bounds:** every access by an index. A loop over the elements themselves
-  needs no check.
+  integers alike, also in indices, sizes and counters. Where wrapping is meant
+  (random numbers, hash functions, checksums), the description of the workload
+  names the operation, and every program wraps without a check.
+- **Bounds:** every access to an element, by an index, a pointer or a SIMD load.
+  A loop over the elements themselves needs no check where the language
+  guarantees the range.
 - **Use of a removed object:** a handle to a removed object finds nothing, also
-  after its place was given to another object. So a place carries a count of its
-  uses, called a generation, and the handle carries it too.
+  after its place was given to another object. How a program does that is free;
+  no handle may become valid again within the run.
 
 A check that the compiler can prove and leaves out still counts as made. For
-each language and each check, a table says one of these: *language*, *option*
-(which one), *by hand*, or *before the program runs* (the compiler refuses the
-program). Checks by hand are written the same way with Clang and GCC. Odin has
-no option that checks overflow, so its programs of this class check by hand.
-C and C++ do all three by hand.
+each language and each check, a table says one or more of these: *language*,
+*option* (which one), *by hand* (code of the program, with the functions the
+compiler or the library offers for it), or *before the program runs* (the
+compiler refuses the program). C and C++ do all three by hand, with the same
+source for Clang and GCC. Odin has no option that checks overflow, so its
+programs of this class check that by hand.
 
-A small test program for each entry of the table does the forbidden thing and
-must be stopped or refused; the build fails otherwise. What a language checks
-beyond these three, such as the depth of the stack or races between threads, is
-listed under the table in words. It is not measured.
+A test for each entry does the forbidden thing with a value that is only known
+at run time, with the options of the measurement. It must end in the way the
+table says, and the same test with a permitted value must succeed.
+
+The three checks cover the program's own code, for Chidoli also the C made from
+it. What a language checks beyond them, such as the depth of the stack, is
+listed under the table. Its cost is part of the results and is not separated.
 
 ### 2. How "practical settings" are chosen
 
-The options that the language's own documentation gives for a fast release
-build. C and C++ have no such documentation; there, the `Release` type of CMake
-is used, a widely used build tool.
+One fixed set of options for each language, chosen before anything is measured:
+those that the language's own documentation gives for a fast release build. C
+and C++ have no such documentation; there, the `Release` type of CMake is used,
+a widely used build tool. The page names the checks that stay on in each.
 
 | Language | Options | Source |
 | --- | --- | --- |
@@ -154,15 +164,19 @@ is used, a widely used build tool.
 | Odin | `-o:speed`, bounds checks on | `odin build -help`, which warns of `-o:aggressive`; bounds checks are the default |
 | Zig | `-Ofast`, checks off | [the language reference](https://ziglang.org/documentation/0.17.1/#Optimization-Mode) |
 
-Two options are added, and nothing else:
+Three things are added, and nothing else:
 
 - the processor of point 7;
 - `-ffp-contract=off` for C and C++. Otherwise their compilers may join a
   multiplication and an addition into one step with one rounding, and the
-  checksums would differ.
+  checksums would differ. Chidoli passes this option to its C compiler itself;
+- `-std=c17` and `-std=c++20`, and the same C and C++ libraries for Clang and
+  GCC.
 
-The programs of the first class get the same options plus their checks:
-`-C overflow-checks=on` for Rust and `-Osafe` in place of `-Ofast` for Zig.
+The programs of the first class get the same options plus their checks: `-C
+overflow-checks=on` for Rust and `-Osafe` in place of `-Ofast` for Zig.
+
+The complete commands, as they ran, are published.
 
 Programs use the standard library of their language and no other package. What
 is missing there is written by hand and counted as code of the program.
@@ -170,7 +184,8 @@ is missing there is written by hand and counted as code of the program.
 ### 3. What a frame is
 
 The clock is read before and after one frame, in the same process. Outside the
-measured time lie: making the input, the first allocation, the last digest over
+measured time lie: making the input and the first state, which the description
+of the workload lists with the room that may be reserved, the last digest over
 all objects, and all output. Inside lie the work of the frame, memory that the
 frame itself asks for and gives back, and adding the sums of the frame to the
 checksum.
@@ -180,74 +195,95 @@ checksum.
 | `spawn` | of 160,000 objects a quarter is removed through handles and as many are created; then all are moved |
 | `particles_columns` | one step of 1,000,000 particles |
 | `maps` | with 100,000 keys: as many lookups, a quarter without a hit; a tenth of the values replaced; a tenth of the keys removed and put back; every value changed |
-| `particles_lanes` | one step of 500,003 particles that bounce off two posts, written with SIMD types where the language has them |
+| `particles_lanes` | one step of 500,003 particles that bounce off two posts, written with SIMD types, or the compiler's own SIMD functions where its stable version has no types |
 | `sprites` | 64,000 sprites move in a room with walls, are put into a list and drawn |
 | `orders` | 1,000 messages, one in five of them wrong |
 
-`sprites` draws through a function written in C, the same object file for all
-languages. Its share of the frame is measured once and stated.
+Before the programs are opened for improvements, one page per workload describes
+the frame without naming a language: order of the steps, types, random numbers,
+what counts toward the checksum, and the expected checksum. Every result that a
+frame computes counts, such as each lookup without a hit and each refused
+message.
 
-In `orders` a wrong message must leave the book as it was. **How** a program
-does that is its own choice: check first, undo by hand, or, in Chidoli, an
-attempt, which today copies the book before each message. The cost of that copy
-grows with the book. So the workload has two sizes, 64 and 4,096 open orders, and both
-are shown.
+`sprites` draws through a function written in C, the same object file for all
+languages. It is called once per frame. Preparing its input counts as part of
+the frame. Its share is measured in a separate run of each program and stated.
+
+In `orders` all programs get the same messages, which keep the number of open
+orders near the stated size. A wrong message must leave the book as it was; some
+fail at once, some only after the first changes. **How** a program does that is
+its own choice: check first, undo by hand, or, in Chidoli, an attempt, which
+today copies the book before each message. The cost of that copy grows with the
+book. So the workload has two sizes, 64 and 4,096 open orders, and both are
+shown. The way that a program uses stands beside its figure.
 
 ### 4. What may differ in `maps`
 
 The page says that this workload compares maps, not one algorithm. The rules:
 
-- Each program uses the map of its standard library, in C++
-  `std::unordered_map`. C has none; its map is written by hand after the one of
-  Chidoli, and its row says so.
+- Each program uses the map of its standard library with the usual settings, in
+  C++ `std::unordered_map`. The page names type, version and hash function.
 - Before the first key, each map is asked for room for 100,000 keys in the way
-  its library offers.
-- One table shows each map with its usual hash function, a second one with the
-  same hash function everywhere. A map that takes no hash function from outside
-  (Odin) has no row in the second.
+  its library offers. What it then takes is written down. That it grows later is
+  part of its result.
+- **First table: usual maps**, with their usual hash functions. C has no map in
+  its library, so it has no row here.
+- **Second table: the same hash function**, given in the description of the
+  workload with test values. C has a row here, with a map written by hand after
+  the one of Chidoli, and the row says so. A map that takes no hash function
+  from outside (Odin) has none.
 - The checksum does not depend on the order in which a map gives its keys.
-- A sentence beside the first table says which of the usual functions protect
-  against keys chosen by an attacker, since that costs time.
+- Beside the first table stands what the documentation of each hash function
+  says about keys chosen by an attacker. Some maps mix in a random number at
+  each start, so their inner order differs between runs; all runs are kept.
 
 ### 5. How builds are repeated
 
-- Measured is the time from the command to the finished executable.
-- **From nothing:** all caches are emptied, then an empty program is built once,
-  so that parts of the language's own library that are made only once per
-  machine are there. Then the program is built and timed.
-- **After a change:** one constant in the main file gets a value not used
-  before, and the same command runs again, with its caches.
+- Measured is the time from the command to the finished executable, with the
+  options of the practical settings only.
+- **Without a cache of the program:** all caches are emptied, then an empty
+  program is built once, since some compilers make parts of their own library at
+  the first build on a machine and others bring them along. Then the program is
+  built and timed. The time of the empty program is given beside it and is not
+  part of the figure.
+- **After a change:** the description of the workload names one number that
+  changes the result but not the structure of the code. It is set to the next
+  value of a fixed list, and the same command runs again with its caches. The
+  new checksum shows that the change arrived.
 - Ten rounds, each with all programs in a new random order. One round before
   them is not counted. Shown are the median, the lowest and the highest.
-- All cores may be used, since the build decides that itself.
-
-Both classes are built; the tables show the practical settings.
+- Every build may use all cores.
 
 ### 6. How size and code are counted
 
-- **Size:** the bytes of the executable after `strip`, linked as the compiler
-  does by itself. The dynamic libraries that `ldd` lists stand beside it with
-  their names. Their bytes are not added, since programs share them.
-- **Amount of code:** the source after the usual formatter, counted by one
-  script for all languages. A name, a keyword, a number, a string and an
-  operator count as one each. Comments, brackets, commas, semicolons and line
-  ends do not count, since languages differ in them by habit.
-- **Shared parts** are not counted: reading the clock, printing the times, and
-  the C function that draws. Checks, pools and maps written by hand are counted,
-  and their part is shown as a number of its own.
+- **Size:** the bytes of the executable file after `strip`, linked as the
+  compiler does by itself. The dynamic libraries it needs (`ldd`, on the Mac
+  `otool -L`) stand beside it with their names. Their bytes are not added, and
+  the page says that this favors programs that use libraries of the system.
+- **Amount of code:** the source as written, after the usual formatter, counted
+  by a published script. A name, a keyword, a number, a string and an operator
+  count as one each. Comments, brackets, commas, semicolons and line ends do
+  not, since languages differ in them by habit. The script has a test for each
+  language.
+- Four numbers are given: the task itself, checks written by hand, pools and
+  maps written by hand, and parts shared by all programs (clock, output, the
+  drawing function). The page says what a language brings along instead.
 
 ### 7. Which instructions may be used
 
-`x86-64-v3`, which processors have had for about ten years, for every language
-and in both classes. All the compilers can be told so. `chidoli build` has no
-option for it; it calls the C compiler named in `CC`, so `CC` names a script of
-two lines that adds `-march=x86-64-v3`. The page says so. On the Mac each
-compiler uses the processor it chooses by itself, which is written down.
+`x86-64-v3`, with the wide SIMD instructions (AVX2) that most x86-64 processors
+of the last ten years have, for every language and in both classes. All the
+compilers can be told so. `chidoli build` has no option for it; it calls the C
+compiler named in `CC`, so `CC` names a script of two lines that adds
+`-march=x86-64-v3`. That works with v0.4.0, and the page says so. On the Mac,
+every compiler is told `apple-m1`, the first of these processors.
 
 ### 8. How long the programs are open
 
-Four weeks, from the day on which all programs of all languages are published
-and build in the checks of this repository. The README names the last day.
-Then the programs are frozen and measured together. A later improvement is
-welcome at any time and counts from the next measurement, in which all programs
-are measured again.
+28 full days. They begin when all programs of all languages, the descriptions,
+the scripts, the limits and the versions of the compilers, Chidoli's too, are
+published and build in the checks of this repository. The README gives the end
+as a time in UTC, and every proposal gets an answer before it. Then everything
+is frozen under one tag and measured together. A later improvement is welcome at
+any time and counts from the next measurement, in which all programs are
+measured again.
