@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # On a Mac only here, since GitHub has too few of them: a job can wait for long
+  # and is then given up.
+  schedule:
+    - cron: "17 19 * * *"
 
 permissions:
   contents: read
@@ -20,10 +24,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, cc: gcc }
-          - { os: ubuntu-latest, cc: clang }
-          - { os: macos-latest, cc: clang }
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        cc: [clang, gcc]
+        exclude:
+          - { os: macos-latest, cc: gcc }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
@@ -39,6 +43,7 @@ jobs:
   # The same with a stop at undefined behavior and wrong use of memory. The large
   # book is left out in the lists, since it only makes them longer.
   sanitizers:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

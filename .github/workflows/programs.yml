@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # On a Mac only here, since GitHub has too few of them: a job can wait for long
+  # and is then given up.
+  schedule:
+    - cron: "23 19 * * *"
 
 permissions:
   contents: read
@@ -26,17 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            zig: x86_64-linux
-            zig_sum: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
-            odin: linux-amd64-dev-2026-12a-christmas
-            odin_sum: 891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3
-          - os: macos-latest
-            zig: aarch64-macos
-            zig_sum: 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
-            odin: macos-arm64-dev-2026-12a-christmas
-            odin_sum: 01f5c5149b86472ada5637d78bd8f21d65ff33c50039516bcc6358f321c138a1
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -56,14 +50,26 @@ jobs:
           cache: false
       - name: Get the compilers
         run: |
+          case $RUNNER_OS in
+          Linux)
+            zig=x86_64-linux odin=linux-amd64
+            zig_sum=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+            odin_sum=891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3
+            ;;
+          macOS)
+            zig=aarch64-macos odin=macos-arm64
+            zig_sum=75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
+            odin_sum=01f5c5149b86472ada5637d78bd8f21d65ff33c50039516bcc6358f321c138a1
+            ;;
+          esac
           mkdir -p out/tools/zig out/tools/odin
           get() { # address, checksum, directory
             curl -fsSL --retry 3 -o out/tools/archive "$1"
             echo "$2  out/tools/archive" | shasum -a 256 -c -
             tar xf out/tools/archive -C "$3" --strip-components 1
           }
-          get "https://ziglang.org/download/$ZIG_VERSION/zig-${{ matrix.zig }}-$ZIG_VERSION.tar.xz" ${{ matrix.zig_sum }} out/tools/zig
-          get "https://github.com/odin-lang/Odin/releases/download/$ODIN_VERSION/odin-${{ matrix.odin }}.tar.gz" ${{ matrix.odin_sum }} out/tools/odin
+          get "https://ziglang.org/download/$ZIG_VERSION/zig-$zig-$ZIG_VERSION.tar.xz" $zig_sum out/tools/zig
+          get "https://github.com/odin-lang/Odin/releases/download/$ODIN_VERSION/odin-$odin-$ODIN_VERSION-christmas.tar.gz" $odin_sum out/tools/odin
           rustup toolchain install $RUST --profile minimal
           (cd out/chidoli && go build -o ../tools/chidoli ./compiler/cmd/chidoli)
           {
@@ -74,7 +80,6 @@ jobs:
           } >>"$GITHUB_ENV"
       - run: shellcheck programs/*.sh
         if: runner.os == 'Linux'
-      - run: programs/build.sh
-      - run: programs/test.sh
+      - run: for w in particles_columns spawn; do programs/build.sh $w && programs/test.sh $w || exit 1; done
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always()

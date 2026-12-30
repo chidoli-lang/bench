@@ -1,0 +1,132 @@
+let count: i64 = 160000
+let batch: i64 = count / 4
+let frames: i64 = 1050
+let dt: f32 = 0.016
+
+extern "bench_bias" fn bench_bias() -> i64
+
+extern "bench_start" fn bench_start(number: i64)
+
+extern "bench_stop" fn bench_stop() -> i32
+
+extern "bench_put_i64" fn bench_put_i64(v: i64)
+
+extern "bench_put_f32" fn bench_put_f32(v: f32)
+
+extern "bench_put_f64" fn bench_put_f64(v: f64)
+
+extern "bench_finish" fn bench_finish()
+
+struct Entity {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    hp: i64
+}
+
+struct Removed {
+    hp: i64
+    pos: f64
+}
+
+fn shuffle(list: mut []i64, rng: mut i64) {
+    var s = list.len - 1
+    for s > 0 {
+        rng = (rng * 1103515245 + 12345) % 2147483647
+        let j = rng % (s + 1)
+        let kept = list[s]
+        list[s] = list[j]
+        list[j] = kept
+        s -= 1
+    }
+}
+
+fn first_state(pool: mut Pool[Entity], handles: mut []Handle[Entity], order: mut []i64, turn: mut []i64, bias: i64) {
+    for i in 0..count {
+        let f = f32((i * 13) % 1000 + 1 + bias) * 0.04
+        let e = Entity{
+            x: f,
+            y: f * 0.5,
+            vx: f32(i % 9 - 4 + bias) * 0.1,
+            vy: f32(i % 7 - 3 + bias) * 0.1,
+            hp: i % 50 + 10 + bias,
+        }
+        handles[i] = insert(mut pool, e)
+        order[i] = i
+    }
+    for k in 0..batch {
+        turn[k] = k
+    }
+    var rng = 987654321 + bias
+    shuffle(mut order, mut rng)
+    shuffle(mut turn, mut rng)
+}
+
+fn step(pool: mut Pool[Entity], handles: mut []Handle[Entity], order: ref []i64, turn: ref []i64, n: i64) -> Removed {
+    let offset = n * batch % count
+    var removed = Removed{hp: 0, pos: 0.0}
+    for k in 0..batch {
+        let i = order[(offset + k) % count]
+        match remove(mut pool, handles[i]) {
+            Some(e) {
+                removed.hp += e.hp
+                removed.pos += f64(e.x + e.y)
+            }
+            None {}
+        }
+    }
+
+    let base = removed.hp % 100 + 10
+    for k in 0..batch {
+        let i = order[(offset + turn[k]) % count]
+        let f = f32((i + n) % 1000) * 0.05
+        handles[i] = insert(mut pool, Entity{x: f, y: f * 0.5, vx: 0.25, vy: -0.125, hp: base + k % 17})
+    }
+
+    for i in 0..pool.rows.len {
+        pool.rows[i].x += pool.rows[i].vx * dt
+        pool.rows[i].y += pool.rows[i].vy * dt
+        pool.rows[i].hp += 1
+    }
+    return removed
+}
+
+fn put_state(pool: ref Pool[Entity], handles: ref []Handle[Entity]) {
+    for i in 0..handles.len {
+        match get(pool, handles[i]) {
+            Some(e) {
+                bench_put_f32(e.x)
+                bench_put_f32(e.y)
+                bench_put_f32(e.vx)
+                bench_put_f32(e.vy)
+                bench_put_i64(e.hp)
+            }
+            None {}
+        }
+    }
+}
+
+fn main() {
+    var results: [frames]Removed = zeroed()
+    arena mem(count * 56 + batch * 8 + 256) {
+        var pool: Pool[Entity] = alloc_pool(mut mem, count)
+        var handles: []Handle[Entity] = alloc_zeroed(mut mem, count)
+        var order: []i64 = alloc_zeroed(mut mem, count)
+        var turn: []i64 = alloc_zeroed(mut mem, batch)
+        first_state(mut pool, mut handles, mut order, mut turn, bench_bias())
+        for frame in 0..frames {
+            bench_start(frame)
+            results[frame] = step(mut pool, mut handles, order, turn, frame)
+            let due = i64(bench_stop())
+            if due != 0 {
+                for r in (frame + 1 - due)..(frame + 1) {
+                    bench_put_i64(results[r].hp)
+                    bench_put_f64(results[r].pos)
+                }
+                put_state(pool, handles)
+            }
+        }
+    }
+    bench_finish()
+}

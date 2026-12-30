@@ -16,6 +16,16 @@ static inline int64_t add(int64_t a, int64_t b) {
     if (__builtin_add_overflow(a, b, &r)) stop("integer overflow");
     return r;
 }
+static inline int64_t mul(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_mul_overflow(a, b, &r)) stop("integer overflow");
+    return r;
+}
+static inline uint32_t add_u32(uint32_t a, uint32_t b) {
+    uint32_t r;
+    if (__builtin_add_overflow(a, b, &r)) stop("integer overflow");
+    return r;
+}
 // The index i of an array with n elements.
 static inline int64_t at(int64_t i, int64_t n) {
     if (i < 0 || i >= n) stop("index outside");
@@ -23,6 +33,8 @@ static inline int64_t at(int64_t i, int64_t n) {
 }
 #else
 static inline int64_t add(int64_t a, int64_t b) { return a + b; }
+static inline int64_t mul(int64_t a, int64_t b) { return a * b; }
+static inline uint32_t add_u32(uint32_t a, uint32_t b) { return a + b; }
 static inline int64_t at(int64_t i, int64_t n) {
     (void)n;
     return i;
