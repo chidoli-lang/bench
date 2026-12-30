@@ -8,7 +8,7 @@ extern "step_handle" fn step_handle() -> i64
 
 extern "step_value" fn step_value() -> i64
 
-extern "step_object" fn step_object(hp: i64, x: f32)
+extern "step_object" fn step_object(hp: i64, x: f32, y: f32, vx: f32, vy: f32)
 
 struct Entity {
     x: f32
@@ -26,24 +26,32 @@ fn main() {
         for what != 0 {
             if what == 1 {
                 let v = step_value()
-                handles[step_handle()] = insert(mut pool, Entity{x: f32(v % 4096), y: 0.0, vx: 0.0, vy: 0.0, hp: v})
+                let e = Entity{
+                    x: f32(v % 4096),
+                    y: f32(v % 1021),
+                    vx: f32(v % 509),
+                    vy: f32(v % 251),
+                    hp: v,
+                }
+                handles[step_handle()] = insert(mut pool, e)
             } else if what == 2 {
                 match get(pool, handles[step_handle()]) {
                     Some(e) {
-                        step_object(e.hp, e.x)
+                        step_object(e.hp, e.x, e.y, e.vx, e.vy)
                     }
                     None {}
                 }
             } else if what == 3 {
                 match remove(mut pool, handles[step_handle()]) {
                     Some(e) {
-                        step_object(e.hp, e.x)
+                        step_object(e.hp, e.x, e.y, e.vx, e.vy)
                     }
                     None {}
                 }
             } else {
                 for i in 0..pool.rows.len {
-                    step_object(pool.rows[i].hp, pool.rows[i].x)
+                    let e = pool.rows[i]
+                    step_object(e.hp, e.x, e.y, e.vx, e.vy)
                 }
             }
             what = step_next()

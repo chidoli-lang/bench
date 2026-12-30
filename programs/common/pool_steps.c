@@ -62,6 +62,18 @@ static void make_steps(void) {
     for (int i = 0; i < ROOM; i++) insert();
     for (int h = 0; h < handles; h++) find(h);
     all();
+    // The same places again and again, more often than the 263 times of a run: once one
+    // place, then 100 of them. All their old handles are tried after it.
+    for (int i = 0; i < 1000; i++) {
+        take(live[ROOM - 1]);
+        insert();
+    }
+    for (int round = 0; round < 600; round++) {
+        for (int i = 0; i < 100; i++) take(live[live_count - 1]);
+        for (int i = 0; i < 100; i++) insert();
+    }
+    for (int h = 0; h < handles; h++) find(h);
+    all();
     // Steps in random order: half of the handles belong to objects that are there.
     uint64_t rng = 88172645463325252;
     for (int i = 0; i < RANDOM; i++) {
@@ -140,8 +152,8 @@ int32_t step_next(void) {
 }
 int64_t step_handle(void) { return steps[now].handle; }
 int64_t step_value(void) { return steps[now].value; }
-void step_object(int64_t hp, float x) {
-    if (x != (float)(hp % 4096)) fail("an object with mixed fields");
+void step_object(int64_t hp, float x, float y, float vx, float vy) {
+    if (x != (float)(hp % 4096) || y != (float)(hp % 1021) || vx != (float)(hp % 509) || vy != (float)(hp % 251)) fail("an object with mixed fields");
     objects++;
     sum += mixed(hp);
 }

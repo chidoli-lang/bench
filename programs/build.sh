@@ -34,6 +34,15 @@ Darwin/arm64)
     ;;
 *) echo "no options for this machine" >&2; exit 1 ;;
 esac
+case " $PROGRAMS " in *" cpp "*)
+    # Clang can find another GCC than $GXX, and with it another library.
+    [ "$BACK_ENDS" = clang ] || LIBRARY="$LIBRARY --gcc-install-dir=$(dirname "$("$GXX" -print-libgcc-file-name)")"
+    library() { echo '#include <cstddef>' | "$@" -std=c++20 -x c++ -dM -E - | grep -E '^#define (__GLIBCXX__|_GLIBCXX_RELEASE|_LIBCPP_VERSION) ' | sort; }
+    # shellcheck disable=SC2086 # several options
+    CXX_LIBRARY=$(library "$CLANGXX" $LIBRARY) && [ -n "$CXX_LIBRARY" ] || { echo "no C++ library found" >&2; exit 1; }
+    [ "$BACK_ENDS" = clang ] || [ "$CXX_LIBRARY" = "$(library "$GXX")" ] || { echo "Clang and GCC have different C++ libraries" >&2; exit 1; }
+    ;;
+esac
 [ -f "$S/main.c" ] || { echo "no workload $W" >&2; exit 2; }
 rm -rf "${O:?}" && mkdir -p "$O/parts" "$O/log" || exit 1
 
@@ -54,6 +63,8 @@ run() {
         # shellcheck disable=SC2086 # a command with its arguments
         echo "\$ $v" && $v 2>&1 | head -8
     done
+    echo "the C++ library, and what else Clang reads:" && echo "$CXX_LIBRARY"
+    "$CLANGXX" -v 2>&1 | grep -E '^(Configuration file|InstalledDir)'
     echo "where they are:"
     for v in "$CLANG" "$CLANGXX" "$GCC" "$GXX" "$RUSTC" "$ZIG" "$ODIN" "$CHIDOLI"; do command -v "$v" || echo "not found: $v"; done
     # Chidoli has no command for its version; Go writes the commit into the compiler.

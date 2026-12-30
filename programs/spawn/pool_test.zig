@@ -5,7 +5,11 @@ const pools = @import("pool.zig");
 extern fn step_next() i32;
 extern fn step_handle() i64;
 extern fn step_value() i64;
-extern fn step_object(hp: i64, x: f32) void;
+extern fn step_object(hp: i64, x: f32, y: f32, vx: f32, vy: f32) void;
+
+fn rest(v: i64, n: i64) f32 {
+    return @floatFromInt(@rem(v, n));
+}
 
 const Entity = struct { x: f32, y: f32, vx: f32, vy: f32, hp: i64 };
 
@@ -20,14 +24,19 @@ pub fn main() !void {
             0 => return,
             1 => {
                 const v = step_value();
-                const x: f32 = @floatFromInt(@rem(v, 4096));
-                handles[@intCast(step_handle())] = try pool.insert(.{ .x = x, .y = 0, .vx = 0, .vy = 0, .hp = v });
+                handles[@intCast(step_handle())] = try pool.insert(.{
+                    .x = rest(v, 4096),
+                    .y = rest(v, 1021),
+                    .vx = rest(v, 509),
+                    .vy = rest(v, 251),
+                    .hp = v,
+                });
             },
-            2 => if (pool.get(handles[@intCast(step_handle())])) |e| step_object(e.hp, e.x),
-            3 => if (pool.remove(handles[@intCast(step_handle())])) |e| step_object(e.hp, e.x),
+            2 => if (pool.get(handles[@intCast(step_handle())])) |e| step_object(e.hp, e.x, e.y, e.vx, e.vy),
+            3 => if (pool.remove(handles[@intCast(step_handle())])) |e| step_object(e.hp, e.x, e.y, e.vx, e.vy),
             else => {
                 var objects = pool.iterator();
-                while (objects.next()) |e| step_object(e.hp, e.x);
+                while (objects.next()) |e| step_object(e.hp, e.x, e.y, e.vx, e.vy);
             },
         }
     }

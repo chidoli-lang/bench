@@ -47,7 +47,7 @@ is the measured one. `test.sh` also tests that
 - numbers are rounded to nearest and very small ones are kept, when the program
   asks for `bias`, before and after each frame, and at the end;
 - a pool finds, removes and goes through exactly the objects that are there, in
-  2,890,262 steps that are the same for all languages (`common/pool_steps.c`). No
+  3,531,622 steps that are the same for all languages (`common/pool_steps.c`). No
   handle finds or removes a removed object, also after its place was given away, and
   a full pool stops with a message;
 - the whole executable, also what no frame reaches, contains no instruction that
