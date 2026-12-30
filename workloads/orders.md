@@ -99,12 +99,13 @@ own before the message.
 | --- | --- |
 | `limits` | right messages at each limit, `cash` of exactly 2^63 - 1 among them, and wrong ones just beyond |
 | `cases` | every kind of wrong message at every point where it can fail, see below; in four lists by the number of parts |
-| `seed` | 50,000 messages of the generator for each of the seeds 1 and 2, then some that empty a quarter of the book and fill it completely |
+| `seed` | 50,000 messages of the generator for each of the seeds 1 and 2 |
 
-After each message of `cases` an order is changed, two are cancelled, the book
-is filled until one order more is refused, and it goes back to the number of
-orders that it had. How often each wrong message occurs, for each of the two
-sizes:
+After each wrong message that `cases` is about, an order is changed and two are
+cancelled, if there are any; the book is filled until one order more is refused,
+and it goes back to the number of orders that it had. At the end of `cases`,
+`limits` and `seed` the book loses some orders and is filled completely. How
+often each wrong message occurs, for each of the two sizes:
 
 | Wrong message | Reason | Empty book | Half full | Full |
 | --- | --- | --- | --- | --- |

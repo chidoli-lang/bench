@@ -24,10 +24,15 @@ int main(int argc, char **argv) {
     FILE *f = argc == 3 ? fopen(argv[2], "r") : NULL;
     if (!f || (size != 64 && size != 4096)) return 2;
     uint64_t want_digest;
-    while (fscanf(f, "%" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNu64, &want[0], &want[1],
-                  &want[2], &want[3], &want[4], &want[5], &want[6], &want_digest) == 8) {
+    int got;
+    while ((got = fscanf(f, "%" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNd64 " %" SCNu64, &want[0], &want[1],
+                  &want[2], &want[3], &want[4], &want[5], &want[6], &want_digest)) == 8) {
         const char *error = NULL;
         count++;
+        if (want[0] != count) {
+            printf("replay: message %" PRId64 " stands in the place of %" PRId64 "\n", want[0], count);
+            return 1;
+        }
         if (!read_values(head, 6) || head[4] < 0 || head[4] > size || !read_values(values, 3 * head[4])) {
             printf("message %" PRId64 ": the state is missing or cut off\n", count);
             return 1;
@@ -48,7 +53,11 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
-    if (!feof(f) || getchar() != EOF || ferror(stdin)) {
+    if (got != EOF || ferror(f)) {
+        printf("replay: the line after message %" PRId64 " is not complete\n", count);
+        return 1;
+    }
+    if (getchar() != EOF || ferror(stdin)) {
         printf("more states than messages, or an error\n");
         return 1;
     }

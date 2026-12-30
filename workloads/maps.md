@@ -68,14 +68,14 @@ source of the library, and which form it gets.
 How many different places the 100,000 keys get, beside the median of random
 numbers made 20 times:
 
-| Places | Random | Lowest bits of `r` | Highest bits of `h` | Lowest bits of `h` | Highest bits of `r` |
+| Places | Random, by the lowest bits; by the highest | Lowest bits of `r` | Highest bits of `h` | Lowest bits of `h` | Highest bits of `r` |
 | --- | --- | --- | --- | --- | --- |
-| 2^17 | 69,971 | 70,007 | 70,086 | 51,371 | 51,178 |
-| 2^18 | 83,129 | 83,090 | 83,319 | 69,971 | 69,797 |
+| 2^17 | 69,971; 69,993 | 70,007 | 70,086 | 51,371 | 51,178 |
+| 2^18 | 83,129; 83,121 | 83,090 | 83,319 | 69,971 | 69,797 |
 
 The first two pairs are what the table above gives; the last two show why it
 matters. With the remainder by 107,897, a prime number, it is 65,243 places, and
-65,109 with random numbers.
+65,197 with random numbers.
 
 **Marks.** Many maps keep a few more bits of each hash value, often the highest
 7 of 64, and compare a key only if they are the same. Good places are not enough
@@ -109,8 +109,9 @@ numbers made 20 times, it uses at least 99% of the places, no mark is rarer than
 0.9 times or commoner than 1.1 times, and none of the three rates is more than
 1.25 times as high. Otherwise the map gets another form, which is written here,
 or no row. `reference/maps_hash_quality.c` fails if a form of the table above
-misses one of these limits. Like the other limits of METHOD.md, these are
-settled before the review begins.
+misses one of these limits with 17 or 18 bits, or with the remainder by 107,897.
+For other numbers of places this has to be counted. Like the other limits of
+METHOD.md, these are settled before the review begins.
 
 **Test.** The checksum does not depend on the hash function, so each program of
 the second table is tested alone: the function that it gives to its map, or the

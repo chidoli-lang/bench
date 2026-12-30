@@ -23,8 +23,8 @@ list() { # size, name
     wait $first || return 1
     "$p" verify "$f" >"$f.verify" || { echo "$f: $(cat "$f.verify")" >&2; return 1; }
     case $1_$2 in 4096_cases*) ;; *)
-        "$p" states "$f" 1 9999999 | "$O/orders_states" "$1" "$f.replay" >"$f.states" &&
-            [ "$(cat "$f.states")" = "$(cut -d' ' -f1 "$f.verify")" ] || { echo "$f: states: $(cat "$f.states")" >&2; return 1; }
+        { "$p" states "$f" 1 9999999; echo $? >"$f.status"; } | "$O/orders_states" "$1" "$f.replay" >"$f.states" &&
+            [ "$(cat "$f.status")" = 0 ] && [ "$(cat "$f.states")" = "$(cut -d' ' -f1 "$f.verify")" ] || { echo "$f: states: $(cat "$f.states")" >&2; return 1; }
     esac
     awk '
         FILENAME == ARGV[1] { if ($1 != "#") n++; else if ($2 == "wrong") want[n + 1] = $3 + 0; next }
@@ -51,7 +51,13 @@ list() { # size, name
 
 pids=
 for size in ${SIZES:-64 4096}; do
-    cp reference/lists/orders_limits.txt "$L/${size}_limits" || exit 1
+    # One order is left at the end; the book becomes full, loses a quarter, and becomes
+    # full again. Nothing can be filled any more, since cash is at its limit.
+    { cat reference/lists/orders_limits.txt && awk -v n="$size" 'BEGIN {
+        for (i = 1; i < n; i++) print "ADD " 1000 + i " 1 1"
+        for (i = 1; i <= n / 4; i++) print "CANCEL " 1000 + 3 * i
+        for (i = 1; i <= n / 4; i++) print "ADD " 900000 - i " 1 1"
+    }'; } >"$L/${size}_limits" || exit 1
     for parts in 2_4 5_6 7_7 8_8; do
         $O/orders_cases "$size" ${parts%_*} ${parts#*_} >"$L/${size}_cases_$parts" || exit 1
     done

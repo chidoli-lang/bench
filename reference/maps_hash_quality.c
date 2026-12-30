@@ -44,15 +44,22 @@ struct Numbers {
     int64_t seen, false_marks; // marks looked at for all lookups; wrong ones that fit
 };
 
-// Places from the lowest `bits` bits, or from the highest if `top`; marks from the
-// highest 7 bits. A map that takes the highest bits as the place gets no mark here.
-static struct Numbers count(enum Form f, uint64_t seed, int bits, int top) {
+// How a map gets the place. Marks are the highest 7 bits; they are counted only for
+// the lowest bits as the place.
+enum Way { LOWEST, HIGHEST, REMAINDER };
+static int64_t place(uint64_t v, enum Way way, int64_t size) {
+    if (way == LOWEST) return (int64_t)(v & (uint64_t)(size - 1));
+    if (way == REMAINDER) return (int64_t)(v % (uint64_t)size);
+    return (int64_t)(v >> (size == 1 << 17 ? 47 : 46));
+}
+
+static struct Numbers count(enum Form f, uint64_t seed, enum Way way, int64_t size) {
     static uint64_t all[COUNT + MISSES], slot[1 << 18];
     static uint8_t used[1 << 18];
     static int32_t first[1 << 18], after[COUNT];
-    int64_t size = INT64_C(1) << bits, mask = size - 1, marks[128] = {0};
+    int64_t mask = size - 1, marks[128] = {0};
     struct Numbers n = {0};
-#define PLACE(v) ((int64_t)(top ? (v) >> (64 - bits) : (v) & (uint64_t)mask))
+#define PLACE(v) place(v, way, size)
 #define MARK(v) ((v) >> 57)
     for (int64_t i = 0; i < COUNT; i++) all[i] = hash(f, seed, key_of((uint32_t)i));
     for (int64_t i = 0; i < MISSES; i++) all[COUNT + i] = hash(f, seed, key_of((uint32_t)(COUNT + 4 * i)));
@@ -79,6 +86,7 @@ static struct Numbers count(enum Form f, uint64_t seed, int bits, int top) {
         if (marks[i] < n.least) n.least = marks[i];
         if (marks[i] > n.most) n.most = marks[i];
     }
+    if (way != LOWEST) return n;
     // A table that looks at 16 marks at once, from the place on, and goes on by 16,
     // 32, 48 and so on until 16 with a free one: a common way to use marks.
     memset(used, 0, sizeof used);
@@ -133,8 +141,8 @@ static void figures(struct Numbers n, int64_t *f) {
 }
 
 // `twice` holds two times each figure, so that a median of 20 stays whole.
-static void line(const char *name, int bits, int marks, const int64_t *twice) {
-    printf("%-22s 2^%d", name, bits);
+static void line(const char *name, int marks, const int64_t *twice) {
+    printf("  %-22s", name);
     for (int i = 0; i < FIGURES; i++) {
         if (i > 0 && !marks) printf("        -");
         else if (i < PLACE_RATE) printf(" %6" PRId64 ".%d", twice[i] / 2, twice[i] % 2 ? 5 : 0);
@@ -160,17 +168,20 @@ static int good(int marks, const int64_t *f, const int64_t *median) {
 }
 
 int main(void) {
-    static const struct { const char *name; enum Form form; int top, used; } forms[] = {
-        {"r, r: lowest bits", LOW, 0, 1},       {"h, h: highest bits", HIGH, 1, 1},       {"not used: h, h lowest", HIGH, 0, 0},
-        {"not used: h, r lowest", MIXED, 0, 0}, {"not used: r, r highest", LOW, 1, 0},
+    static const struct { const char *name; enum Way way; int64_t size; } ways[] = {
+        {"lowest 17 bits", LOWEST, 1 << 17},   {"lowest 18 bits", LOWEST, 1 << 18},    {"highest 17 bits", HIGHEST, 1 << 17},
+        {"highest 18 bits", HIGHEST, 1 << 18}, {"remainder by 107897", REMAINDER, 107897},
     };
+    static const struct { const char *name; enum Form form; } forms[] = {{"r, r", LOW}, {"h, h", HIGH}, {"h, r", MIXED}};
     int bad = 0;
-    printf("form                   size   places   rarest  commonest  place  missing    false  within the limits\n");
-    for (int bits = 17; bits <= 18; bits++) {
+    printf("  form                     places   rarest  commonest  place  missing    false\n");
+    for (size_t w = 0; w < sizeof ways / sizeof *ways; w++) {
+        enum Way way = ways[w].way;
+        int marks = way == LOWEST;
         int64_t v[FIGURES][SEEDS], least[FIGURES], median[FIGURES], most[FIGURES];
         for (int s = 0; s < SEEDS; s++) {
             int64_t f[FIGURES];
-            figures(count(RANDOM, (uint64_t)s, bits, 0), f);
+            figures(count(RANDOM, (uint64_t)s, way, ways[w].size), f);
             for (int i = 0; i < FIGURES; i++) v[i][s] = f[i];
         }
         for (int i = 0; i < FIGURES; i++) {
@@ -179,20 +190,22 @@ int main(void) {
             median[i] = v[i][SEEDS / 2 - 1] + v[i][SEEDS / 2];
             most[i] = 2 * v[i][SEEDS - 1];
         }
-        line("random, least of 20", bits, 1, least);
+        printf("place: %s\n", ways[w].name);
+        line("random, least of 20", marks, least);
         printf("\n");
-        line("random, median", bits, 1, median);
+        line("random, median", marks, median);
         printf("\n");
-        line("random, most of 20", bits, 1, most);
+        line("random, most of 20", marks, most);
         printf("\n");
         for (size_t k = 0; k < sizeof forms / sizeof *forms; k++) {
             int64_t f[FIGURES];
-            figures(count(forms[k].form, 0, bits, forms[k].top), f);
+            figures(count(forms[k].form, 0, way, ways[w].size), f);
             for (int i = 0; i < FIGURES; i++) f[i] *= 2;
-            line(forms[k].name, bits, !forms[k].top, f);
-            int ok = good(!forms[k].top, f, median);
-            if (forms[k].used && !ok) bad = 1;
-            printf("  %s\n", ok ? "yes" : "no");
+            line(forms[k].name, marks, f);
+            // The form that workloads/maps.md gives to a map of this kind.
+            int used = forms[k].form == (way == HIGHEST ? HIGH : LOW), ok = good(marks, f, median);
+            if (used && !ok) bad = 1;
+            printf("  %s, %s\n", used ? "used" : "not used", ok ? "within the limits" : "misses a limit");
         }
     }
     return bad;
