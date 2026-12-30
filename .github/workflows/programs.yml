@@ -33,8 +33,8 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         # In parallel, since the tests of the maps and of the large book take longest.
         # The large book has four jobs, each with some of the languages, after the colon.
-        # `faults` tests the tests with errors put in on purpose, half of them in each job.
-        workloads: [particles_columns particles_lanes, spawn guarantees, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/2", "faults: 2/2", maps, maps_same_hash]
+        # `faults` tests the tests with errors put in on purpose, a fifth of them in each job.
+        workloads: [particles_columns particles_lanes, spawn guarantees, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/5", "faults: 2/5", "faults: 3/5", "faults: 4/5", "faults: 5/5", maps, maps_same_hash]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

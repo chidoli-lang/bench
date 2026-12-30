@@ -1,5 +1,6 @@
 package main
 
+import "core:fmt"
 import "../common/steps"
 import "keys"
 
@@ -26,7 +27,8 @@ main :: proc() {
 			// whether one went.
 			before := len(m)
 			k, v := delete_key(&m, key)
-			if key in m || k != (len(m) < before ? key : 0) do panic("wrong removal")
+			if key in m do fmt.panicf("key %d is still there", key)
+			if k != (len(m) < before ? key : 0) do panic("another key was removed")
 			if len(m) == before - 1 do steps.step_answer(v)
 		case 4:
 			m[key] = steps.step_value()
