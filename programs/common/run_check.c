@@ -1,11 +1,12 @@
 // Runs the reference program beside the program and compares every value of the
 // results and the state after every frame, all bits of it. REFERENCE names the source.
+enum { items = 0 }; // sprites.c gives single results only if it is set; none are needed here
 #include REFERENCE
 #include "run.h"
 #include <float.h>
 
 static uint64_t *expected;
-static int64_t count, room, position, frames;
+static int64_t count, space, position, frames;
 static int running;
 
 static void fail(const char *what) {
@@ -16,9 +17,9 @@ static void fail(const char *what) {
 
 // One value of the reference program.
 static void reference_value(uint64_t v) {
-    if (count == room) {
-        room = room ? 2 * room : 1024;
-        expected = realloc(expected, (size_t)room * sizeof *expected);
+    if (count == space) {
+        space = space ? 2 * space : 1024;
+        expected = realloc(expected, (size_t)space * sizeof *expected);
         if (!expected) exit(1);
     }
     expected[count++] = v;

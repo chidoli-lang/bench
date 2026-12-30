@@ -32,7 +32,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         # In parallel, since the tests of the maps take longest.
-        workloads: [particles_columns particles_lanes spawn, maps, maps_same_hash]
+        workloads: [particles_columns particles_lanes spawn, sprites, maps, maps_same_hash]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

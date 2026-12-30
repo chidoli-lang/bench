@@ -10,6 +10,9 @@
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
 # and the maps have one from map_test.*:
 #   <name>.map      does the steps of map_steps.c with the map of the program
+# The programs of sprites are linked with the drawing function too, one object file for all,
+# and have one executable more:
+#   <name>.record   like the first, but writes down each list that it draws
 # maps has two tables: `maps` builds the programs with the usual maps, and maps_same_hash
 # those with the same hash function. Chidoli's is the same in both and is built once.
 # The end of a name is the class: "checked" (same checks) or "practical". Chidoli has
@@ -91,6 +94,12 @@ echo "typedef int nothing;" >"$P/none.c"
 part pool_steps $C/pool_steps.c && part map_steps $C/map_steps.c && part bias shared/bias.c && part none "$P/none.c" && part test_bias $C/test_bias.c && part measure $C/run_measure.c &&
     part check $C/run_check.c -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/${W%_same_hash}.c\"" || exit 1
 
+draw=""
+if [ "$W" = sprites ]; then
+    draw=yes
+    part draw shared/sprites_draw.c && part draw_record shared/sprites_draw.c -DSPRITES_RECORD || exit 1
+fi
+
 # `chidoli build` has no option for the processor; it calls the compiler in CC.
 for b in $BACK_ENDS; do
     [ "$b" = gcc ] && real=$GCC || real=$CLANG
@@ -100,14 +109,16 @@ for b in $BACK_ENDS; do
     sed "s|^|# $P/$b: |" "$P/$b" >>"$LOG"
 done
 
-# Runs a command once for each executable of KINDS. OUT stands for the executable, and A and B for the
-# two object files.
+# Runs a command once for each executable of KINDS. OUT stands for the executable, and
+# OBJECT_A, OBJECT_B and OBJECT_C for the object files; only sprites has the third.
 each() { # name, command
     n=$1
     shift
     LOG=$O/log/$n.$SOURCE.commands
     for kind in $KINDS; do
+        c=$P/draw.o
         case $kind in
+        record) out=$O/$n.record a=$P/measure.o b=$P/bias.o c=$P/draw_record.o ;;
         measure) out=$O/$n a=$P/measure.o b=$P/bias.o ;;
         check) out=$O/$n.check a=$P/check.o b=$P/none.o ;; # check.o has a bias of its own
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
@@ -117,7 +128,7 @@ each() { # name, command
         (
             for word; do
                 shift
-                word=$(printf '%s\n' "$word" | sed "s|OUT|$out|g; s|OBJECT_A|$a|g; s|OBJECT_B|$b|g")
+                word=$(printf '%s\n' "$word" | sed "s|OUT|$out|g; s|OBJECT_A|$a|g; s|OBJECT_B|$b|g; s|OBJECT_C|$c|g")
                 set -- "$@" "$word"
             done
             run "$@"
@@ -137,7 +148,7 @@ make() {
 # The tests that a workload must have; without the source of one the build fails.
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; *) SOURCES=main ;; esac
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) KINDS="measure check bias" ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) KINDS="measure check bias${draw:+ record}" ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"
@@ -157,25 +168,25 @@ for SOURCE in $SOURCES; do
                     [ "$b" = gcc ] && cc=$GCC
                     [ $p = cpp ] && cc=$CLANGXX std=c++20 more="$LIBRARY $assertions"
                     [ $p = cpp ] && [ "$b" = gcc ] && cc=$GXX more=$assertions
-                    make "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/$SOURCE.$p" OBJECT_A OBJECT_B -o OUT
+                    make "${p}_$b-$class" "$cc" -std=$std -O3 -DNDEBUG -ffp-contract=off $CPU $checks $more "$S/$SOURCE.$p" OBJECT_A OBJECT_B ${draw:+OBJECT_C} -o OUT
                 done
                 ;;
             rust) # the options that Cargo gives for --release
                 make "rust-$class" "$RUSTC" --edition 2024 -C opt-level=3 -C strip=debuginfo -C target-cpu=$RUST_CPU -C overflow-checks=$rust_checks \
-                    "$S/$SOURCE.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B -o OUT
+                    "$S/$SOURCE.rs" -C link-arg=OBJECT_A -C link-arg=OBJECT_B ${draw:+-C link-arg=OBJECT_C} -o OUT
                 ;;
             zig)
                 make "zig-$class" "$ZIG" build-exe -lc -O$zig_mode -mcpu $ZIG_CPU --cache-dir $O/zig-cache -femit-bin=OUT \
-                    $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B
+                    $zig_deps -Mroot=$S/$SOURCE.zig $zig_modules -Mrun=$C/run.zig OBJECT_A OBJECT_B ${draw:+OBJECT_C}
                 ;;
             odin)
                 make "odin-$class" "$ODIN" build "$S/$SOURCE.odin" -file -o:speed -microarch:$ODIN_CPU -define:CHECKS=$odin_checks \
-                    "-extra-linker-flags:OBJECT_A OBJECT_B" -out:OUT
+                    "-extra-linker-flags:OBJECT_A OBJECT_B${draw:+ OBJECT_C}" -out:OUT
                 ;;
             chidoli)
                 [ $class = checked ] || continue
                 for b in $BACK_ENDS; do
-                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$S/$SOURCE.chi" -o OUT --link OBJECT_A --link OBJECT_B
+                    make "chidoli_$b-both" env "CC=$P/$b" "CC_LOG=$P/chidoli_$b.$SOURCE.txt" "$CHIDOLI" build "$S/$SOURCE.chi" -o OUT --link OBJECT_A --link OBJECT_B ${draw:+--link OBJECT_C}
                 done
                 ;;
             *) echo "no program $p" >&2; exit 2 ;;

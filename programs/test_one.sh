@@ -57,6 +57,12 @@ if [ "$1" = spawn ]; then
     grep -Eqi 'pool is full|PoolFull|R0506' "$T/$n.stop" || fail "it does not say that the pool is full: $(head -3 "$T/$n.stop")"
 fi
 
+# All lists of rectangles.
+if [ "$1" = sprites ]; then
+    got=$(programs/limited.sh reference/compare_rects.sh "$O/$n.record" 2>&1) || fail "lists of rectangles: status $?: $got"
+    case $got in "all 1050 lists of rectangles are the same") ;; *) fail "the lists of rectangles were not compared: $got" ;; esac
+fi
+
 # The steps of map_steps.c.
 case $1 in maps*) map=yes ;; *) map=no ;; esac
 if [ $map = yes ]; then

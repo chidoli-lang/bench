@@ -45,3 +45,23 @@ to_u32 :: #force_inline proc(a: i64) -> u32 {
 	}
 	return u32(a)
 }
+
+add_i32 :: #force_inline proc(a, b: i32) -> i32 {
+	when CHECKS {
+		r, over := intrinsics.overflow_add(a, b)
+		if over do panic("integer overflow")
+		return r
+	} else {
+		return a + b
+	}
+}
+
+sub_i32 :: #force_inline proc(a, b: i32) -> i32 {
+	when CHECKS {
+		r, over := intrinsics.overflow_sub(a, b)
+		if over do panic("integer overflow")
+		return r
+	} else {
+		return a - b
+	}
+}
