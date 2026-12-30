@@ -6,5 +6,5 @@ same programs. The aim is to find where Chidoli is strong and where it is weak.
 There is no total score and no ranking.
 
 **No result is published yet.** The rules come first, so that everyone can read
-them before anything is published: [METHOD.md](METHOD.md). They are a draft;
-open an issue if one of them is unfair to a language.
+them before anything is published: [METHOD.md](METHOD.md). Open an issue if one
+of them is unfair to a language.

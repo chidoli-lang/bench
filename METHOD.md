@@ -1,7 +1,8 @@
 # How the languages are measured
 
-Draft of 2026-12-30, open for comments. The last section holds proposals that
-are not decided yet. It carries out the plan in
+Rules of 2026-12-30, open for comments. Fairness, repeatability and reliable
+figures come first, whatever they mean for Chidoli. The rules carry out the plan
+in
 [chidoli-lang/chidoli#994](https://github.com/chidoli-lang/chidoli/issues/994).
 One trial, on 2026-12-30, tested the method with three workloads. Its programs
 and figures will not be used as results. No result is published yet.
@@ -51,7 +52,7 @@ They never share a table.
 The first five exist for Chidoli and C in the main repository. Rules for all:
 
 - Same input and number of steps, and the same algorithm. Only in `maps` and
-  `orders` may the algorithm differ, as proposals 3 and 4 say. The input depends
+  `orders` may the algorithm differ, as rules 3 and 4 say. The input depends
   on a value read at the start, so that no compiler can compute the result.
 - Each program prints a checksum of all its results. Different checksums make
   the run invalid.
@@ -80,14 +81,17 @@ Reading the clock is the same call in every language, and its cost is reported.
    highest beside it. The 99th percentile is treated the same way.
 4. Before the programs of a round, a fixed C program runs. It is a control, not
    an entry. If the highest of its ten medians is more than 3% above the lowest,
-   the machine was not steady and all rounds are repeated.
+   the machine was not steady.
 5. Two medians that differ by less than 5% of the smaller one are reported as
    not told apart by this method. That does not say that they are equal.
 
-A run or a set of rounds is repeated at most twice. Every attempt is kept and
-published with the reason for repeating. If the third one fails too, the result
-is published as unsteady. The limits in 4 and 5 are first guesses; they are
-settled before the programs are opened for improvements.
+If the machine was not steady, by 4 or by the rules in the next section, **all
+rounds of all programs are repeated**, at most twice. No single run and no
+single program is ever repeated or left out alone, since that would remove the
+slow runs of just that program. Every attempt is kept and published with the
+reason for repeating. If the third one fails too, it is published as unsteady.
+The limits here and in the next section are first guesses; they are settled
+before the programs are opened for improvements.
 
 ## The machine
 
@@ -99,9 +103,37 @@ Before a measurement on Linux, checked by the script and written to the result:
 - mains power, performance profile, no other load;
 - automatic updates stopped for the time of the measurement;
 - each measured program bound to one fast core (builds are not), since the cores
-  can differ;
-- temperature and clock before and after each run. A run in which the clock fell
-  by more than 5% is repeated after a pause.
+  can differ.
+
+**During every run**, a second program on another core writes down every 50 ms,
+with the time from the clock that the frames use:
+
+- the clock rate of the measured core;
+- the temperature of the processor;
+- how often or how long the processor was slowed down by heat or by a power
+  limit, where the system reports it.
+
+So a slow frame can be set beside what the processor did at that moment. The
+samples of all runs are published with the raw data. The same values are read
+once before and once after each run.
+
+What the system does not report is named in the result as "not recorded", never
+as "did not happen". The Linux laptop reports the clock rate and the temperature
+to every user, but no count of slowdowns; there, a slowdown can only be
+concluded from the other two. The Mac reports without administrator rights only
+whether the system has a warning about heat or speed.
+
+A run shows a slowdown if a reported count grows during its measured frames, or
+if the median clock rate in them is more than 5% below the median of the same
+program over all ten rounds. Each program is compared with itself, since some
+instructions lower the clock rate by their nature; that is part of the result.
+The page shows for each program the clock rate and the temperature, lowest,
+median and highest.
+
+Reading these values must not change the figures. Before each measurement the
+control runs ten times with and ten times without the second program, in random
+order; if the two medians differ by more than 1%, the pause between samples is
+made longer until they do not, and the pause is written down.
 
 A laptop is not a server: it has fewer cores and less cooling. The results speak
 about one thread on such a machine, and the page says so.
@@ -112,10 +144,9 @@ Sources, versions, options, machine, date, raw data and the command to repeat
 it. Bad results for Chidoli are published like the others. Corrections are
 accepted later, and older results stay readable.
 
-## Proposals for the open points
+## Rules in detail
 
-Eight points must be settled before the first published measurement. These are
-the proposals.
+These rules were settled before the first published measurement.
 
 ### 1. What "same checks" means
 
@@ -146,11 +177,32 @@ known then, and accept a permitted one. For a check before the program runs, the
 forbidden source must not compile, and its permitted counterpart must compile
 and run.
 
-The three checks cover the program's own code, with the pools and maps written
-by hand in it. What happens inside a library, or inside a pool or map that
-belongs to the language, can differ; the table has a row for each of these that
-says which checks cover it, and a result where this differs says so. What a
-language checks beyond the three, such as the depth of the stack, is listed
+**Libraries and code written by hand give the same guarantees.** What counts is
+what a caller can observe, not how the inside is built. For every pool, map and
+list, whether it comes from a library, belongs to the language or is written by
+hand:
+
+- an access outside the elements, or with a key that is not there, is refused or
+  reported, and never gives another value;
+- a handle to a removed object finds nothing;
+- a request for more room than can exist or was given is refused, and never
+  leads to a smaller room than asked for without a report;
+- after a refusal that lets the program go on, the content is as it was before.
+
+One list of tests, the same for all languages, calls each pool, map and list
+only from outside and compares the answers. The means to reach the same
+guarantees are free: the checked function of a library where it has two, an
+option of the library, or a check in front of the call. For C++ that is `at()`
+and `-D_GLIBCXX_ASSERTIONS`.
+
+If a guarantee cannot be reached that way, the program stays out of the table of
+this class. It is shown in a separate table with the title "other guarantees",
+which names the difference in each row, and no text compares its figure with
+those of the first table. The same holds in both directions: a guarantee that
+only Chidoli lacks puts Chidoli there.
+
+What a language checks beyond this list, such as the depth of the stack, races
+between threads, or the use of a reference after its list has grown, is listed
 under the table. Its cost is part of the results and is not separated.
 
 ### 2. How "practical settings" are chosen
@@ -171,14 +223,15 @@ a widely used build tool. The page names the checks that stay on in each.
 Three things are added, and nothing else:
 
 - the processor of point 7;
-- `-ffp-contract=off` for C and C++. Otherwise their compilers may join a
-  multiplication and an addition into one step with one rounding, and the
-  checksums would differ. Chidoli passes this option to its C compiler itself;
+- `-ffp-contract=off` for C and C++, because of rule 9. Chidoli passes this
+  option to its C compiler itself;
+
 - `-std=c17` and `-std=c++20`, and the same C and C++ libraries for Clang and
   GCC.
 
 The programs of the first class get the same options plus their checks: `-C
-overflow-checks=on` for Rust and `-Osafe` in place of `-Ofast` for Zig.
+overflow-checks=on` for Rust, `-Osafe` in place of `-Ofast` for Zig, and
+`-D_GLIBCXX_ASSERTIONS` for C++.
 
 The complete commands, as they ran, are published.
 
@@ -214,12 +267,38 @@ languages. It is called once per frame. Preparing its input counts as part of
 the frame. Its share is measured in a separate run of each program and stated.
 
 In `orders` all programs get the same messages, which keep the number of open
-orders near the stated size. A wrong message must leave the book as it was; some
-fail at once, some only after the first changes. **How** a program does that is
-its own choice: check first, undo by hand, or, in Chidoli, an attempt, which
-today copies the book before each message. The cost of that copy grows with the
-book. So the workload has two sizes, 64 and 4,096 open orders, and both are
-shown. The way that a program uses stands beside its figure.
+orders near the stated size. What makes a message wrong, an amount that does not
+fit in 64 bits included, is part of the task and is found in both classes. A
+wrong message must leave the state exactly as it was; some fail at once, some
+only after the first changes. **How** a program does that is its own choice:
+check first, undo by hand, or, in Chidoli, an attempt, which today copies the
+book before each message. The cost of that copy grows with the book. So the
+workload has two sizes, 64 and 4,096 open orders, and both are shown. The way
+that a program uses stands beside its figure.
+
+**A test of its own shows that nothing changed.** It is not part of the
+measurement: its comparisons are not in the measured program and its time is not
+reported. It builds the same source of the book and of the handling of messages,
+with the options of each class, and
+
+- writes down the complete state before each wrong message and compares it
+  afterwards, field by field. The state is everything that a later message or a
+  reader can observe: every field of every order, the order in which they are
+  listed, what each number finds in the map, the list of trades, the sums and
+  counters, how many more orders fit, and what each handle finds, those to
+  removed orders too. Places in memory and unused room do not count, since
+  nobody can observe them;
+- does so for every kind of wrong message, at every point where it can fail,
+  with an empty, a half full and a full book, at both sizes, and with 100,000
+  messages made from published seeds;
+- plays each list of messages also without the wrong ones: the answers to all
+  right messages and the final state must be the same;
+- compares every answer and every state with those of a simple program written
+  only for this test, which copies everything and makes no use of the measured
+  programs.
+
+The test itself is tested: with one step of the undoing removed on purpose, it
+must fail. A program that does not pass is not measured.
 
 ### 4. What may differ in `maps`
 
@@ -290,7 +369,58 @@ every compiler is told `apple-m1`, the first of these processors.
 Proposals are accepted for 28 full days. These begin when all programs of all
 languages, the descriptions, the scripts, the limits and the versions of the
 compilers, Chidoli's too, are published and build in the checks of this
-repository. The README gives the end as a time in UTC. Every proposal received
-by then gets an answer. Then everything is frozen under one tag and measured
-together. A later improvement is welcome at any time and counts from the next
-measurement, in which all programs are measured again.
+repository. The README gives the end as a time in UTC.
+
+**A late change gives everyone more time.** If a material change is accepted
+within the last 7 days, the end moves to 7 full days after its acceptance, and
+the README says so at once. In the added days, proposals for all programs are
+accepted. The same rule holds for them, but the end moves at most three times. A
+material change that would need a fourth waits for the next measurement, unless
+it repairs an error that would make a result wrong. Then the end moves once
+more.
+
+Material is every change that can alter a figure or its meaning: a description,
+an option, a version, a script, a limit, or the code of a program. Texts,
+comments and formatting are not. In doubt a change is material. Each accepted
+change is listed with its date and whether it was material.
+
+Every proposal received by the end gets an answer. If a material one is accepted
+only after the end, the end moves in the same way. Then everything is frozen
+under one tag and measured together. A later improvement is welcome at any time
+and counts from the next measurement, in which all programs are measured again.
+
+### 9. Floating-point numbers
+
+The same rules hold for all languages, in both classes, for programs and for the
+C made from Chidoli.
+
+- **Format and precision:** `f32` is IEEE 754 binary32 and `f64` is binary64.
+  Each operation is computed in the type that the description of the workload
+  names and rounded to it at once. No operation is done in a wider type unless
+  the description says so, and each conversion between the types is named there.
+- **Rounding:** to the nearest value, ties to even. No program changes the
+  rounding mode or turns very small numbers (subnormal ones) into zero.
+- **No fused operations:** a multiplication and an addition are two operations
+  with two roundings. Neither a compiler nor a program joins them (FMA),
+  although the processors could.
+- **Order:** the description gives the order of the operations with parentheses.
+  Compilers may not rearrange them: no `-ffast-math`, nor any part of it, nor a
+  mode of this kind in another language. A compiler may use SIMD instructions or
+  leave a step out only if every bit of the result stays the same.
+- **Sums** over many elements are taken from the first to the last, in one
+  variable. If a workload is to add in several lanes, the description fixes
+  their number and how they are joined at the end, and every language does the
+  same.
+- **Functions:** `+`, `-`, `*`, `/`, square root and comparisons, which IEEE 754
+  defines to the last bit. Other functions, such as a sine, may differ between
+  libraries and are not used.
+- Workloads produce no NaN, whose bits may differ.
+
+Two checks show that the rules are kept. The results are compared bit by bit:
+numbers are printed with enough digits to tell every `f64` apart, and one
+different bit makes the run invalid. And a script searches the machine code of
+the measured functions for fused instructions, on both kinds of processors. In
+the trial on Linux no program contained one.
+
+These rules cost speed that a program could gain otherwise, for all languages
+alike. The page says so.
