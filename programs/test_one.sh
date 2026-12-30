@@ -33,9 +33,12 @@ output() { # file, seconds that the run took, checksum, what to add to a message
     [ "$(tail -1 "$1")" = "$3" ] || fail "another checksum: $(tail -1 "$1") and must be $3$4"
 }
 right_times() {
-    # No frame begins before the one before it has ended.
+    # No frame begins before the one before it has ended. Awk computes exactly only up to 2^53, so
+    # the times are taken from the second in which the first frame began.
     awk -v seconds="$2" '
-        NR <= 1050 { sum += $2; if (NR > 1 && $1 + 0 < end) bad = 1; end = $1 + $2; if (NR == 1) first = $1 }
+        function since(t,    n) { n = length(t) - 9; return n <= 0 ? t - base * 1e9 : (substr(t, 1, n) - base) * 1e9 + substr(t, n + 1) }
+        NR == 1 { base = length($1) > 9 ? substr($1, 1, length($1) - 9) : 0; first = since($1) }
+        NR <= 1050 { sum += $2; begun = since($1); if (NR > 1 && begun < end) bad = 1; end = begun + $2 }
         END { exit !(!bad && sum > 0 && end - first <= (seconds + 1) * 1e9) }' "$1"
 }
 

@@ -1,14 +1,15 @@
 // The second program of METHOD.md, "The machine": it runs beside a measured program and writes
 // down what the system reports about the processor.
-//   sampler PAUSE FILE...     PAUSE in milliseconds, 1 to 1000
-// About every PAUSE it reads each FILE, which must hold one whole number. A line of its output
-// is the time by CLOCK_MONOTONIC in nanoseconds, the clock of the frames, before the files are read,
-// the time after that, and the numbers. "-" stands for a file that could not be read or held
-// something else at that moment: not recorded, which never means that nothing happened.
+//   sampler PROCESS PAUSE FILE...     PAUSE in milliseconds, 1 to 1000
+// About every PAUSE it reads each FILE, which must hold one whole number of at most 18 digits,
+// with or without a minus, and the end of its line, and nothing else. A line of its output is the
+// time by CLOCK_MONOTONIC in nanoseconds, the clock of the frames, before the files are read, the
+// time after that, and the numbers. "-" stands for a file that could not be read or held something
+// else at that moment: not recorded, which never means that nothing happened.
 // The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
-// ends, so there is always one reading before a run and one after it. It does the same when the
-// process that started it is gone, so that it does not stay behind. It prints only at its end, so
-// that it writes nothing during a run.
+// ends, so there is always one reading before a run and one after it. It does the same when PROCESS
+// is gone, which is the script that uses it, so that it does not stay behind. It prints only at its
+// end, so that it writes nothing during a run.
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <fcntl.h>
@@ -67,14 +68,16 @@ static void read_all(void) {
 }
 
 int main(int argc, char **argv) {
-    pid_t parent = getppid();
-    char *end;
-    long pause = argc > 2 ? strtol(argv[1], &end, 10) : 0;
-    files = argc - 2;
-    if (pause < 1 || pause > 1000 || *end || files > MOST_FILES) fail("use", "sampler PAUSE FILE...");
+    char *end, *end_pause;
+    long process = argc > 3 ? strtol(argv[1], &end, 10) : 0;
+    long pause = argc > 3 ? strtol(argv[2], &end_pause, 10) : 0;
+    files = argc - 3;
+    if (process < 2 || process > INT32_MAX || *end || pause < 1 || pause > 1000 || *end_pause || files > MOST_FILES) {
+        fail("use", "sampler PROCESS PAUSE FILE...");
+    }
     for (int k = 0; k < files; k++) {
         // One that is not there at the start is an error of the call, not a missing value.
-        if ((file[k] = open(argv[k + 2], O_RDONLY)) < 0) fail(argv[k + 2], strerror(errno));
+        if ((file[k] = open(argv[k + 3], O_RDONLY)) < 0) fail(argv[k + 3], strerror(errno));
     }
     struct sigaction action = {.sa_handler = stop};
     sigemptyset(&action.sa_mask);
@@ -84,7 +87,7 @@ int main(int argc, char **argv) {
 
     read_all();
     fputs("ready\n", stderr);
-    while (!stopped && getppid() == parent) {
+    while (!stopped && !kill((pid_t)process, 0)) {
         if (nanosleep(&length, NULL) && errno != EINTR) fail("no pause", strerror(errno));
         read_all();
     }
