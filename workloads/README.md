@@ -18,7 +18,8 @@ first 50 warm up, the others are measured.
 Indices may have any integer type that is wide enough. `/` and `%` of integers
 are used on numbers from 0 on only. `f32(n)` is the nearest `f32`. A constant
 such as `0.016` is the nearest number of the type that the operation has.
-Everything about floating-point numbers is in rule 9 of METHOD.md.
+Everything about floating-point numbers is in rule 9 of METHOD.md, and
+[floats.md](floats.md) has inputs that show whether a program keeps it.
 
 **Wrapping.** Where a page writes `+w`, `-w` or `*w`, the result is taken modulo
 2^32 or 2^64, by the type, and nothing is checked. Every other operation of

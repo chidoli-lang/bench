@@ -29,6 +29,9 @@
 #      program for the seven lists of messages of workloads/orders.md, and a wrong message
 #      changes nothing in it, see book_steps.c. No bias makes one of its numbers too large,
 #      so for step 4 it gets a message beyond the limits of the page.
+#  10. The programs that compute with floating-point numbers do it with the inputs of
+#      workloads/floats.txt too, whose results another way to compute would change, see
+#      programs/floats.sh.
 # JOBS programs are tested at once, by default as many as there are processors.
 cd "$(dirname "$0")/.." || exit 1
 W=${1:-particles_columns}
@@ -100,4 +103,5 @@ else
 fi
 xargs -P "${JOBS:-$(getconf _NPROCESSORS_ONLN)}" -L 1 programs/test_one.sh "$W" <"$T/tasks" || exit 1
 if [ "$W" = sprites ]; then programs/edges.sh || exit 1; fi
+case $W in particles_columns | particles_lanes | spawn) programs/floats.sh "$W" || exit 1 ;; esac
 echo "all $count programs as expected"
