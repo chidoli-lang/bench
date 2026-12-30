@@ -6,7 +6,7 @@
 # pass. For Linux.
 #   programs/faults.sh        all of them, JOBS at once
 #   programs/faults.sh NAME   one of them
-# With PART=1/2 and PART=2/2 every other one, for two jobs. Both change nothing first.
+# With PART=2/5 every fifth one from the second on, for five jobs. Each changes nothing first.
 # CHIDOLI, RUSTC, ZIG and ODIN are as for programs/build.sh, with whole paths.
 cd "$(dirname "$0")/.." || exit 1
 if [ $# = 0 ]; then
@@ -33,6 +33,7 @@ sed "$change" "$file" >"$D/$file" || fail "sed failed"
 ! cmp -s "$file" "$D/$file" || fail "nothing was changed"
 export PROGRAMS="$languages" JOBS=2
 "$D/programs/build.sh" "$workload" >"$D/log" 2>&1 || fail "not built"
+[ "$name" = none ] || export FAULT="$want"
 "$D/programs/test.sh" "$workload" >"$D/log" 2>&1
 status=$?
 if [ "$name" = none ]; then

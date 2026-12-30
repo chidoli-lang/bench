@@ -15,7 +15,12 @@ bad=0
 # Whether a program ended itself with an error: not well, not after too long a time or by a
 # kill, and it was there.
 refused() { case $1 in 0 | 124 | 126 | 127 | 137 | 143) return 1 ;; esac; }
-fail() { echo "$n: $1" >&2; bad=1; }
+fail() {
+    echo "$n: $1" >&2
+    bad=1
+    # programs/faults.sh waits for one message. After it the rest would take time for nothing.
+    [ -z "$FAULT" ] || ! printf '%s\n' "$n: $1" | grep -Eq "^$n: $FAULT" || exit 1
+}
 one_line() { printf %s "$1" | tr '\n' ' '; }
 # Three questions about an output, so that a missing one is not taken for a wrong result.
 output() { # file, seconds that the run took, checksum, what to add to a message
@@ -90,7 +95,7 @@ esac
 
 # The steps of pool_steps.c, and then one object too many for the pool.
 if [ "$1" = spawn ]; then
-    got=$(programs/limited.sh "$O/$n.pool" 2>&1) || fail "pool: status $?: $got"
+    got=$(programs/limited.sh "$O/$n.pool" 2>&1) || fail "pool: status $?: $(one_line "$got")"
     case $got in "same: "*" steps") ;; *) fail "the steps of the pool were not done" ;; esac
     POOL_FULL=1 programs/limited.sh "$O/$n.pool" >"$T/$n.out" 2>"$T/$n.stop"
     status=$?
@@ -102,7 +107,7 @@ fi
 # The steps of map_steps.c.
 case $1 in maps*) map=yes ;; *) map=no ;; esac
 if [ $map = yes ]; then
-    got=$(programs/limited.sh "$O/$n.map" 2>&1) || fail "map: status $?: $got"
+    got=$(programs/limited.sh "$O/$n.map" 2>&1) || fail "map: status $?: $(one_line "$got")"
     case $got in "same: 4066811 steps") ;; *) fail "the steps of the map were not done: $got" ;; esac
     got=$(MAP_TEST=run programs/limited.sh "$O/$n.map" 2>&1) || fail "map in the frames: status $?: $got"
     # How large the map is, as its library says it. reference/maps_hash_quality.c counts with

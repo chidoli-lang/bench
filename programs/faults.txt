@@ -52,3 +52,45 @@ chidoli_wraps~guarantees~chidoli~all~programs/guarantees/main.chi~mul_i64: 21474
 not_in_the_list~guarantees~zig~all~programs/guarantees.txt~column_i64: the list does not say that this language has it~s/^26~column_i64~bounds~zig odin chidoli/26~column_i64~bounds~odin chidoli/
 rust_wrong_conversion~guarantees~rust~all~programs/guarantees/main.rs~i64_to_u32: 4294967296 must be refused and gives 0~s/u32::try_from(v).expect("integer overflow") as i64/v as u32 as i64/
 case_not_there~guarantees~rust~all~programs/guarantees.txt~case 37 is missing~/^37~/d
+columns_c_wrong_speed~particles_columns~c~all~programs/particles_columns/main.c~000000003ad1b718 and must be 000000003c83126f$~s/py\[k\] += vy\[k\] \* DT/py[k] += vx[k] * DT/
+columns_c_last_stays~particles_columns~c~all~programs/particles_columns/main.c~00000000487423f0 and must be 0000000048742517$~/^static void step/,/^}/s/i < count;/i < count - 1;/
+columns_cpp_in_double~particles_columns~cpp~all~programs/particles_columns/main.cpp~0000000041a73261 and must be 0000000041a73262$~s/ps.px\[i\] += ps.vx\[i\] \* dt/ps.px[i] = static_cast<float>(ps.px[i] + static_cast<double>(ps.vx[i]) * dt)/
+columns_rust_joined~particles_columns~rust~all~programs/particles_columns/main.rs~000000003fb7ae15 and must be 000000003fb7ae14$~s/\*py += vy \* DT/*py = vy.mul_add(DT, *py)/
+columns_zig_other_tag~particles_columns~zig~all~programs/particles_columns/main.zig~00000000000f4240 and must be 00000000000f423f$~s/\.tag = i,/.tag = i + @intFromBool(i == 999_999),/
+columns_odin_no_check~particles_columns~odin~checked~programs/particles_columns/main.odin~no stop at an overflow: status 0$~s/run.add(\([^,]*\), bias)/(\1 + bias)/
+columns_chidoli_other_speed~particles_columns~chidoli~all~programs/particles_columns/main.chi~another checksum: [0-9]+ and must be 7451094292374167084~s/ps\[i\].px += ps\[i\].vx \* dt/ps[i].px += ps[i].vy * dt/
+lanes_c_last_three_stay~particles_lanes~c~all~programs/particles_lanes/main.c~another checksum: [0-9]+ and must be 1909138118572305701~s/for (; i < n; i++) {/for (; i < n - 3; i++) {/
+lanes_c_rest_one_post~particles_lanes~c~all~programs/particles_lanes/main.c~another checksum: [0-9]+ and must be 620515230742982726 with bias 1$~s/for (int p = 0; p < POSTS; p++) hit |= touches(/for (int p = 1; p < POSTS; p++) hit |= touches(/
+lanes_cpp_one_post~particles_lanes~cpp~all~programs/particles_lanes/main.cpp~0000000040802800 and must be 00000000c0802800$~s/for (const Post &post : posts) hit |= touches(post, x, y);/hit |= touches(posts[0], x, y);/
+lanes_rust_rest_one_post~particles_lanes~rust~all~programs/particles_lanes/main.rs~000000003ff50000 and must be 00000000bff50000$~s/hit |= touches(post, \*x, \*y)/hit |= post.r < 3.5 \&\& touches(post, *x, *y)/
+lanes_zig_last_post_only~particles_lanes~zig~all~programs/particles_lanes/main.zig~another checksum: [0-9]+ and must be 1909138118572305701~s/hit |= touchesLanes(post, x, y)/hit = touchesLanes(post, x, y)/
+lanes_odin_y_not_turned~particles_lanes~odin~all~programs/particles_lanes/main.odin~000000003f842000 and must be 00000000bf842000$~s/simd.select(hit, -vy, vy)/vy/
+lanes_chidoli_old_place~particles_lanes~chidoli~all~programs/particles_lanes/main.chi~00000000c0221000 and must be 0000000040221000$~s/touches8(posts\[k\], x, y)/touches8(posts[k], load8(ps.x, i), y)/
+spawn_c_same_version~spawn~c~all~programs/spawn/pool.h~pool: status 1: step 560003 \(find, handle 0\): something was found~/pool_insert/,/^}/s/add_u32(s->version, 1)/1/
+spawn_cpp_places_lost~spawn~cpp~all~programs/spawn/pool.hpp~pool: status 134: .*the pool is full~s/s.next_free = free;/s.next_free = none;/
+spawn_rust_still_found~spawn~rust~all~programs/spawn/pool.rs~pool: status 1: step 240002 \(find, handle 0\): something was found~/pub fn remove/,/^    }/s/slot.version += 1;/slot.version += 0;/
+spawn_zig_first_stays~spawn~zig~all~programs/spawn/pool.zig~pool: status 1: step 160001 \(all, handle -1\): another number of objects~s/place: usize = 0,/place: usize = 1,/
+spawn_odin_other_rounding~spawn~odin~all~programs/spawn/main.odin~413247f5a7291900 and must be 413247f5a6fe77b0$~s/f64(e.x + e.y)/f64(e.x) + f64(e.y)/
+spawn_chidoli_other_turn~spawn~chidoli~all~programs/spawn/main.chi~0000000000000015 and must be 0000000000000018$~s/hp: base + k % 17/hp: base + turn[k] % 17/
+maps_cpp_other_delta~maps~cpp~all~programs/maps/task.hpp~0000005315438fac and must be 000000531542090c$~s/add(n % 5, -2)/add(n % 5, -1)/
+maps_rust_not_found~maps~rust~all~programs/maps/task.rs~eff8da41182f01f2 and must be 2e9796e0e148d2e6$~s/None => n as i64,/None => n as i64 + 1,/
+maps_zig_less_room~maps~zig~all~programs/maps/task.zig~the frames were not done with the map, or it has another size: same: 136703153 steps, room 65536 before~s/ensureTotalCapacity(gpa, count)/ensureTotalCapacity(gpa, count \/ 2)/
+maps_odin_other_order~maps~odin~all~programs/maps/main.odin~00000000004be608 and must be 00000000004cbecd$~s/run.add(run.add(offset, keys.BATCH), k)/run.add(offset, k)/
+maps_odin_zero_stays~maps~odin~all~programs/maps/map_test.odin~map: status 132: .*panic: wrong removal~s/k, v := delete_key(&m, key)/k, v := m[key] == 0 ? (i32(0)) : key, m[key]; if v != 0 do delete_key(\&m, key)/
+maps_chidoli_other_keys~maps~chidoli~all~programs/maps/main.chi~00000000004be608 and must be 00000000004cbecd$~s/live\[(offset + batch + k) % count\]/live[(offset + k) % count]/
+same_hash_c_hole_left~maps_same_hash~c~all~programs/maps_same_hash/table.h~map: status 1: step 500438 \(remove, key 1500271125\): answers are missing~s/place = (hole + 1) & t->mask; t->places\[place\] != 0;/place = (hole + 1) \& t->mask; 0;/
+same_hash_c_old_value~maps_same_hash~c~all~programs/maps_same_hash/table.h~map: status 1: step 533359 \(remove, key 1955385189\): another answer~s/^        t->values\[row\] = t->values\[last\];//
+same_hash_c_more_room~maps_same_hash~c~all~programs/maps_same_hash/map_test.c~the map stopped before it was full, or went on: status 134$~s/table_new(100000)/table_new(100001)/
+same_hash_cpp_usual~maps_same_hash~cpp~all~programs/maps_same_hash/hash.hpp~hash function: status 1: step 0 \(hash, key 0\): another answer$~s/struct ChosenHash/using ChosenHash = std::hash<std::int32_t>; struct Other/; s/#include <cstdint>/#include <cstdint>\n#include <functional>/
+same_hash_rust_other~maps_same_hash~rust~all~programs/maps_same_hash/hash.rs~hash function: status 1: step 0 \(hash, key 0\): another answer$~s/h.swap_bytes()/h/
+same_hash_zig_other~maps_same_hash~zig~all~programs/maps_same_hash/hash.zig~hash function: status 1: step 0 \(hash, key 0\): another answer$~s/0xEA583743/0xEA583745/
+same_hash_odin_old_value~maps_same_hash~odin~all~programs/maps_same_hash/table/table.odin~map: status 1: step 533359 \(remove, key 1955385189\): another answer~s/^\t\tt.values\[row\] = t.values\[last\]$//
+sprites_c_old_x_for_y~sprites~c~all~programs/sprites/main.c~rectangle 40: after 0 whole frames, value 0: the list differs$~s/if (is_wall(room, s->x, y))/if (is_wall(room, sub_i32(s->x, s->vx), y))/
+sprites_c_no_check~sprites~c~checked~programs/sprites/main.c~no stop at an overflow: status 0$~s/to_u32(add(2463534242, bias))/(uint32_t)add(2463534242, bias)/
+sprites_c_drawn_outside~sprites~c~all~programs/sprites/main.c~after 1 whole frames, value 0: something was drawn outside a frame$~s/int32_t due = bench_stop();/int32_t due = bench_stop(); sprites_draw(screen, rects.items, rects.count);/
+sprites_cpp_nest_is_wall~sprites~cpp~all~programs/sprites/main.cpp~another checksum: [0-9]+ and must be 1283987617701745731~s/== Tile::Wall;/!= Tile::Floor;/
+sprites_cpp_drawn_twice~sprites~cpp~all~programs/sprites/main.cpp~after 0 whole frames, value 0: a second call that draws in one frame$~s/^    return sprites_draw(/    sprites_draw(screen, rects.data(), 64000);\n    return sprites_draw(/
+sprites_rust_other_order~sprites~rust~all~programs/sprites/main.rs~rectangle 0: after 0 whole frames, value 0: the list differs$~s/rects.extend(sprites.iter().map/rects.extend(sprites.iter().rev().map/
+sprites_zig_two_swapped~sprites~zig~all~programs/sprites/main.zig~rectangle 5: after 0 whole frames, value 0: the list differs$~s/    return sprites_draw(screen/    std.mem.swap(Rect, \&rects.items[5], \&rects.items[6]);\n    return sprites_draw(screen/
+sprites_odin_not_cleared~sprites~odin~all~programs/sprites/main.odin~after 1 whole frames, value 0: a list of another length$~s/^\tclear(rects)$//
+sprites_chidoli_timer_16~sprites~chidoli~all~programs/sprites/main.chi~0000000000000010 and must be 000000000000000f$~s/s.timer = 15/s.timer = 16/

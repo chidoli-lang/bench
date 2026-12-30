@@ -368,7 +368,11 @@ finds it in every program that has it, with the list of messages and by the comp
 names; a program that does not end or does not start is not an error found. They are: a step of the undoing left out, a sum written before the check or
 changed by a refused message, an order moved by a wrong message, a place that is lost, and others. With
 nothing changed the copy must pass. It runs for every pull request. Fifteen more
-errors are for the test of forbidden values below. Those for the other workloads are not in the list yet.
+errors are for the test of forbidden values below, and the others for the other workloads, at
+least one in each program: a wrong operation, another order or rounding, a joined operation, an
+element left out, a check left out, a place or a version of the pool or the map that is wrong, too little room, another
+hash function, and a drawing at the wrong time. The test of a program ends when it has said
+what the line expects.
 
 | Language | Integer overflow of the program | An amount that does not fit | Bounds |
 | --- | --- | --- | --- |
@@ -392,6 +396,6 @@ request for room of the workloads: [guarantees.md](guarantees.md). `programs/edg
 `programs/test.sh sprites` calls, takes away the walls at the edge of the room, so that the
 comparisons with the edge decide where a sprite turns. Without any one of them it fails.
 
-**Not done yet:** the errors on purpose of the other workloads in `faults.txt`, the inputs of
-rule 9 of [METHOD.md](../METHOD.md) that show joined or rearranged operations one by one, and the
-program that shows which instructions each compiler uses. They come before the programs are opened.
+**Not done yet:** the inputs of rule 9 of [METHOD.md](../METHOD.md) that show joined or rearranged
+operations one by one, and the program that shows which instructions each compiler uses. They
+come before the programs are opened.
