@@ -40,9 +40,12 @@ The limits of METHOD.md that decide whether something is steady, accepted or tol
 What METHOD.md leaves open is done so:
 
 - The sampler runs beside every run of an attempt, that of the control too.
-- The sampler gets 0.3 seconds to begin before a program starts. Without it the script waits as long.
-- Before every run and after the last one of an attempt the machine is checked, without the load, which
-  is only written down.
+- A program starts 0.3 seconds after the sampler; without a sampler the script waits as long. A
+  sampler that is not ready then is begun again.
+- What the system counts for each processor is written down before and after each run, so that
+  other load can be seen. There is no limit for it.
+- Before every run and after the last one of an attempt and of the test of the machine, the machine is
+  checked, without the load.
 - A run without any clock rate counts as not recorded, since this machine reports it.
 - The program of Chidoli for `maps` stands in the tables of `maps_same_hash` too, with the same runs.
 - A program gets an empty environment and the name `program`, so that neither depends on it.
@@ -52,7 +55,7 @@ What METHOD.md leaves open is done so:
   attempt off. The measurement then ends too, since the reason must be looked at before anything
   goes on. What was begun stays and is published.
 
-`REHEARSAL=1` runs every program once and writes none of its times to a file, to see that a measurement would run
+`REHEARSAL=1` runs every program once and writes nothing that tells its time or memory, to see that a measurement would run
 through.
 
 So that a sample can be set beside a frame, every program prints for each frame when it began

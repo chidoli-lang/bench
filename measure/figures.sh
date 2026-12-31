@@ -8,12 +8,12 @@
 # the machine a run without the sampler has no samples; then the last argument is "alone".
 D=$1 n=$2 checksum=$3
 fail() { echo "$n: $1" >&2; exit 1; }
-why=$(measure/valid.sh "$D" "$n" "$checksum") || { echo "$why" >&2; exit 1; }
+why=$(measure/valid.sh "$D" "$n" "$checksum" "$4") || { echo "$why" >&2; exit 1; }
 least=$(sed -n 's/^clock_samples \([0-9]*\).*/\1/p' measure/limits.txt)
 [ -n "$least" ] || fail "no limit"
 # What sort gives must be as many numbers in rising order as it got.
 sorted() {
-    list=$(cat)
+    list=$(cat) || return 1
     result=$(printf '%s\n' "$list" | LC_ALL=C sort -n) || return 1
     [ "$(printf '%s\n' "$list" | wc -l)" -eq "$(printf '%s\n' "$result" | wc -l)" ] && printf '%s\n' "$result" |
         awk 'NF && ($0 !~ /^-?[0-9]+$/ || n++ && $1 + 0 < last) { bad = 1 } { last = $1 + 0 } END { exit bad }' && printf '%s\n' "$result"

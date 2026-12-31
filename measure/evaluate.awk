@@ -88,7 +88,7 @@ END {
             if (away < 0) less++
             if (away > 0) more++
         }
-        apart = "not told apart: " x[2] " " y[2]
+        apart = "not told apart: " (x[2] < y[2] ? x[2] " " y[2] : y[2] " " x[2])
         if (less == rounds && figure[b] - figure[a] > figure[a] * limit["apart_percent"] / 100) apart = "told apart: " x[2] " " y[2]
         if (more == rounds && figure[a] - figure[b] > figure[b] * limit["apart_percent"] / 100) apart = "told apart: " y[2] " " x[2]
         print table[t], workload[w], apart >out

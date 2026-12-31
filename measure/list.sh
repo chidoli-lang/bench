@@ -1,9 +1,10 @@
 #!/bin/sh
 # Copies the programs to be measured, which programs/build.sh has built, into a directory of their own,
 # so that no later build changes them, and prints them, one in each line: workload, name, file, checksum.
-#   measure/list.sh DIRECTORY
-# They must be exactly those of measure/programs.txt.
-D=$1
+#   measure/list.sh DIRECTORY SUMS
+# They must be exactly those of measure/programs.txt, and those of SUMS, which has the sha256 of each
+# file from before its tests.
+D=$1 SUMS=$2
 fail() { echo "$1" >&2; exit 1; }
 mkdir "$D" || exit 1
 for w in $(cut -d ' ' -f 1 measure/programs.txt | uniq); do
@@ -14,5 +15,6 @@ while read -r w n; do
     checksum=$(sed -n "s/^${w%_same_hash} //p" workloads/checksums.txt)
     [ -n "$checksum" ] || fail "no checksum for $w"
     cp "out/programs/$w/$n" "$D/$w.$n" || fail "not built: $w $n"
+    [ "$(sha256sum <"$D/$w.$n" | cut -d ' ' -f 1)  out/programs/$w/$n" = "$(grep "  out/programs/$w/$n\$" "$SUMS")" ] || fail "changed since its tests: $w $n"
     echo "$w $n $D/$w.$n $checksum"
 done <measure/programs.txt
