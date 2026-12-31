@@ -77,7 +77,8 @@ of them:
   program. `cores.txt` has the share in percent and the mean clock rate of each run. Both are published and have no limit.
 - The clock rate and the temperature are not recorded during a run, so the two rules about the clock rate do not hold.
 - The sampler reads the thermal warning of the whole system, the one of `pmset -g therm`. One above 0 in the measured frames makes
-  the attempt unsteady. A warning that the system never gave is "not recorded".
+  the attempt unsteady. A warning that the system never gave is "not recorded". The system also says when the warning changed, so one that
+  came and went between two samples is found too. As a sample speaks for the time since the last one, the first after the frames counts too.
 - The sampler also reads the thermal pressure, from 0, nominal, to 4. The highest of each program is published and has no limit.
 - The frames use `CLOCK_MONOTONIC_RAW`, since `CLOCK_MONOTONIC` counts whole microseconds there.
 - Before a measurement `machine.sh` asks for mains power, no mode that saves power, no backup, no thermal warning

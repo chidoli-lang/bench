@@ -30,6 +30,17 @@ static _Noreturn void give_up(pid_t child, const char *what) {
     fail(what);
 }
 
+// Whether another process than the first one is in its group.
+static int others(pid_t first) {
+    pid_t list[1024];
+    int bytes = proc_listpids(PROC_PGRP_ONLY, (uint32_t)first, list, sizeof list);
+    if (bytes < 0) return 1;
+    for (int i = 0; i < bytes / (int)sizeof *list; i++) {
+        if (list[i] && list[i] != first) return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     char *end_script, *end_seconds, cores[4096];
     long script = argc == 7 ? strtol(argv[1], &end_script, 10) : 0;
@@ -101,19 +112,22 @@ int main(int argc, char **argv) {
     while (waitid(P_PID, (id_t)child, &info, WEXITED | WNOWAIT)) {
         if (errno != EINTR) give_up(child, "waitid");
     }
-    int known = !proc_pid_rusage(child, RUSAGE_INFO_V6, (rusage_info_t *)&counted) && !mach_timebase_info(&unit);
-    while (wait4(child, &status, 0, &used) < 0) {
-        if (errno != EINTR) give_up(child, "wait4");
-    }
-    int code = WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status);
-    // What the program left behind in its group. Mostly there is nothing.
-    for (int i = 0; !kill(-child, SIGKILL) || errno != ESRCH; i++) {
+    // What the program left behind in its group. Mostly there is nothing. As long as the program is not waited for, no
+    // other group can get its number.
+    for (int i = 0; others(child); i++) {
         if (i == 1000) {
             fputs("start: a process of the program does not end\n", stderr);
             return 125;
         }
+        kill(-child, SIGKILL);
         usleep(1000);
     }
+    int known = !proc_pid_rusage(child, RUSAGE_INFO_V6, (rusage_info_t *)&counted) && !mach_timebase_info(&unit);
+    while (wait4(child, &status, 0, &used) < 0) {
+        if (errno != EINTR) give_up(child, "wait4");
+    }
+    // One that was to be killed counts as killed, even if it ended by itself just before.
+    int code = !ended ? 128 + SIGKILL : WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status);
     if (!kept) return code;
     FILE *f = fopen(cores, "wx");
     if (!f) fail(cores);

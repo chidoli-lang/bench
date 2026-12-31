@@ -59,18 +59,18 @@ made() { # directory, awk code that changes base, rate, memory, samples, warning
             [ $p = control ] && checksum=$CONTROL || checksum=7
             awk -v p="$p" -v checksum="$checksum" -v r=$r -v f="$1/r$r/$p" "BEGIN {
                 base = p ~ /control/ ? 800000 : p ~ /b-/ ? 1060000 : p ~ /c-/ ? 1049000 : p ~ /d-/ ? 1200000 : 1000000
-                rate = 5000000; memory = 4096; samples = 50; warning = pressure = \"-\"; fast = 990
+                rate = 5000000; memory = 4096; samples = 50; warning = pressure = moment = behind = \"-\"; fast = 990
                 $2
                 at = 9007200000000000
                 printf \"%.0f %.0f - - - -\\n\", at - 9, at - 5 >(f \".samples\")
                 for (i = 1; i <= 1050; i++) {
                     time = i <= 50 ? 9000000 : base + 100 * r + (i * 387) % 1000
                     printf \"%.0f %d\\n\", at, time >(f \".frames\")
-                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, warning, (i == 500 ? pressure : warning) >(f \".samples\")
+                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : warning) >(f \".samples\")
                     else if (i <= 50) printf \"%.0f %.0f 1 1 9 9\\n\", at + 5, at + 9 >(f \".samples\")
                     at += time + 10
                 }
-                printf \"%.0f %.0f - - 9 9\\n\", at + 5, at + 9 >(f \".samples\")
+                printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, behind, at + 15, at + 19 >(f \".samples\")
                 print checksum \"\" >(f \".frames\")
                 print 0, memory * r >(f \".end\")
                 print 1000, fast, 4000, fast * 4 >(f \".end.cores\")
@@ -117,6 +117,12 @@ quiet='rate = "-"; warning = 0; pressure = p ~ /c-/ && r == 4 ? 3 : 0'
 beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 500" steady
 beside evaluated mac_warned "$quiet; if (p ~ /b-/ && r == 6) warning = 5" "unsteady
   w b-checked: the system warned of heat in round 6"
+# One sample is enough, and so is the first one after the frames if there was none in them.
+beside evaluated mac_moment "$quiet; if (p ~ /control/ && r == 2) moment = 255" "unsteady
+  control control: the system warned of heat in round 2"
+beside evaluated mac_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 5 }" "unsteady
+  w d-both: the system warned of heat in round 8"
+beside evaluated mac_no_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 0 }" steady
 all
 system=Linux
 [ "$(sed -n 's/^w c-checked .*| //p' $T/mac/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
@@ -124,7 +130,7 @@ line mac cores.txt "3 w a-checked 50.0 4000000"
 line mac cores.txt "10 control control 99.0 4000000"
 [ "$(wc -l <$T/mac/cores.txt)" -eq 60 ] || fail "mac: not the cores of every run"
 [ ! -e $T/right/cores.txt ] || fail "cores of Linux"
-for wrong in 's/ .*//' 's/^1000/900/' 's/^/x/' d; do
+for wrong in 's/ .*//' 's/^1000/900/' 's/^/x/' d 's/ 990 / x /' 's/ 990 / 0 /' 's/ 4000 / x /' 's/ 4000 / 3000 /' 's/3960/x/' 's/3960/0/' 's/^1000/-/' 's/$/ 1/'; do
     sed "$wrong" $T/mac/r2/w.d-both.end.cores >$T/cores && cp -R $T/mac "$T/mac_wrong$((n_wrong += 1))" && cp $T/cores "$T/mac_wrong$n_wrong/r2/w.d-both.end.cores" || exit 1
     if got=$(measure/evaluate.sh "$T/mac_wrong$n_wrong" $T/mac.list 9 801049.5 2>&1); then fail "taken: $wrong in the cores"; fi
     case $got in *"not known on which cores: round 2, w.d-both") ;; *) fail "another reason: $got" ;; esac
@@ -152,7 +158,7 @@ damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \(
 damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \([0-9]* - -\)$/ x \1/'
 damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ - -$//'
 damaged "w.d-both: no sample before" r10/w.d-both.samples 1d
-damaged "w.d-both: no sample before" r10/w.d-both.samples '$d'
+damaged "w.d-both: no sample before" r10/w.d-both.samples '$!N;$!P;$!D;$d'
 all
 if got=$(MADE="" measure/evaluate.sh $T/right $T/right.list 9 801049.5 2>&1); then fail "another list is taken"; fi
 case $got in "the list is not that of measure/programs.sh") ;; *) fail "another reason: $got" ;; esac
@@ -220,6 +226,14 @@ wrong() { # what must be the only bad line, cores, file, new content
     [ "$(echo "$got" | grep -v '^ok ' | head -1)" = "BAD  $1" ] || fail "machine.sh: $got"
 }
 n=0
+# A reading of the load that is missing or wrong, before or after.
+for load in "" "cpu 10 20 30" "cpu 10 20 x 1000 5 6 7 0" "cpu0 10 20 30 1000 5 6 7 0"; do
+    for when in stat later; do
+        later $T/fits 20 && echo "$load" >$T/fits/proc/$when
+        if got=$(machine $T/fits "2 1"); then fail "machine.sh takes the load '$load'"; fi
+        [ "$(echo "$got" | grep -v '^ok ')" = "BAD  no other load: not known" ] || fail "machine.sh: $got"
+    done
+done
 wrong "mains power: 0" "2 1" sys/class/power_supply/A/online 0
 wrong "performance profile: balanced" "2 1" sys/firmware/acpi/platform_profile balanced
 wrong "governor of the measured core: powersave" "2 1" sys/devices/system/cpu/cpu2/cpufreq/scaling_governor powersave

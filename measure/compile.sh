@@ -82,7 +82,7 @@ measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "t
 # Runs a command with an environment that only has PATH, HOME and what is needed for temporary files.
 timed() { # workload, name, what, file of the command
     # shellcheck disable=SC2016 # the inner shell expands them
-    measure/clean.sh "$home" sh -c 'eval "exec \"\$0\" \"\$1\" $(cat "$2")"' "$D/timed" "$A/result" "$4" >"$A/messages.txt" 2>&1 || broken "not started: $1 $2, $3"
+    measure/clean.sh "$home" sh -c 'eval "exec \"\$0\" \"\$1\" $3 $(cat "$2")"' "$D/timed" "$A/result" "$4" "${REHEARSAL:+--untimed}" >"$A/messages.txt" 2>&1 || broken "not started: $1 $2, $3"
     read -r status time <"$A/result"
     # Only builds.txt keeps a time, and nothing in a rehearsal.
     : >"$A/result"

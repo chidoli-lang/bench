@@ -19,8 +19,8 @@ sorted() {
     [ "$(printf '%s\n' "$list" | wc -l)" -eq "$(printf '%s\n' "$result" | wc -l)" ] && printf '%s\n' "$result" |
         awk 'NF && ($0 !~ /^-?[0-9]+$/ || n++ && $1 + 0 < last) { bad = 1 } { last = $1 + 0 } END { exit bad }' && printf '%s\n' "$result"
 }
-values() { # column, how many there must be
-    list=$(awk -v list=1 -v column="$1" -f measure/samples.awk "$D/$n.frames" "$D/$n.samples") && list=$(printf '%s\n' "$list" | sorted) || return 1
+values() { # column, how many there must be, "covers" for samples.awk or nothing
+    list=$(awk -v list=1 -v covers="${3:+1}" -v column="$1" -f measure/samples.awk "$D/$n.frames" "$D/$n.samples") && list=$(printf '%s\n' "$list" | sorted) || return 1
     printf '%s\n' "$list" | awk -v least="$2" '
         NF { v[++n] = $1 }
         END { if (n < least) print n + 0, "- - -"; else printf "%d %.15g %.15g %.15g\n", n, v[1], (v[int((n + 1) / 2)] + v[int(n / 2) + 1]) / 2, v[n] }'
@@ -31,8 +31,8 @@ clock="0 - - -" temperature="0 - - -" warning="0 - - -" pressure="0 - - -"
 if [ "$4" != alone ]; then
     clock=$(values 3 "$least") || fail "no samples"
     temperature=$(values 4 1) || fail "no samples"
-    warning=$(values 5 1) || fail "no samples"
-    pressure=$(values 6 1) || fail "no samples"
+    warning=$(values 5 1 covers) || fail "no samples"
+    pressure=$(values 6 1 covers) || fail "no samples"
 fi
 read -r _ memory <"$D/$n.end" || fail "no memory"
 echo "$times $memory $clock ${temperature#* } ${warning##* } ${pressure##* }"

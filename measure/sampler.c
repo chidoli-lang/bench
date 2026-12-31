@@ -8,7 +8,9 @@
 // else at that moment: not recorded, which never means that nothing happened. A FILE named "-" is
 // never recorded. On the Mac two names are no files: "warning" is the level of the thermal warning of
 // the whole system, as `pmset -g therm` gives it, and "pressure" the level of the thermal pressure, 0 for
-// nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-".
+// nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-". If the system
+// says that the warning changed since the last sample, but none is there now and none was then, one came and went
+// between the two. That is 255, unknown.
 // The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
 // ends, so there is always one reading before a run and one after it. It does the same when PROCESS
 // is gone, which is the script that uses it, so that it does not stay behind. It prints only at its
@@ -39,6 +41,7 @@ static struct sample {
 } samples[MOST_SAMPLES];
 static int64_t count;
 static int files, file[MOST_FILES];
+enum { UNKNOWN = 255 }; // IOPM.h
 enum { NOTHING = -1, WARNING = -2, PRESSURE = -3 }; // in place of a file
 #define MISSING INT64_MIN // no number of at most MOST_DIGITS digits
 static volatile sig_atomic_t stopped;
@@ -72,14 +75,20 @@ static int64_t number(int from) {
     return minus ? -v : v;
 }
 #ifdef __APPLE__
-static int pressure;
+static int pressure, changes;
+static int64_t warning = MISSING;
 static int64_t heat(int what) {
     uint32_t level;
     uint64_t state;
     if (what == PRESSURE) return notify_get_state(pressure, &state) || state > INT32_MAX ? MISSING : (int64_t)state;
+    // First whether it changed, so that a change after this is seen the next time.
+    int changed;
+    if (notify_check(changes, &changed)) fail("the thermal warning", "not readable");
     IOReturn result = IOPMGetThermalWarningLevel(&level);
     if (result != kIOReturnSuccess && result != kIOReturnNotFound) fail("the thermal warning", "not readable");
-    return result == kIOReturnSuccess ? (int64_t)level : MISSING;
+    int64_t last = warning;
+    warning = result == kIOReturnSuccess ? (int64_t)level : MISSING;
+    return changed && last <= 0 && warning <= 0 ? UNKNOWN : warning;
 }
 #else
 static int64_t heat(int what) { return (void)what, MISSING; }
@@ -109,6 +118,9 @@ int main(int argc, char **argv) {
         }
 #ifdef __APPLE__
         if (!strcmp(argv[k + 3], "warning")) {
+            // The first check always says that something changed.
+            int first;
+            if (notify_register_check(kIOPMThermalWarningNotificationKey, &changes) || notify_check(changes, &first)) fail("the thermal warning", "not readable");
             file[k] = WARNING;
             continue;
         }

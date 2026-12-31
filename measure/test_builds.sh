@@ -52,6 +52,19 @@ for wrong in '/^7 .*first/d' '/^11 w/d' '/empty/d' '/control/d' 's/^3 w c_gcc-pr
     if verdict $T/wrong.txt >/dev/null; then fail "builds.awk takes $wrong"; fi
 done
 
+# timed.c: the status and a time, or no time in a rehearsal.
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror measure/timed.c -o $T/timed || fail "the timer is not built"
+timed() { # what must be in the file, arguments
+    want=$1
+    shift
+    $T/timed $T/time "$@" && grep -Eqx -- "$want" $T/time || fail "timed: $*: $(cat $T/time)"
+}
+timed '0 [1-9][0-9]*' true
+timed '3 [1-9][0-9]*' sh -c 'exit 3'
+timed '0 -' --untimed true
+timed '3 -' --untimed sh -c 'exit 3'
+grep -q 'REHEARSAL:+--untimed' measure/compile.sh || fail "a rehearsal of compile.sh takes times"
+
 measure/sizes.sh /dev/null $T/nothing || fail "sizes.sh with an empty list"
 echo "w control out/measure/control 1" >$T/list
 size=$(measure/sizes.sh $T/list $T/stripped) || fail "sizes.sh ends with an error"

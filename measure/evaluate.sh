@@ -31,6 +31,10 @@ while read -r r w n file checksum; do
     echo "$r $w $n $line"
 done <"$D/all_runs.txt" >"$D/runs.txt" || exit 1
 [ "$system" != Darwin ] || while read -r r w n file _; do
-    awk -v run="$r $w $n" 'NF != 4 || NR > 1 { bad = 1; exit } $1 == "-" { print run, "- -"; next } $2 + 0 > $1 + 0 || $1 <= 0 { bad = 1; exit } { printf "%s %.1f %s\n", run, 100 * $2 / $1, ($2 > 0 ? sprintf("%.0f", 1e6 * $4 / $2) : "-") } END { exit bad || !NR }' "$D/r$r/$file.end.cores" || fail "not known on which cores: round $r, $file"
+    awk -v run="$r $w $n" '
+        NR > 1 { bad = 1; exit }
+        $0 == "- - - -" { print run, "- -"; next }
+        !/^[0-9]+ [0-9]+ [0-9]+ [0-9]+$/ || $1 + 0 == 0 || $3 + 0 == 0 || $2 + 0 > $1 + 0 || $4 + 0 > $3 + 0 || ($2 + 0 == 0) != ($4 + 0 == 0) { bad = 1; exit }
+        { printf "%s %.1f %s\n", run, 100 * $2 / $1, ($2 > 0 ? sprintf("%.0f", 1e6 * $4 / $2) : "-") } END { exit bad || !NR }' "$D/r$r/$file.end.cores" || fail "not known on which cores: round $r, $file"
 done <"$D/all_runs.txt" >"$D/cores.txt" || exit 1
 awk -v on="$system" -v reference="$REFERENCE" -v D="$D" -f measure/evaluate.awk measure/limits.txt "$D/runs.txt" && cat "$D/verdict.txt"

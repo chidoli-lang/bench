@@ -60,12 +60,15 @@ Darwin) mac "$1"; counts() { "$TOOLS/counts"; } ;;
 esac
 if [ "$1" != still ]; then
     most=$(sed -n 's/^load_percent \([0-9.]*\).*/\1/p' measure/limits.txt)
-    first=$(counts | head -1) && sleep "${WAIT:-5}" && second=$(counts | head -1) || exit 1
+    first=$(counts) || first=""
+    sleep "${WAIT:-5}"
+    second=$(counts) || second=""
     # user, at low priority, in the system, idle, waiting, and twice for interrupts
-    load=$(printf '%s\n' "$first" "$second" | awk -v most="$most" '
+    load=$(for c in "$first" "$second"; do echo "$c" | head -1; done | awk -v most="$most" '
+        $1 != "cpu" || !/^cpu( +[0-9]+)+ *$/ || NF < 8 { bad = 1 }
         { sign = NR == 1 ? -1 : 1; busy += sign * ($2 + $3 + $4 + $7 + $8); idle += sign * ($5 + $6) }
         END {
-            if (NR != 2 || most == "" || busy < 0 || idle < 0 || busy + idle <= 0) { print 1, "not known"; exit }
+            if (bad || NR != 2 || most == "" || busy < 0 || idle < 0 || busy + idle <= 0) { print 1, "not known"; exit }
             printf "%d %.2f%% of all processors\n", (100 * busy > most * (busy + idle)), 100 * busy / (busy + idle) }')
     condition "${load%% *}" "no other load" "${load#* }"
 fi
