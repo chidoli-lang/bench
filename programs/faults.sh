@@ -28,7 +28,7 @@ $line
 EOF
 fail() { echo "$name: $1" >&2; [ ! -f "$D/log" ] || head -8 "$D/log" | cut -c 1-300 >&2; exit 1; }
 [ "$change" ] || fail "a field is missing"
-rm -rf "${D:?}" && mkdir -p "$D" && cp -R reference shared workloads programs "$D/" || exit 1
+rm -rf "${D:?}" && mkdir -p "$D" && cp -R reference shared workloads programs measure "$D/" || exit 1
 sed "$change" "$file" >"$D/$file" || fail "sed failed"
 ! cmp -s "$file" "$D/$file" || fail "nothing was changed"
 export PROGRAMS="$languages" JOBS=2
