@@ -1,8 +1,9 @@
 #!/bin/sh
 # Tests the programs of a workload after programs/build.sh. It measures nothing.
-#   1. The output is 1,050 times and the expected checksum. The times are not negative,
-#      not all 0, and together at most about a second longer than the run by the clock
-#      of the system. That is rough, so the file that takes the times, run_measure.c, is
+#   1. The output is when each of the 1,050 frames began and how long it took, and the
+#      expected checksum. The times are not negative and not all 0, no frame begins before
+#      the last one ended, and all end at most about a second after the time of the run by the
+#      clock of the system. That is rough, so the file that takes the times, run_measure.c, is
 #      also tested alone with known times, each of which must come out exactly.
 #   2. After every frame the state is that of the reference program, all bits of it;
 #      rounding is to nearest, and very small numbers are kept. In a second run the
@@ -47,7 +48,7 @@ case $W in sprites) shared=shared/sprites_draw.c ;; orders_*) shared=shared/orde
 ${CC:-cc} -std=c17 -O2 -ffp-contract=off ${CAPACITY:+-DCAPACITY=$CAPACITY} "reference/$R.c" ${shared:+"$shared"} programs/common/test_bias.c -o "$T/reference" || exit 1
 ${CC:-cc} -std=c17 -O2 -Wall -Wextra programs/common/measure_test.c -o "$T/measure_test" || exit 1
 "$T/measure_test" >"$T/times" || { echo "measure_test: status $?" >&2; exit 1; }
-{ awk 'BEGIN { for (i = 0; i < 1050; i++) print 1000000025 + i }' && echo 12638149817160282822; } | cmp - "$T/times" || exit 1
+{ awk 'BEGIN { for (i = 0; i < 1050; i++) printf "%.0f %.0f\n", i * 3e9 + 999999990, 1000000025 + i }' && echo 12638149817160282822; } | cmp - "$T/times" || exit 1
 for i in 1 2 3 4 5 6 7 8 9 10; do
     # shellcheck disable=SC2016 # the inner shell takes the message about the signal.
     sh -c '"$1" "$2"; exit $?' - "$T/measure_test" $i >/dev/null 2>&1

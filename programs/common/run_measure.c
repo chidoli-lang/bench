@@ -1,4 +1,6 @@
-// Prints the nanoseconds of each frame and then the checksum.
+// Prints for each frame when it began, by the clock CLOCK_MONOTONIC in nanoseconds, and how
+// many nanoseconds it took, and then the checksum. measure/sampler.c writes down the state of the
+// processor with the same clock.
 #define _POSIX_C_SOURCE 200809L
 #include "run.h"
 #include <inttypes.h>
@@ -8,7 +10,7 @@
 #include <time.h>
 
 enum { FRAMES = 1050 };
-static int64_t times[FRAMES], frames, start;
+static int64_t starts[FRAMES], times[FRAMES], frames, start;
 static int running, finished;
 static uint64_t digest = UINT64_C(14695981039346656037);
 
@@ -32,6 +34,7 @@ int32_t bench_stop(void) {
     int64_t end = now(), time;
     if (!running || __builtin_sub_overflow(end, start, &time) || time < 0) abort();
     running = 0;
+    starts[frames] = start;
     times[frames++] = time;
     return frames == FRAMES ? FRAMES : 0;
 }
@@ -56,7 +59,7 @@ void bench_put_f64(double v) {
 void bench_finish(void) {
     if (running || frames != FRAMES || finished) abort();
     finished = 1;
-    for (int i = 0; i < FRAMES; i++) printf("%" PRId64 "\n", times[i]);
+    for (int i = 0; i < FRAMES; i++) printf("%" PRId64 " %" PRId64 "\n", starts[i], times[i]);
     printf("%" PRIu64 "\n", digest);
     if (fflush(stdout) || ferror(stdout)) abort();
 }

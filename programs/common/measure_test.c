@@ -1,6 +1,6 @@
 // Tests run_measure.c with a clock that gives known times. Frame i begins 10 ns before
 // a full second and takes 1,000,000,025 + i ns. Without an argument the output must be
-// these times and the checksum of the one value 7. With one, a call comes at a wrong
+// these moments and times and the checksum of the one value 7. With one, a call comes at a wrong
 // moment, and the program must stop there; if the call returns, the status is 0.
 #define _POSIX_C_SOURCE 200809L
 #include <time.h>
