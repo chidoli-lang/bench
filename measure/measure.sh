@@ -77,6 +77,8 @@ measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "t
 
 same() { sha256sum --quiet -c "$D/executables.txt" >&2 || stop "a program was changed"; }
 same
+# What is wrong with the machine was reported above, so a rehearsal goes on.
+[ -z "$REHEARSAL" ] || export MACHINE=true
 reference=""
 for PAUSE in 10 20; do
     measure/interference.sh "$D/interference_$PAUSE" "$SEED" "$PAUSE" || stop "the test of the machine did not run"
@@ -87,7 +89,7 @@ done
 [ -n "$reference" ] || must "the sampler changes the times, so nothing is measured"
 
 if [ "$REHEARSAL" ]; then
-    ROUNDS=1 MACHINE=true measure/attempt.sh "$D/attempt_1" "$D/list.txt" $((SEED + 1)) "$PAUSE" || stop "the rehearsal was broken off"
+    ROUNDS=1 measure/attempt.sh "$D/attempt_1" "$D/list.txt" $((SEED + 1)) "$PAUSE" || stop "the rehearsal was broken off"
     same
     echo "rehearsal: all $(wc -l <"$D/list.txt" | tr -d ' ') programs as expected, no time kept"
     exit
