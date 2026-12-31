@@ -2,7 +2,7 @@
 //   start SCRIPT any SECONDS OUTPUT END PROGRAM
 // It does the same, but this system lets nobody bind a program to a core, so the second word is always "any".
 // Instead it writes to the file END.cores where the program ran, by what the system counted for it: the nanoseconds
-// on any core and those on the fast cores, and the cycles on any core and on the fast cores.
+// on any core and those on the fast cores, and the cycles on any core and on the fast cores, or "- - - -" if the system does not count them.
 // The program is killed with all processes of its group after SECONDS, when start gets a signal, and when the
 // process that called start or SCRIPT is gone. If start itself is killed at once, the program goes on to its end.
 #include <errno.h>
@@ -121,7 +121,8 @@ int main(int argc, char **argv) {
     if (!kept) return code;
     FILE *f = fopen(cores, "wx");
     if (!f) fail(cores);
-    if (known) {
+    // In a virtual machine the system counts no cycles and no fast cores. A program that ran has some.
+    if (known && counted.ri_cycles) {
         double ns = (double)unit.numer / unit.denom;
         fprintf(f, "%.0f %.0f %llu %llu\n", (double)(counted.ri_user_time + counted.ri_system_time) * ns,
                 (double)(counted.ri_user_ptime + counted.ri_system_ptime) * ns, (unsigned long long)counted.ri_cycles, (unsigned long long)counted.ri_pcycles);

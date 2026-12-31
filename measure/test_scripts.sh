@@ -343,6 +343,8 @@ measure/attempt.sh $T/attempt $T/programs 3 10 2>$T/log || fail "attempt.sh: $(c
 [ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
 # The program has the measured core only, and an empty environment.
 [ "$(sed 's/.*: //' $T/told.txt)" = "$CORE" ] || fail "start: $(cat $T/told.txt)"
+# A Mac of CI is a virtual machine, which does not count where a program ran.
+virtual=$(sysctl -n kern.hv_vmm_present 2>/dev/null)
 for f in $T/attempt/r1/w.a-checked $T/attempt/r2/control; do
     line=$(measure/figures.sh "${f%/*}" "${f##*/}" "$CONTROL") || fail "figures.sh: $f"
     # shellcheck disable=SC2086 # twelve words
@@ -350,7 +352,7 @@ for f in $T/attempt/r1/w.a-checked $T/attempt/r2/control; do
     [ $# = 12 ] && [ "$3" -gt 100000 ] && [ "$4" -ge 5 ] && [ "$5 $6 $7 $8 $9 ${10}" = "4000000 4000000 4000000 50000 50000 50000" ] || fail "figures.sh: other values of the sensors: $f"
     echo "${11} ${12}" | grep -qx -- "$heat" || fail "figures.sh: other values of the heat: $f: ${11} ${12}"
     [ "$(grep -c "^cpu " "$f.stat")" = 2 ] || fail "run.sh: not two counts of the processors: $f"
-    [ "$CORE" != any ] || awk 'NF != 4 || $1 + 0 < $2 + 0 || $3 + 0 < $4 + 0 || $1 < 1000 || $3 < 1000 { bad = 1 } END { exit bad || NR != 1 }' "$f.end.cores" || fail "start: not on which cores: $(cat "$f.end.cores")"
+    [ "$CORE" != any ] || { [ "$virtual" = 1 ] && [ "$(cat "$f.end.cores")" = "- - - -" ]; } || awk 'NF != 4 || $1 + 0 < $2 + 0 || $3 + 0 < $4 + 0 || $1 < 1000 || $3 < 1000 { bad = 1 } END { exit bad || NR != 1 }' "$f.end.cores" || fail "start: not on which cores: $(cat "$f.end.cores")"
 done
 off() { # what broken_off.txt must say, program, checksum
     n=$((n + 1))
