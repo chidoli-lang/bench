@@ -9,7 +9,7 @@ warm_up() {
     case $warm_seconds in '' | *[!0-9]*) warm_why="no time for the warm-up"; return 1 ;; esac
     warm_runs=0 warm_began=""
     while :; do
-        warm_now=$(date +%s)
+        warm_now=$(date +%s) || warm_now=""
         case $warm_now in '' | *[!0-9]*) warm_why="no clock for the warm-up"; return 1 ;; esac
         warm_began=${warm_began:-$warm_now}
         # These are whole seconds, so one more makes sure that the time is over.

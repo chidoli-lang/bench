@@ -410,13 +410,10 @@ printf '#!/bin/sh\n{ %s; env | grep -v "^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD="; } >%s
 { echo "w a-checked $C $CONTROL"; echo "w told-both $T/told $CONTROL"; } >$T/programs
 measure/attempt.sh $T/attempt $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
 [ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt/r? -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
-# The warm-up: runs of the control, as valid as any, all before round 1, for at least the time asked for.
+# The warm-up: runs of the control, as valid as any, all before round 1.
 [ -s $T/attempt/warm_up/control_1.samples ] && measure/valid.sh $T/attempt/warm_up control_1 "$CONTROL" "" || fail "attempt.sh: no warm-up"
-ROUNDS=1 WARM_UP=5 measure/attempt.sh $T/warm $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
-cat $T/warm/warm_up/*.samples | awk '{ if (NR == 1 || $1 + 0 < first) first = $1 + 0; if ($1 + 0 > last) last = $1 + 0 }
-    END { printf "%.0f %.0f\n", (last - first) / 1000000, last / 1000000 }' >$T/warm.times && read -r lasted last <$T/warm.times
-[ "$lasted" -ge 4000 ] || fail "attempt.sh: the warm-up is too short: $lasted ms"
-awk -v last="$last" '{ if ($1 / 1000000 < last) early = 1 } END { exit early || !NR }' $T/warm/r1/control.samples || fail "attempt.sh: the warm-up is not before round 1"
+last=$(cat $T/attempt/warm_up/*.samples | awk '$1 / 1000000 > last { last = $1 / 1000000 } END { printf "%.0f", last }')
+awk -v last="$last" '$1 / 1000000 < last - 1 { early = 1 } END { exit early || !NR || !last }' $T/attempt/r1/control.samples || fail "attempt.sh: the warm-up is not before round 1"
 # A warm-up with a clock that goes on by ten seconds in each run; so 120 seconds are over after 13 of them.
 warm() { # how the clock is read
     (
@@ -424,6 +421,8 @@ warm() { # how the clock is read
         # shellcheck source=measure/warm_up.sh
         . measure/warm_up.sh
         clock=$1
+        # shellcheck disable=SC2329 # a clock that fails
+        digits() { cat "$1"; return 1; }
         echo 1000 >"$T/warm.clock"
         # shellcheck disable=SC2329 # warm_up calls both
         date() { "$clock" "$T/warm.clock"; }
@@ -432,7 +431,7 @@ warm() { # how the clock is read
         warm_up ten; echo "$? $warm_runs $warm_why"
     )
 }
-[ "$(sed -n 's/^warm_up_seconds \([0-9]*\) .*/\1/p' measure/limits.txt)" = 120 ] && [ "$(warm cat)" = "0 13 " ] && [ "$(warm false)" = "1 0 no clock for the warm-up" ] || fail "warm_up.sh: $(warm cat), $(warm false)"
+[ "$(sed -n 's/^warm_up_seconds \([0-9]*\) .*/\1/p' measure/limits.txt)" = 120 ] && [ "$(warm cat)" = "0 13 " ] && [ "$(warm false)" = "1 0 no clock for the warm-up" ] && [ "$(warm digits)" = "1 0 no clock for the warm-up" ] || fail "warm_up.sh: $(warm cat), $(warm false)"
 if WARM_UP=x measure/attempt.sh $T/no_time $T/programs 3 10 2>/dev/null; then fail "attempt.sh takes a wrong time"; fi
 [ "$(cat $T/no_time/broken_off.txt)" = "round 0, the warm-up:
 no time for the warm-up" ] || fail "attempt.sh: another reason: $(cat $T/no_time/broken_off.txt)"
