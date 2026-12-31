@@ -40,7 +40,8 @@ The limits of METHOD.md that decide whether something is steady, accepted or tol
 
 What METHOD.md leaves open is done so:
 
-- The sampler runs beside every run of an attempt, that of the control too.
+- The sampler runs beside every run of an attempt, that of the control too, and beside those for the clock and
+  the drawing function. What it says about these two is published and has no limit.
 - A program starts 0.3 seconds after the sampler; without a sampler the script waits as long. A
   sampler that is not ready then is begun again.
 - What the system counts for each processor is written down before and after each run, so that
@@ -50,7 +51,7 @@ What METHOD.md leaves open is done so:
 - The cost of reading the clock is the time of a frame with nothing in it, with the object file of the clock that the programs have. It is
   reported and never subtracted.
 - The share of the drawing function comes from one more run of each program of `sprites`, after the steady
-  attempt and without the sampler, in a random order of their own. It is the median over the measured frames of the time of the call,
+  attempt, with the sampler beside it, in a random order of their own. It is the median over the measured frames of the time of the call,
   divided by that of its frame, with the lowest and highest. The program is linked with
   `programs/common/run_draw.c`, which reads the clock twice more in each frame; the
   drawing function is the same source with the same options under another name. If this run fails, the

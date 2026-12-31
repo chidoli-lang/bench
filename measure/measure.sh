@@ -54,14 +54,17 @@ measure/list.sh "$D/drawing_programs" "$D/builds/sums.txt" draw >"$D/drawing.txt
 TOOLS=$D/tools
 mkdir "$TOOLS" || exit 1
 # Each workload compiled the clock for itself, and it must be the same.
-[ "$(cut -d ' ' -f 1 measure/programs.txt | uniq | sed 's|.*|out/programs/&/parts/measure.o|' | xargs sha256sum | cut -d ' ' -f 1 | sort -u | wc -l)" = 1 ] || stop "the clock is not the same for all workloads"
+for f in measure bias; do
+    cut -d ' ' -f 1 measure/programs.txt | uniq | sed "s|.*|out/programs/&/parts/$f.o|" | xargs sha256sum >>"$D/builds/clock.txt" || stop "the object files of the clock are not all there"
+done
+[ "$(sed 's/ .*parts//' "$D/builds/clock.txt" | sort -u | wc -l)" = 2 ] || stop "the clock is not the same for all workloads"
 measure/build.sh out/programs/sprites/parts >"$D/builds/measure.txt" 2>&1 || stop "the control is not built"
 cp out/measure/control out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
 mkdir "$D/clock_tool" || exit 1
 cp out/measure/clock "$D/clock_tool/" || stop "the tools were not copied"
 find "$TOOLS" "$D/programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
 # No attempt uses these, so they are checked apart, and an attempt gets its verdict whatever happens to them.
-find "$D/clock_tool" "$D/drawing_programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/other_executables.txt" || stop "the programs were not written down"
+find "$D/clock_tool" "$D/drawing_programs" "$D/drawing.txt" -type f | LC_ALL=C sort | xargs sha256sum >"$D/other_executables.txt" || stop "the programs were not written down"
 [ "$REHEARSAL" ] || measure/sizes.sh "$D/list.txt" "$D/stripped" >"$D/sizes.txt" || stop "no sizes"
 cp measure/limits.txt "$D/" || stop "the limits were not written"
 
@@ -90,7 +93,7 @@ measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "t
 same() { sha256sum --quiet -c "$D/${1:-executables.txt}" >&2 || stop "a program was changed"; }
 drawing() {
     same other_executables.txt
-    measure/drawing.sh "$D/drawing" "$D/drawing.txt" "$drawing_seed" || stop "the share of the drawing function was not measured"
+    measure/drawing.sh "$D/drawing" "$D/drawing.txt" "$drawing_seed" "$PAUSE" || stop "the share of the drawing function was not measured"
     same other_executables.txt
 }
 same
@@ -105,7 +108,7 @@ for PAUSE in 10 20; do
 done
 [ -n "$reference" ] || must "the sampler changes the times, so nothing is measured"
 same other_executables.txt
-measure/clock.sh "$D/clock" "$D/clock_tool/clock" || stop "the cost of the clock was not measured"
+measure/clock.sh "$D/clock" "$D/clock_tool/clock" "$PAUSE" || stop "the cost of the clock was not measured"
 same other_executables.txt
 same
 

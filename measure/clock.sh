@@ -1,10 +1,10 @@
 #!/bin/sh
-# The cost of reading the clock: measure/clock.sh DIRECTORY PROGRAM
-# PROGRAM, made of clock.c, runs ten times, without the sampler. DIRECTORY gets the raw data, runs.txt with the median and the
+# The cost of reading the clock: measure/clock.sh DIRECTORY PROGRAM PAUSE
+# PROGRAM, made of clock.c, runs ten times, with the sampler as in an attempt. DIRECTORY gets the raw data, runs.txt with the median and the
 # 99th percentile of each run in nanoseconds, and result.txt with one line: the median of the ten
 # medians with the lowest and the highest, then the same of the percentiles.
 # Before each run and after the last one the machine must be as it was.
-D=$1 PROGRAM=$2
+D=$1 PROGRAM=$2 PAUSE=$3
 # The result of one number, 0, by run_measure.c.
 CHECKSUM=12638153115695167455
 mkdir "$D" || exit 1
@@ -14,7 +14,7 @@ still() {
 }
 for i in 1 2 3 4 5 6 7 8 9 10; do
     still
-    REHEARSAL="" measure/run.sh "$D" "clock$i" "$PROGRAM" $CHECKSUM 0 </dev/null && line=$(measure/figures.sh "$D" "clock$i" $CHECKSUM alone) || exit 1
+    REHEARSAL="" measure/run.sh "$D" "clock$i" "$PROGRAM" $CHECKSUM "$PAUSE" </dev/null && line=$(measure/figures.sh "$D" "clock$i" $CHECKSUM alone) || exit 1
     echo "$line" | cut -d ' ' -f 1,2
 done >"$D/runs.txt" || exit 1
 still

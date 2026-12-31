@@ -340,30 +340,39 @@ until [ -s $T/left_alone/broken_off.txt ] || [ $((i += 1)) -gt 600 ]; do sleep 0
 grep -q "the script that began this is gone" $T/left_alone/broken_off.txt || fail "an attempt goes on without its script"
 measure/interference.sh $T/interference 3 10 || fail "interference.sh fails"
 grep -Eq '^(accepted|refused) [0-9.]+ [0-9.]+$' $T/interference/result.txt || fail "interference.sh: no result"
-measure/clock.sh $T/clock_cost out/measure/clock || fail "clock.sh fails"
+measure/clock.sh $T/clock_cost out/measure/clock 1 || fail "clock.sh fails"
 grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" = 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"
 # Programs whose output is known.
 made() { printf '#!/bin/sh\n/bin/cat %s\n/bin/cat %s >&2\n' "$PWD/$T/drawn.frames" "$PWD/$T/$1" >"$T/$1.sh" && chmod +x "$T/$1.sh"; }
 sed 900d $T/drawn >$T/drawn_less
+sed 950s/.*/0/ $T/drawn >$T/drawn_zero
 { cat $T/drawn && printf 987654321; } >$T/drawn_open
-made drawn && made drawn_less && made drawn_open || exit 1
+made drawn && made drawn_less && made drawn_zero && made drawn_open || exit 1
 printf '%s\n' "sprites a-checked $PWD/$T/drawn.sh 7" "sprites b-checked $PWD/$T/drawn.sh 7" "sprites c-checked $PWD/$T/drawn.sh 7" >$T/draws.txt
-measure/drawing.sh $T/drawing $T/draws.txt 7 || fail "drawing.sh fails"
+measure/drawing.sh $T/drawing $T/draws.txt 7 0 || fail "drawing.sh fails"
 [ "$(sort $T/drawing/result.txt)" = "sprites a-checked 49.95 10.00 89.90
 sprites b-checked 49.95 10.00 89.90
 sprites c-checked 49.95 10.00 89.90" ] || fail "drawing.sh: $(cat $T/drawing/result.txt)"
 awk -v seed=7 -v rounds=1 -f measure/order.awk $T/draws.txt | cut -d ' ' -f 2,3 >$T/draws.order
 cut -d ' ' -f 1,2 $T/drawing/result.txt | cmp - $T/draws.order || fail "drawing.sh: another order"
-REHEARSAL=1 measure/drawing.sh $T/drawing_rehearsal $T/draws.txt 7 || fail "drawing.sh fails in a rehearsal"
+REHEARSAL=1 measure/drawing.sh $T/drawing_rehearsal $T/draws.txt 7 0 || fail "drawing.sh fails in a rehearsal"
 cmp $T/drawing_rehearsal/result.txt $T/draws.order || fail "drawing.sh: another result of a rehearsal"
 [ "$(cd $T/drawing_rehearsal && echo *)" = "machine.txt order.txt rehearsal.sampler result.txt" ] || fail "the rehearsal of drawing.sh keeps something: $(ls $T/drawing_rehearsal)"
-for bad in drawn_less drawn_open; do
+for bad in drawn_less drawn_zero drawn_open; do
     echo "sprites b-checked $PWD/$T/$bad.sh 7" >$T/draws_bad.txt
     for kept in "" 1; do
-        if REHEARSAL=$kept measure/drawing.sh "$T/drawing_$bad$kept" $T/draws_bad.txt 7 2>$T/said; then fail "drawing.sh takes $bad"; fi
+        if REHEARSAL=$kept measure/drawing.sh "$T/drawing_$bad$kept" $T/draws_bad.txt 7 0 2>$T/said; then fail "drawing.sh takes $bad"; fi
         [ -z "$kept" ] || ! grep -q 98765 $T/said || fail "drawing.sh tells a time in a rehearsal"
     done
 done
-if MADE="" measure/drawing.sh $T/drawing_short $T/draws.txt 7 2>/dev/null; then fail "drawing.sh takes a list without all programs"; fi
-if MACHINE=false measure/drawing.sh $T/drawing_changed $T/draws.txt 7 2>/dev/null; then fail "drawing.sh does not find a change of the machine"; fi
+if MADE="" measure/drawing.sh $T/drawing_short $T/draws.txt 7 0 2>/dev/null; then fail "drawing.sh takes a list without all programs"; fi
+# All of them, and with the files of two exchanged. The first does not get beyond the first program.
+sum=$(sed -n 's/^sprites //p' workloads/checksums.txt)
+sed -n "s|^sprites \\(.*\\)|sprites \\1 $PWD/$T/none/sprites.\\1 $sum|p" measure/programs.txt >$T/draws_all.txt
+awk '{ line[NR] = $0; f[NR] = $3 } END { for (i = 1; i <= NR; i++) { $0 = line[i]; if (i < 3) $3 = f[3 - i]; print } }' $T/draws_all.txt >$T/draws_mixed.txt
+if MADE="" measure/drawing.sh $T/drawing_all $T/draws_all.txt 7 0 2>$T/said; then fail "drawing.sh runs programs that are not there"; fi
+! grep -q "the list" $T/said && [ -s $T/drawing_all/order.txt ] || fail "drawing.sh does not take the right list: $(cat $T/said)"
+if MADE="" measure/drawing.sh $T/drawing_mixed $T/draws_mixed.txt 7 0 2>$T/said; then fail "drawing.sh takes exchanged files"; fi
+grep -q "the list" $T/said || fail "drawing.sh: another reason than exchanged files: $(cat $T/said)"
+if MACHINE=false measure/drawing.sh $T/drawing_changed $T/draws.txt 7 0 2>/dev/null; then fail "drawing.sh does not find a change of the machine"; fi
 echo "the scripts of the measurement as expected"
