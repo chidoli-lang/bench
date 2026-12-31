@@ -74,16 +74,8 @@ find "$D/clock_tool" "$D/drawing_programs" "$D/drawing.txt" -type f | LC_ALL=C s
 [ "$REHEARSAL" ] || measure/sizes.sh "$D/list.txt" "$D/stripped" >"$D/sizes.txt" || stop "no sizes"
 cp measure/limits.txt "$D/" || stop "the limits were not written"
 
-if [ "$mac" ]; then
-    CLOCK=- TEMPERATURE=-
-else
-    CLOCK=/sys/devices/system/cpu/cpu$CORE/cpufreq/cpuinfo_avg_freq TEMPERATURE=""
-    for d in /sys/class/hwmon/*; do
-        [ "$(cat "$d/name")" != k10temp ] || TEMPERATURE=$d/temp1_input
-    done
-    [ -r "$CLOCK" ] || stop "the clock rate of core $CORE is not reported"
-    [ -r "$TEMPERATURE" ] || stop "the temperature is not reported"
-fi
+# shellcheck source=measure/sensors.sh
+. measure/sensors.sh
 export CLOCK TEMPERATURE TOOLS
 {
     echo "commit $(git rev-parse HEAD 2>/dev/null) ${tag:-without a tag}"
