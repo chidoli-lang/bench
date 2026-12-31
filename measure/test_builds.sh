@@ -63,7 +63,10 @@ timed '0 [1-9][0-9]*' true
 timed '3 [1-9][0-9]*' sh -c 'exit 3'
 timed '0 -' --untimed true
 timed '3 -' --untimed sh -c 'exit 3'
-grep -q 'REHEARSAL:+--untimed' measure/compile.sh || fail "a rehearsal of compile.sh takes times"
+# Without a clock only a rehearsal goes on. That compile.sh asks for one is checked by itself.
+sed 's/clock_gettime(CLOCK_MONOTONIC, &[a-z]*)/1/' measure/timed.c >$T/no_clock.c && "${CC:-cc}" -std=c17 $T/no_clock.c -o $T/timed || fail "the timer without a clock is not built"
+timed '0 -' --untimed true
+if $T/timed $T/time true; then fail "the timer does not read the clock"; fi
 
 measure/sizes.sh /dev/null $T/nothing || fail "sizes.sh with an empty list"
 echo "w control out/measure/control 1" >$T/list

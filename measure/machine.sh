@@ -61,7 +61,7 @@ esac
 if [ "$1" != still ]; then
     most=$(sed -n 's/^load_percent \([0-9.]*\).*/\1/p' measure/limits.txt)
     first=$(counts) || first=""
-    sleep "${WAIT:-5}"
+    sleep "${WAIT:-5}" || exit 1
     second=$(counts) || second=""
     # user, at low priority, in the system, idle, waiting, and twice for interrupts
     load=$(for c in "$first" "$second"; do echo "$c" | head -1; done | awk -v most="$most" '

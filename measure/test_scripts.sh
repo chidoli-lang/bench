@@ -213,7 +213,7 @@ machine() { # directory, cores, argument
 }
 # While machine.sh waits, its processors do as much as is said here, of 1,000.
 # shellcheck disable=SC2016
-printf '#!/bin/sh\ncp "$FAKE/proc/later" "$FAKE/proc/stat"\n' >$T/bin/sleep && chmod +x $T/bin/sleep
+printf '#!/bin/sh\n[ ! -e "$FAKE/no_sleep" ] && cp "$FAKE/proc/later" "$FAKE/proc/stat"\n' >$T/bin/sleep && chmod +x $T/bin/sleep
 later() { echo "cpu 10 20 30 1000 5 6 7 0" >"$1/proc/stat"; echo "cpu $((10 + $2)) 20 30 $((2000 - $2)) 5 6 7 0" >"$1/proc/later"; }
 system $T/fits
 later $T/fits 20
@@ -234,6 +234,8 @@ for load in "" "cpu 10 20 30" "cpu 10 20 x 1000 5 6 7 0" "cpu0 10 20 30 1000 5 6
         [ "$(echo "$got" | grep -v '^ok ')" = "BAD  no other load: not known" ] || fail "machine.sh: $got"
     done
 done
+cp -R $T/fits $T/no_sleep && later $T/no_sleep 20 && : >$T/no_sleep/no_sleep
+if machine $T/no_sleep "2 1" >/dev/null; then fail "machine.sh does not wait"; fi
 wrong "mains power: 0" "2 1" sys/class/power_supply/A/online 0
 wrong "performance profile: balanced" "2 1" sys/firmware/acpi/platform_profile balanced
 wrong "governor of the measured core: powersave" "2 1" sys/devices/system/cpu/cpu2/cpufreq/scaling_governor powersave
@@ -393,6 +395,21 @@ left "after a signal"
 # shellcheck disable=SC2016
 sh -c '"$1" $$ "$2" 60 "$3.out" "$3.end" "$4" & i=0; until [ -s "$5" ] || [ $((i += 1)) -gt 200 ]; do sleep 0.05; done' - out/measure/start "$CORE" $T/alone $T/stays $T/left.txt
 left "after the end of the script"
+
+# start_mac.c with one thing changed, so that what is rare happens each time.
+changed_start() { # name, sed script, seconds, program: gives the status and what is in the file of the end
+    sed "$2" measure/start_mac.c >$T/start.c && ! cmp -s $T/start.c measure/start_mac.c && "${CC:-cc}" -std=c17 $T/start.c -o $T/start || fail "not changed: $2"
+    $T/start $$ any "$3" "$T/$1.out" "$T/$1.end" "$4" 2>/dev/null
+    echo "$? $(cut -d ' ' -f 1 "$T/$1.end" 2>/dev/null)"
+}
+if [ "$CORE" = any ]; then
+    printf '#!/bin/sh\nsleep 2\n' >$T/two && chmod +x $T/two || exit 1
+    # The time is over, but the program ends by itself before it is killed.
+    [ "$(changed_start late 's/^    if (!ended) kill.*//' 1 $T/two)" = "0 137" ] || fail "start: one that took too long counts as ended"
+    # When the program is waited for, nothing else is in its group.
+    [ "$(changed_start group 's/^    while (wait4(/    if (!kill(-child, SIGKILL)) return 99;\n&/' 60 $T/leaves)" = "0 0" ] || fail "start: the program is waited for before its group ended"
+    left "before the program is waited for"
+fi
 
 # A rehearsal has nothing of a program, also if it fails or is stopped: only the control and the order.
 nothing() { # directory

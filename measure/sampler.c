@@ -8,9 +8,9 @@
 // else at that moment: not recorded, which never means that nothing happened. A FILE named "-" is
 // never recorded. On the Mac two names are no files: "warning" is the level of the thermal warning of
 // the whole system, as `pmset -g therm` gives it, and "pressure" the level of the thermal pressure, 0 for
-// nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-". If the system
-// says that the warning changed since the last sample, but none is there now and none was then, one came and went
-// between the two. That is 255, unknown.
+// nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-". A sample
+// speaks for the time since the last one: a warning that was there then and is gone now is given once more, and if
+// there was none then and is none now, but the system says that it changed, one came and went. That is 255, unknown.
 // The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
 // ends, so there is always one reading before a run and one after it. It does the same when PROCESS
 // is gone, which is the script that uses it, so that it does not stay behind. It prints only at its
@@ -88,7 +88,7 @@ static int64_t heat(int what) {
     if (result != kIOReturnSuccess && result != kIOReturnNotFound) fail("the thermal warning", "not readable");
     int64_t last = warning;
     warning = result == kIOReturnSuccess ? (int64_t)level : MISSING;
-    return changed && last <= 0 && warning <= 0 ? UNKNOWN : warning;
+    return warning > 0 ? warning : last > 0 ? last : changed ? UNKNOWN : warning;
 }
 #else
 static int64_t heat(int what) { return (void)what, MISSING; }

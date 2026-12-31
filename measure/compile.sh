@@ -86,6 +86,7 @@ timed() { # workload, name, what, file of the command
     read -r status time <"$A/result"
     # Only builds.txt keeps a time, and nothing in a rehearsal.
     : >"$A/result"
+    [ -z "$REHEARSAL" ] || [ "$status $time" = "$status -" ] || broken "a rehearsal took a time"
     [ "$status" = 0 ] || broken "not built: $1 $2, $3: $(tail -5 "$A/messages.txt")"
     [ "$REHEARSAL" ] || echo "$round $1 $2 $3 $time" >>"$A/builds.txt" || broken "not written: $1 $2, $3"
 }

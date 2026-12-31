@@ -1,6 +1,6 @@
 // Tests how long sampler.c asks to sleep, with a sleep of its own that takes no time. It must be
 // 10 ms each time; after the fifth it is asked to end. So there are seven samples. On the Mac the thermal warning is
-// made here too: there is none, none, none but it changed, 5, 0, 0, and 0 but it changed.
+// made here too: there is none, none, none but it changed, 5, then 0, 0, and 0 but it changed.
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #include <time.h>
