@@ -3,6 +3,7 @@
 // these moments and times and the checksum of the one value 7. With one, a call comes at a wrong
 // moment, and the program must stop there; if the call returns, the status is 0.
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
 #include <time.h>
 static int fake_clock(clockid_t id, struct timespec *t);
 #define clock_gettime fake_clock
@@ -10,7 +11,7 @@ static int fake_clock(clockid_t id, struct timespec *t);
 
 static int calls;
 static int fake_clock(clockid_t id, struct timespec *t) {
-    if (id != CLOCK_MONOTONIC) return -1;
+    if (id != FRAME_CLOCK) return -1;
     int i = calls / 2;
     *t = calls++ % 2 == 0 ? (struct timespec){3 * i, 999999990} : (struct timespec){3 * i + 2, 15 + i};
     return 0;

@@ -1,13 +1,21 @@
-// Prints for each frame when it began, by the clock CLOCK_MONOTONIC in nanoseconds, and how
+// Prints for each frame when it began, by FRAME_CLOCK in nanoseconds, and how
 // many nanoseconds it took, and then the checksum. measure/sampler.c writes down the state of the
 // processor with the same clock.
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
 #include "run.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+// On the Mac CLOCK_MONOTONIC counts whole microseconds, and this one steps of about 42 ns.
+#ifdef __APPLE__
+#define FRAME_CLOCK CLOCK_MONOTONIC_RAW
+#else
+#define FRAME_CLOCK CLOCK_MONOTONIC
+#endif
 
 enum { FRAMES = 1050 };
 static int64_t starts[FRAMES], times[FRAMES], frames, start;
@@ -17,7 +25,7 @@ static uint64_t digest = UINT64_C(14695981039346656037);
 static int64_t now(void) {
     struct timespec t;
     int64_t ns;
-    if (clock_gettime(CLOCK_MONOTONIC, &t) || __builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) ||
+    if (clock_gettime(FRAME_CLOCK, &t) || __builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) ||
         __builtin_add_overflow(ns, (int64_t)t.tv_nsec, &ns)) {
         abort();
     }

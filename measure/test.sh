@@ -20,9 +20,11 @@ trap 'exit 1' HUP INT TERM
 CC=${CC:-cc}
 CONTROL=15394976705103029807
 build() { "$CC" -std=c17 -Wall -Wextra -Werror "$@"; }
+[ "$(uname -s)" = Darwin ] && heat="-framework IOKit" || heat=""
+# shellcheck disable=SC2086 # several words
 build -O2 measure/control.c programs/common/run_measure.c shared/bias.c -o $T/control &&
     build -O0 measure/control.c programs/common/run_measure.c shared/bias.c -o $T/control_0 &&
-    build -O2 measure/sampler.c -o $T/sampler || exit 1
+    build -O2 measure/sampler.c $heat -o $T/sampler || exit 1
 
 LIMIT=120 programs/limited.sh $T/control_0 >$T/times && [ "$(tail -1 $T/times)" = $CONTROL ] || { echo "control: another checksum without optimization" >&2; exit 1; }
 
@@ -125,9 +127,11 @@ files() { # the sampler
 }
 pause() { # the source of the sampler
     [ "$1" = $T/sampler ] && source=measure/sampler.c || source=$T/fault.c
-    build -O2 -I. "-DSAMPLER=\"$source\"" measure/sampler_test.c -o $T/fault_pause || return 1
-    LIMIT=60 programs/limited.sh $T/fault_pause $$ 10 $T/value.1 >$T/samples 2>$T/ready || { cat $T/samples $T/ready; return 1; }
+    # shellcheck disable=SC2086 # several words
+    build -O2 -I. "-DSAMPLER=\"$source\"" measure/sampler_test.c $heat -o $T/fault_pause || return 1
+    LIMIT=60 programs/limited.sh $T/fault_pause $$ 10 $T/value.1 ${heat:+warning} >$T/samples 2>$T/ready || { cat $T/samples $T/ready; return 1; }
     [ "$(wc -l <$T/samples | tr -d ' ')" = 7 ] || { echo "not seven samples"; return 1; }
+    [ -z "$heat" ] || [ "$(cut -d ' ' -f 4 $T/samples | tr '\n' ' ')" = "- - 255 5 5 0 255 " ] || { echo "other warnings: $(cut -d ' ' -f 4 $T/samples | tr '\n' ' ')"; return 1; }
 }
 orphan() { # the sampler
     # The script ends after the sampler began, and before.
@@ -178,10 +182,21 @@ for wrong in "$$ 0 $T/value.1" "$$ 1001 $T/value.1" "$$ 10x $T/value.1" "$$ 10" 
     fi
 done
 
+# What is not recorded, and on the Mac the two levels of the heat.
+heat() { # the sampler
+    [ "$(uname -s)" = Darwin ] && names="warning pressure" || names=""
+    # shellcheck disable=SC2086 # two names
+    begin "$1" $$ 10 - $T/value.1 $names || return 1
+    end || return 1
+    awk -v names="$names" '$3 != "-" || $4 != "42" || NF != (names == "" ? 4 : 6) || names != "" && ($5 !~ /^(-|[0-9]+)$/ || $6 !~ /^[0-4]$/) { bad = 1 } END { exit bad || NR < 2 }' $T/samples || { echo "other values of the heat: $(head -1 $T/samples | cut -d ' ' -f 3-)"; return 1; }
+}
+why=$(steps $T/sampler heat) || { echo "sampler: $why" >&2; exit 1; }
+
 fault() { # the step that must fail, what it must say, sed script
     sed "$3" measure/sampler.c >$T/fault.c || exit 1
     if cmp -s measure/sampler.c $T/fault.c; then echo "nothing changed: $3" >&2; exit 1; fi
-    build -O2 -Wno-error $T/fault.c -o $T/fault 2>/dev/null || { echo "not built: $3" >&2; exit 1; }
+    # shellcheck disable=SC2086 # several words
+    build -O2 -Wno-error $T/fault.c $heat -o $T/fault 2>/dev/null || { echo "not built: $3" >&2; exit 1; }
     if why=$(steps $T/fault "$1"); then echo "not found: $3" >&2; exit 1; fi
     case $why in "$2"*) ;; *) echo "found for another reason: $3: $why" >&2; exit 1 ;; esac
 }
@@ -189,12 +204,15 @@ long='s/= {pause \/ 1000/= {1000/' # one pause is then longer than the whole tes
 fault files 'other values: 42 -5 0' 's/return MISSING;/return 0;/'
 fault files 'other values: 42 -5 42 - 42' "s/|| i != n - 1 || text\[i\] != '.n'//"
 fault files 'other values: 42 -5 0' 's/printf(" -")/printf(" 0")/'
-fault files 'an old value' 's/number(file\[k\])/count ? samples[0].value[k] : number(file[k])/'
+fault files 'an old value' 's/ = value(file\[k\])/ = count ? samples[0].value[k] : value(file[k])/'
+fault heat 'other values of the heat' 's/from == NOTHING ? MISSING/from == NOTHING ? 0/'
+[ -z "$heat" ] || fault pause 'other warnings: - - - 5 5 0 0 ' 's/changed ? UNKNOWN/0 ? UNKNOWN/'
+[ -z "$heat" ] || fault pause 'other warnings: - - 255 5 255 0 255 ' 's/last > 0 ? last/0 ? last/'
 fault pause 'another pause' 's/pause % 1000 \* 1000000/1000000/'
 fault files 'the sampler does not end when asked to' 's/, stopped = 1;/;/'
 fault orphan 'the sampler stays behind' 's/ \&\& !kill((pid_t)process, 0)//'
-fault beside 'other values of one file' 's/ = number(file\[k\])/ = files == 1 ? 0 : number(file[k])/'
-fault beside 'no sample before the first frame' 's/(CLOCK_MONOTONIC/(CLOCK_REALTIME/'
+fault beside 'other values of one file' 's/ = value(file\[k\])/ = files == 1 ? 0 : value(file[k])/'
+fault beside 'no sample before the first frame' 's/(FRAME_CLOCK/(CLOCK_REALTIME/'
 fault beside 'no sample after the last frame' "$long; s/^        read_all();//; s/^    read_all(); .*//"
 fault beside 'too few samples in the measured frames' "$long"
 echo "the control and the sampler as expected"

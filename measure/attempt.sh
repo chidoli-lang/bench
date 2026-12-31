@@ -12,7 +12,7 @@ D=$1 LIST=$2 SEED=$3 PAUSE=$4
 CONTROL=$(sed -n 's/^CONTROL=//p' measure/test.sh)
 rounds=${ROUNDS:-$(sed -n 's/^rounds \([0-9]*\).*/\1/p' measure/limits.txt)}
 [ -n "$CONTROL" ] && [ -n "$rounds" ] || exit 1
-mkdir "$D" || exit 1
+mkdir "$D" && uname -s >"$D/system.txt" || exit 1
 ended="" round=0
 trap '[ -n "$ended" ] || echo "stopped from outside, in round $round" >"$D/broken_off.txt"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -31,7 +31,7 @@ still() {
     kill -0 "$PPID" 2>/dev/null || { echo "the script that began this is gone" >"$D/messages.txt"; broken; }
     ${MACHINE:-measure/machine.sh still} >"$D/messages.txt" 2>&1 || broken
     # The time from one line to the next is about that of a program.
-    [ "$REHEARSAL" ] || echo "$(date -u +%H:%M:%S) as before, load $(cut -d ' ' -f 1-3 /proc/loadavg)" >>"$D/machine.txt"
+    [ "$REHEARSAL" ] || echo "$(date -u +%H:%M:%S) as before, load $(uptime | sed 's/.*averages*: *//')" >>"$D/machine.txt"
 }
 awk -v seed="$SEED" -v rounds="$rounds" -f measure/order.awk "$LIST" >"$D/order.txt" || { cp "$D/order.txt" "$D/messages.txt"; broken; }
 while read -r r workload name file checksum <&4; do

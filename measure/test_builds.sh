@@ -52,6 +52,22 @@ for wrong in '/^7 .*first/d' '/^11 w/d' '/empty/d' '/control/d' 's/^3 w c_gcc-pr
     if verdict $T/wrong.txt >/dev/null; then fail "builds.awk takes $wrong"; fi
 done
 
+# timed.c: the status and a time, or no time in a rehearsal.
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror measure/timed.c -o $T/timed || fail "the timer is not built"
+timed() { # what must be in the file, arguments
+    want=$1
+    shift
+    $T/timed $T/time "$@" && grep -Eqx -- "$want" $T/time || fail "timed: $*: $(cat $T/time)"
+}
+timed '0 [1-9][0-9]*' true
+timed '3 [1-9][0-9]*' sh -c 'exit 3'
+timed '0 -' --untimed true
+timed '3 -' --untimed sh -c 'exit 3'
+# Without a clock only a rehearsal goes on. That compile.sh asks for one is checked by itself.
+sed 's/clock_gettime(CLOCK_MONOTONIC, &[a-z]*)/1/' measure/timed.c >$T/no_clock.c && "${CC:-cc}" -std=c17 $T/no_clock.c -o $T/timed || fail "the timer without a clock is not built"
+timed '0 -' --untimed true
+if $T/timed $T/time true; then fail "the timer does not read the clock"; fi
+
 measure/sizes.sh /dev/null $T/nothing || fail "sizes.sh with an empty list"
 echo "w control out/measure/control 1" >$T/list
 size=$(measure/sizes.sh $T/list $T/stripped) || fail "sizes.sh ends with an error"
@@ -61,10 +77,6 @@ echo "w missing $T/not_there 1" >>$T/list
 if measure/sizes.sh $T/list $T/stripped_2 >/dev/null 2>&1; then fail "sizes.sh takes a missing file"; fi
 [ $bytes -lt "$(wc -c <out/measure/control)" ] || fail "sizes.sh does not strip"
 
-if [ "$(uname -s)" != Linux ]; then
-    echo "the scripts for builds as expected, without the executables"
-    exit
-fi
 # Two rounds of two programs: maps with the checksums of maps, and of maps_same_hash.
 printf 'maps rust-practical\nmaps_same_hash c_gcc-practical\n' >$T/two
 sum() { sed -n "s/^maps $1//p" "workloads/$2.txt"; }
@@ -78,7 +90,7 @@ attempt() { # directory
     done
 }
 attempt $T/good && measure/built.sh $T/good $T/two 2 || fail "right executables are refused"
-[ "$(wc -l <$T/good/to_run.txt)" = 3 ] || fail "not each executable once: $(cat $T/good/to_run.txt)"
+[ "$(wc -l <$T/good/to_run.txt)" -eq 3 ] || fail "not each executable once: $(cat $T/good/to_run.txt)"
 refused() { # why, directory
     if measure/built.sh "$2" "${3:-$T/two}" 2 2>/dev/null; then fail "built.sh takes $1"; fi
 }

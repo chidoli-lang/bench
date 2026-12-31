@@ -7,7 +7,7 @@
 #   3. interference.awk: a difference of just 1% and a little more. machine.sh: a system made here that
 #      fits, and the same with one thing wrong at a time.
 #   4. drawing.awk and clock.awk: known figures, and data that cannot be right.
-#   5. On Linux run.sh, clock.sh, drawing.sh, attempt.sh and interference.sh, also with programs that are wrong.
+#   5. run.sh, clock.sh, drawing.sh, attempt.sh and interference.sh, also with programs that are wrong.
 # The data stay in out/measure/scripts.
 # fail ends this script, so A && B || fail is what it looks like, and the made scripts expand their own.
 # shellcheck disable=SC2015,SC2016
@@ -47,8 +47,10 @@ all() {
 # each of 0 to 999 once, so the median is base + 100 * r + 499.5 and the 99th percentile base +
 # 100 * r + 989. The frames before take much longer.
 export MADE=1
-made() { # directory, awk code that changes base, rate, memory or samples for a program p in round r
-    mkdir "$1" || return 1
+n_wrong=0
+system=Linux
+made() { # directory, awk code that changes base, rate, memory, samples, warning or pressure for a program p in round r
+    mkdir "$1" && echo $system >"$1/system.txt" || return 1
     for p in w.a-checked w.b-checked w.c-checked w.d-both w.e-practical; do echo "w ${p#w.} none 7"; done >"$1.list"
     awk -v seed=9 -v rounds=10 -f measure/order.awk "$1.list" >"$1/order.txt" || return 1
     for r in 1 2 3 4 5 6 7 8 9 10; do
@@ -57,20 +59,21 @@ made() { # directory, awk code that changes base, rate, memory or samples for a 
             [ $p = control ] && checksum=$CONTROL || checksum=7
             awk -v p="$p" -v checksum="$checksum" -v r=$r -v f="$1/r$r/$p" "BEGIN {
                 base = p ~ /control/ ? 800000 : p ~ /b-/ ? 1060000 : p ~ /c-/ ? 1049000 : p ~ /d-/ ? 1200000 : 1000000
-                rate = 5000000; memory = 4096; samples = 50
+                rate = 5000000; memory = 4096; samples = 50; warning = pressure = moment = behind = \"-\"; fast = 990
                 $2
                 at = 9007200000000000
-                printf \"%.0f %.0f - -\\n\", at - 9, at - 5 >(f \".samples\")
+                printf \"%.0f %.0f - - - -\\n\", at - 9, at - 5 >(f \".samples\")
                 for (i = 1; i <= 1050; i++) {
                     time = i <= 50 ? 9000000 : base + 100 * r + (i * 387) % 1000
                     printf \"%.0f %d\\n\", at, time >(f \".frames\")
-                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r >(f \".samples\")
-                    else if (i <= 50) printf \"%.0f %.0f 1 1\\n\", at + 5, at + 9 >(f \".samples\")
+                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : warning) >(f \".samples\")
+                    else if (i <= 50) printf \"%.0f %.0f 1 1 9 9\\n\", at + 5, at + 9 >(f \".samples\")
                     at += time + 10
                 }
-                printf \"%.0f %.0f - -\\n\", at + 5, at + 9 >(f \".samples\")
+                printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, behind, at + 15, at + 19 >(f \".samples\")
                 print checksum \"\" >(f \".frames\")
                 print 0, memory * r >(f \".end\")
+                print 1000, fast, 4000, fast * 4 >(f \".end.cores\")
             }" || return 1
         done
     done
@@ -82,7 +85,7 @@ evaluated() { # name, awk code, what verdict.txt must be
 }
 line() { grep -Fqx -- "$3" "$T/$1/$2" || fail "$1: $2 has no line '$3': $(cat "$T/$1/$2")"; }
 evaluated right "" steady
-line right programs.txt "w a-checked | 1001049.5 1000599.5 1001499.5 | 1001539 1001089 1001989 | 22528 4096 40960 | 5000550 5000060 5001040 | 60005.5 60001 60010"
+line right programs.txt "w a-checked | 1001049.5 1000599.5 1001499.5 | 1001539 1001089 1001989 | 22528 4096 40960 | 5000550 5000060 5001040 | 60005.5 60001 60010 | -"
 line right pairs.txt "checked w told apart: a-checked b-checked"
 line right pairs.txt "checked w not told apart: a-checked c-checked"
 line right pairs.txt "checked w told apart: a-checked d-both"
@@ -108,6 +111,30 @@ for p in "control control" "w a-checked" "w b-checked" "w c-checked" "w d-both" 
 done
 beside evaluated no_clock 'rate = "-"' "$none"
 all
+# The same on the Mac, which has no clock rate but may warn of heat; the pressure has no limit.
+system=Darwin
+quiet='rate = "-"; warning = 0; pressure = p ~ /c-/ && r == 4 ? 3 : 0'
+beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 500" steady
+beside evaluated mac_warned "$quiet; if (p ~ /b-/ && r == 6) warning = 5" "unsteady
+  w b-checked: the system warned of heat in round 6"
+# One sample is enough, and so is the first one after the frames if there was none in them.
+beside evaluated mac_moment "$quiet; if (p ~ /control/ && r == 2) moment = 255" "unsteady
+  control control: the system warned of heat in round 2"
+beside evaluated mac_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 5 }" "unsteady
+  w d-both: the system warned of heat in round 8"
+beside evaluated mac_no_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 0 }" steady
+all
+system=Linux
+[ "$(sed -n 's/^w c-checked .*| //p' $T/mac/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
+line mac cores.txt "3 w a-checked 50.0 4000000"
+line mac cores.txt "10 control control 99.0 4000000"
+[ "$(wc -l <$T/mac/cores.txt)" -eq 60 ] || fail "mac: not the cores of every run"
+[ ! -e $T/right/cores.txt ] || fail "cores of Linux"
+for wrong in 's/ .*//' 's/^1000/900/' 's/^/x/' d 's/ 990 / x /' 's/ 990 / 0 /' 's/ 4000 / x /' 's/ 4000 / 3000 /' 's/3960/x/' 's/3960/0/' 's/^1000/-/' 's/$/ 1/'; do
+    sed "$wrong" $T/mac/r2/w.d-both.end.cores >$T/cores && cp -R $T/mac "$T/mac_wrong$((n_wrong += 1))" && cp $T/cores "$T/mac_wrong$n_wrong/r2/w.d-both.end.cores" || exit 1
+    if got=$(measure/evaluate.sh "$T/mac_wrong$n_wrong" $T/mac.list 9 801049.5 2>&1); then fail "taken: $wrong in the cores"; fi
+    case $got in *"not known on which cores: round 2, w.d-both") ;; *) fail "another reason: $got" ;; esac
+done
 line one_round pairs.txt "checked w not told apart: a-checked d-both"
 # One thing wrong in the data of an attempt that was right.
 damage() { # directory, what must be said, file, sed script for it
@@ -127,25 +154,26 @@ damaged "w.a-checked: no memory" r3/w.a-checked.end 's/ .*//'
 damaged "w.d-both: the output is not" r10/w.d-both.frames 700d
 damaged "control: the output is not" r2/control.frames '$s/.$/0/'
 damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ .*//'
-damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \([0-9]*\)$/ 0 \1/'
-damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \([0-9]*\)$/ x \1/'
+damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \([0-9]* - -\)$/ 0 \1/'
+damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ [0-9]* \([0-9]* - -\)$/ x \1/'
+damaged "w.d-both: samples of another form" r10/w.d-both.samples '60s/ - -$//'
 damaged "w.d-both: no sample before" r10/w.d-both.samples 1d
-damaged "w.d-both: no sample before" r10/w.d-both.samples '$d'
+damaged "w.d-both: no sample before" r10/w.d-both.samples '$!N;$!P;$!D;$d'
 all
 if got=$(MADE="" measure/evaluate.sh $T/right $T/right.list 9 801049.5 2>&1); then fail "another list is taken"; fi
-case $got in "the list is not that of measure/programs.txt") ;; *) fail "another reason: $got" ;; esac
+case $got in "the list is not that of measure/programs.sh") ;; *) fail "another reason: $got" ;; esac
 if got=$(measure/evaluate.sh $T/right $T/right.list 8 801049.5 2>&1); then fail "another seed is taken"; fi
 if measure/evaluate.sh $T/right $T/right.list 9 0 >/dev/null 2>&1; then fail "a reference of 0 is taken"; fi
 
 # The map of Chidoli is in both tables of maps.
 awk '$2 == "w" { next } { print }' $T/right/runs.txt >$T/maps.txt
 for r in 1 2 3 4 5 6 7 8 9 10; do
-    echo "$r maps chidoli_clang-both 200 300 4096 9 5 5 5 6 6 6"
-    echo "$r maps rust-checked 100 300 4096 9 5 5 5 6 6 6"
-    echo "$r maps_same_hash c_clang-checked 150 300 4096 9 5 5 5 6 6 6"
-    echo "$r maps_same_hash c_gcc-practical 300 300 4096 9 5 5 5 6 6 6"
+    echo "$r maps chidoli_clang-both 200 300 4096 9 5 5 5 6 6 6 - -"
+    echo "$r maps rust-checked 100 300 4096 9 5 5 5 6 6 6 - -"
+    echo "$r maps_same_hash c_clang-checked 150 300 4096 9 5 5 5 6 6 6 - -"
+    echo "$r maps_same_hash c_gcc-practical 300 300 4096 9 5 5 5 6 6 6 - -"
 done >>$T/maps.txt
-mkdir $T/maps && awk -v reference=801049.5 -v D=$T/maps -f measure/evaluate.awk measure/limits.txt $T/maps.txt || fail "the maps have no figures"
+mkdir $T/maps && awk -v on=Linux -v reference=801049.5 -v D=$T/maps -f measure/evaluate.awk measure/limits.txt $T/maps.txt || fail "the maps have no figures"
 [ "$(sed 1d $T/maps/pairs.txt | LC_ALL=C sort)" = "checked maps told apart: rust-checked chidoli_clang-both
 checked maps_same_hash told apart: c_clang-checked chidoli_clang-both
 practical maps_same_hash told apart: chidoli_clang-both c_gcc-practical" ] || fail "other pairs of the maps: $(cat $T/maps/pairs.txt)"
@@ -164,7 +192,7 @@ if sed 1d $T/medians | awk -f measure/interference.awk measure/limits.txt - >/de
 
 # A system with four fast and four slow threads, where 0 and 4 are one core.
 # shellcheck disable=SC2016 # the script expands it.
-mkdir -p $T/bin && printf '#!/bin/sh\ncat "$FAKE/units/$2"\n' >$T/bin/systemctl && chmod +x $T/bin/systemctl
+mkdir -p $T/bin && printf '#!/bin/sh\ncat "$FAKE/units/$2"\n' >$T/bin/systemctl && printf '#!/bin/sh\necho "$SYSTEM"\n' >$T/bin/uname && chmod +x $T/bin/systemctl $T/bin/uname
 system() { # directory
     mkdir -p "$1/sys/class/power_supply/A" "$1/sys/class/power_supply/B" "$1/sys/firmware/acpi" "$1/proc" "$1/units"
     echo Mains >"$1/sys/class/power_supply/A/type"; echo 1 >"$1/sys/class/power_supply/A/online"
@@ -181,11 +209,11 @@ system() { # directory
     echo "cpu 10 20 30 1000 5 6 7 0" >"$1/proc/stat"
 }
 machine() { # directory, cores, argument
-    FAKE=$1 SYS=$1/sys PROC=$1/proc CORE=${2% *} SAMPLER_CORE=${2#* } PATH=$PWD/$T/bin:$PATH measure/machine.sh "$3"
+    SYSTEM=Linux FAKE=$1 SYS=$1/sys PROC=$1/proc CORE=${2% *} SAMPLER_CORE=${2#* } PATH=$PWD/$T/bin:$PATH measure/machine.sh "$3"
 }
 # While machine.sh waits, its processors do as much as is said here, of 1,000.
 # shellcheck disable=SC2016
-printf '#!/bin/sh\ncp "$FAKE/proc/later" "$FAKE/proc/stat"\n' >$T/bin/sleep && chmod +x $T/bin/sleep
+printf '#!/bin/sh\n[ ! -e "$FAKE/no_sleep" ] && cp "$FAKE/proc/later" "$FAKE/proc/stat"\n' >$T/bin/sleep && chmod +x $T/bin/sleep
 later() { echo "cpu 10 20 30 1000 5 6 7 0" >"$1/proc/stat"; echo "cpu $((10 + $2)) 20 30 $((2000 - $2)) 5 6 7 0" >"$1/proc/later"; }
 system $T/fits
 later $T/fits 20
@@ -198,6 +226,16 @@ wrong() { # what must be the only bad line, cores, file, new content
     [ "$(echo "$got" | grep -v '^ok ' | head -1)" = "BAD  $1" ] || fail "machine.sh: $got"
 }
 n=0
+# A reading of the load that is missing or wrong, before or after.
+for load in "" "cpu 10 20 30" "cpu 10 20 x 1000 5 6 7 0" "cpu0 10 20 30 1000 5 6 7 0"; do
+    for when in stat later; do
+        later $T/fits 20 && echo "$load" >$T/fits/proc/$when
+        if got=$(machine $T/fits "2 1"); then fail "machine.sh takes the load '$load'"; fi
+        [ "$(echo "$got" | grep -v '^ok ')" = "BAD  no other load: not known" ] || fail "machine.sh: $got"
+    done
+done
+cp -R $T/fits $T/no_sleep && later $T/no_sleep 20 && : >$T/no_sleep/no_sleep
+if machine $T/no_sleep "2 1" >/dev/null; then fail "machine.sh does not wait"; fi
 wrong "mains power: 0" "2 1" sys/class/power_supply/A/online 0
 wrong "performance profile: balanced" "2 1" sys/firmware/acpi/platform_profile balanced
 wrong "governor of the measured core: powersave" "2 1" sys/devices/system/cpu/cpu2/cpufreq/scaling_governor powersave
@@ -211,6 +249,45 @@ wrong "automatic updates, apt-daily.timer: not reported" "2 1" units/apt-daily.t
 later $T/fits 21
 if got=$(machine $T/fits "2 1"); then fail "machine.sh takes a load"; fi
 case $got in *"BAD  no other load: "*) ;; *) fail "machine.sh: another reason: $got" ;; esac
+
+# The same for the Mac, with programs made here in place of its own. Each prints a file with its name and arguments.
+for c in pmset tmutil notifyutil; do
+    printf '#!/bin/sh\ncat "$FAKE/%s$(echo " $*" | tr -d " ./")"\n' $c >$T/bin/$c && chmod +x $T/bin/$c || exit 1
+done
+mac() { # directory
+    mkdir -p "$1/proc" "$1/tools" && printf '#!/bin/sh\ncat "$FAKE/proc/stat"\n' >"$1/tools/counts" && chmod +x "$1/tools/counts" || exit 1
+    printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%%; charged\n" >"$1/pmset-gbatt"
+    printf 'System-wide power settings:\nCurrently in use:\n sleep                0\n lowpowermode         0\n' >"$1/pmset-g"
+    printf 'Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\n' >"$1/pmset-gtherm"
+    echo "com.apple.system.thermalpressurelevel 0" >"$1/notifyutil-gcomapplesystemthermalpressurelevel"
+    printf 'Backup session status:\n{\n    ClientID = "com.apple.backupd";\n    Percent = "-1";\n    Running = 0;\n}\n' >"$1/tmutilstatus"
+}
+on_mac() { SYSTEM=Darwin FAKE=$1 TOOLS=$1/tools PATH=$PWD/$T/bin:$PATH measure/machine.sh "$2"; }
+mac $T/mac_fits
+later $T/mac_fits 20
+got=$(on_mac $T/mac_fits) || fail "machine.sh refuses a Mac that fits: $got"
+[ "$(echo "$got" | grep -c '^ok ')" = 6 ] || fail "machine.sh: not six conditions of the Mac: $got"
+[ "$(on_mac $T/mac_fits still | grep -c '^ok ')" = 3 ] || fail "machine.sh: not three conditions of the Mac during an attempt"
+later $T/mac_fits 21
+if got=$(on_mac $T/mac_fits); then fail "machine.sh takes a load of the Mac"; fi
+case $got in *"BAD  no other load: "*) ;; *) fail "machine.sh: another reason: $got" ;; esac
+wrong_mac() { # what must be the only bad line, "still" if it is asked then too, file, sed script
+    n=$((n + 1))
+    mac "$T/wrong$n" && later "$T/wrong$n" 20
+    sed "$4" "$T/mac_fits/$3" >"$T/wrong$n/$3"
+    if cmp -s "$T/mac_fits/$3" "$T/wrong$n/$3"; then fail "nothing changed: $4"; fi
+    for when in "" ${2:+"$2"}; do
+        if got=$(on_mac "$T/wrong$n" "$when"); then fail "machine.sh takes: $1"; fi
+        [ "$(echo "$got" | grep -v '^ok ')" = "BAD  $1" ] || fail "machine.sh: $got"
+    done
+}
+wrong_mac "mains power: Now drawing from 'Battery Power'" still pmset-gbatt 's/AC Power/Battery Power/'
+wrong_mac "no mode that saves power: 1" still pmset-g '/lowpower/s/0/1/'
+wrong_mac "no mode that saves power: not reported" still pmset-g '/lowpower/d'
+wrong_mac "no backup runs: 1" still tmutilstatus '/Running/s/0/1/'
+wrong_mac "no warning of heat: Thermal Warning Level = 5" "" pmset-gtherm '1s/.*/Thermal Warning Level = 5/'
+wrong_mac "no warning of heat: " "" pmset-gtherm 1d
+wrong_mac "no thermal pressure: 2" "" notifyutil-gcomapplesystemthermalpressurelevel 's/0$/2/'
 
 # The measured frames in a mixed order: half of them have shares from 10% to 34.9%, the others from 65% to
 # 89.9%, and they take from 1,000 to 7,000. The warm-up has 90%.
@@ -249,25 +326,33 @@ for change in 5d "5s/ .*//" "5s/.*/30 x/" "5s/.*/30 29/"; do
     if got=$(awk -f measure/clock.awk $T/runs.other); then fail "clock.awk takes $change: $got"; fi
 done
 
-[ "$(uname -s)" = Linux ] || { echo "the scripts of the measurement as expected, without the runs"; exit; }
 echo 4000000 >$T/clock && echo 50000 >$T/temperature
-# Two of the processors that this shell may use.
-allowed=$(taskset -cp $$ | sed 's/.*: //' | tr , '\n' | awk -F - '{ for (i = $1; i <= $NF; i++) print i }')
-CORE=$(echo "$allowed" | head -1) SAMPLER_CORE=$(echo "$allowed" | tail -1)
+if [ "$(uname -s)" = Darwin ]; then
+    CORE=any SAMPLER_CORE=any own="echo : any" heat='[0-9-]* [0-4]'
+else
+    # Two of the processors that this shell may use.
+    allowed=$(taskset -cp $$ | sed 's/.*: //' | tr , '\n' | awk -F - '{ for (i = $1; i <= $NF; i++) print i }')
+    CORE=$(echo "$allowed" | head -1) SAMPLER_CORE=$(echo "$allowed" | tail -1) own='taskset -cp $$' heat='- -'
+fi
 export CORE SAMPLER_CORE TOOLS=out/measure CLOCK=$T/clock TEMPERATURE=$T/temperature MACHINE=true ROUNDS=2
 C=out/measure/control
-printf '#!/bin/sh\n{ taskset -cp $$; env | grep -v "^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD="; } >%s; exec %s\n' "$PWD/$T/told.txt" "$PWD/$C" >$T/told && printf '#!/bin/sh\nexit 3\n' >$T/three && printf '#!/bin/sh\nkill -9 $$\n' >$T/killed &&
+printf '#!/bin/sh\n{ %s; env | grep -v "^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD="; } >%s; exec %s\n' "$own" "$PWD/$T/told.txt" "$PWD/$C" >$T/told && printf '#!/bin/sh\nexit 3\n' >$T/three && printf '#!/bin/sh\nkill -9 $$\n' >$T/killed &&
     printf '#!/bin/sh\n%s | head -900\n' "$PWD/$C" >$T/short && chmod +x $T/told $T/three $T/killed $T/short || exit 1
 { echo "w a-checked $C $CONTROL"; echo "w told-both $T/told $CONTROL"; } >$T/programs
 measure/attempt.sh $T/attempt $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
-[ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt -name '*.frames' -size +0 | wc -l)" = 6 ] || fail "attempt.sh: not six runs"
+[ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
 # The program has the measured core only, and an empty environment.
 [ "$(sed 's/.*: //' $T/told.txt)" = "$CORE" ] || fail "start: $(cat $T/told.txt)"
+# A Mac of CI is a virtual machine, which does not count where a program ran.
+virtual=$(sysctl -n kern.hv_vmm_present 2>/dev/null)
 for f in $T/attempt/r1/w.a-checked $T/attempt/r2/control; do
     line=$(measure/figures.sh "${f%/*}" "${f##*/}" "$CONTROL") || fail "figures.sh: $f"
-    # shellcheck disable=SC2086 # thirteen words
+    # shellcheck disable=SC2086 # twelve words
     set -- $line
-    [ $# = 10 ] && [ "$3" -gt 100000 ] && [ "$4" -ge 5 ] && [ "$5 $6 $7 $8 $9 ${10}" = "4000000 4000000 4000000 50000 50000 50000" ] || fail "figures.sh: other values of the sensors: $f"
+    [ $# = 12 ] && [ "$3" -gt 100000 ] && [ "$4" -ge 5 ] && [ "$5 $6 $7 $8 $9 ${10}" = "4000000 4000000 4000000 50000 50000 50000" ] || fail "figures.sh: other values of the sensors: $f"
+    echo "${11} ${12}" | grep -qx -- "$heat" || fail "figures.sh: other values of the heat: $f: ${11} ${12}"
+    [ "$(grep -c "^cpu " "$f.stat")" = 2 ] || fail "run.sh: not two counts of the processors: $f"
+    [ "$CORE" != any ] || { [ "$virtual" = 1 ] && [ "$(cat "$f.end.cores")" = "- - - -" ]; } || awk 'NF != 4 || $1 + 0 < $2 + 0 || $3 + 0 < $4 + 0 || $1 < 1000 || $3 < 1000 { bad = 1 } END { exit bad || NR != 1 }' "$f.end.cores" || fail "start: not on which cores: $(cat "$f.end.cores")"
 done
 off() { # what broken_off.txt must say, program, checksum
     n=$((n + 1))
@@ -313,6 +398,21 @@ left "after a signal"
 sh -c '"$1" $$ "$2" 60 "$3.out" "$3.end" "$4" & i=0; until [ -s "$5" ] || [ $((i += 1)) -gt 200 ]; do sleep 0.05; done' - out/measure/start "$CORE" $T/alone $T/stays $T/left.txt
 left "after the end of the script"
 
+# start_mac.c with one thing changed, so that what is rare happens each time.
+changed_start() { # name, sed script, seconds, program: gives the status and what is in the file of the end
+    sed "$2" measure/start_mac.c >$T/start.c && ! cmp -s $T/start.c measure/start_mac.c && "${CC:-cc}" -std=c17 $T/start.c -o $T/start || fail "not changed: $2"
+    $T/start $$ any "$3" "$T/$1.out" "$T/$1.end" "$4" 2>/dev/null
+    echo "$? $(cut -d ' ' -f 1 "$T/$1.end" 2>/dev/null)"
+}
+if [ "$CORE" = any ]; then
+    printf '#!/bin/sh\nsleep 2\n' >$T/two && chmod +x $T/two || exit 1
+    # The time is over, but the program ends by itself before it is killed.
+    [ "$(changed_start late 's/^    if (!ended) kill.*//' 1 $T/two)" = "0 137" ] || fail "start: one that took too long counts as ended"
+    # When the program is waited for, nothing else is in its group.
+    [ "$(changed_start group 's/^    while (wait4(/    if (!kill(-child, SIGKILL)) return 99;\n&/' 60 $T/leaves)" = "0 0" ] || fail "start: the program is waited for before its group ended"
+    left "before the program is waited for"
+fi
+
 # A rehearsal has nothing of a program, also if it fails or is stopped: only the control and the order.
 nothing() { # directory
     got=$(cd "$1" && find . -type f ! -name 'control.*' ! -name rehearsal.sampler | LC_ALL=C sort | tr '\n' ' ')
@@ -320,19 +420,19 @@ nothing() { # directory
     [ "$(sort -u "$1"/r*/rehearsal.sampler)" = ready ] || fail "the rehearsal keeps something"
 }
 REHEARSAL=1 measure/attempt.sh $T/rehearsal $T/programs 3 10 || fail "the rehearsal fails"
-nothing $T/rehearsal "./messages.txt ./order.txt "
+nothing $T/rehearsal "./messages.txt ./order.txt ./system.txt "
 [ ! -s $T/rehearsal/messages.txt ] || fail "the rehearsal keeps messages"
 for wrong in "$n the output is not 1,050 frames and the checksum $CONTROL" "$((n - 4)) status 3"; do
     d=$T/rehearsal_${wrong%% *}
     if REHEARSAL=1 measure/attempt.sh "$d" "$T/programs${wrong%% *}" 3 10 2>/dev/null; then fail "a rehearsal takes a wrong program"; fi
     [ "$(tail -1 "$d/broken_off.txt")" = "w.x-checked: ${wrong#* }" ] || fail "rehearsal: another reason: $(cat "$d/broken_off.txt")"
-    nothing "$d" "./broken_off.txt ./messages.txt ./order.txt "
+    nothing "$d" "./broken_off.txt ./messages.txt ./order.txt ./system.txt "
 done
 REHEARSAL=1 measure/attempt.sh $T/rehearsal_stopped $T/programs 3 10 2>/dev/null & p=$!
 i=0
 until [ -s $T/rehearsal_stopped/r1/rehearsal.sampler ] || [ $((i += 1)) -gt 400 ]; do sleep 0.05; done
 kill $p; wait $p
-nothing $T/rehearsal_stopped "./broken_off.txt ./messages.txt ./order.txt "
+nothing $T/rehearsal_stopped "./broken_off.txt ./messages.txt ./order.txt ./system.txt "
 # An attempt whose script is gone ends.
 sh -c 'measure/attempt.sh "$1/left_alone" "$1/programs" 3 10 2>/dev/null & i=0; until [ -s "$1/left_alone/order.txt" ] || [ $((i += 1)) -gt 200 ]; do sleep 0.05; done' - $T
 i=0
@@ -341,7 +441,7 @@ grep -q "the script that began this is gone" $T/left_alone/broken_off.txt || fai
 measure/interference.sh $T/interference 3 10 || fail "interference.sh fails"
 grep -Eq '^(accepted|refused) [0-9.]+ [0-9.]+$' $T/interference/result.txt || fail "interference.sh: no result"
 measure/clock.sh $T/clock_cost out/measure/clock 1 || fail "clock.sh fails"
-grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" = 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"
+grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" -eq 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"
 # Programs whose output is known.
 made() { printf '#!/bin/sh\n/bin/cat %s\n/bin/cat %s >&2\n' "$PWD/$T/drawn.frames" "$PWD/$T/$1" >"$T/$1.sh" && chmod +x "$T/$1.sh"; }
 sed 900d $T/drawn >$T/drawn_less
@@ -357,7 +457,7 @@ awk -v seed=7 -v rounds=1 -f measure/order.awk $T/draws.txt | cut -d ' ' -f 2,3 
 cut -d ' ' -f 1,2 $T/drawing/result.txt | cmp - $T/draws.order || fail "drawing.sh: another order"
 REHEARSAL=1 measure/drawing.sh $T/drawing_rehearsal $T/draws.txt 7 0 || fail "drawing.sh fails in a rehearsal"
 cmp $T/drawing_rehearsal/result.txt $T/draws.order || fail "drawing.sh: another result of a rehearsal"
-[ "$(cd $T/drawing_rehearsal && echo *)" = "machine.txt order.txt rehearsal.sampler result.txt" ] || fail "the rehearsal of drawing.sh keeps something: $(ls $T/drawing_rehearsal)"
+[ "$(cd $T/drawing_rehearsal && echo *)" = "machine.txt order.txt programs.txt rehearsal.sampler result.txt" ] || fail "the rehearsal of drawing.sh keeps something: $(ls $T/drawing_rehearsal)"
 for bad in drawn_less drawn_zero drawn_open; do
     echo "sprites b-checked $PWD/$T/$bad.sh 7" >$T/draws_bad.txt
     for kept in "" 1; do
@@ -368,7 +468,7 @@ done
 if MADE="" measure/drawing.sh $T/drawing_short $T/draws.txt 7 0 2>/dev/null; then fail "drawing.sh takes a list without all programs"; fi
 # All of them, and with the files of two exchanged. The first does not get beyond the first program.
 sum=$(sed -n 's/^sprites //p' workloads/checksums.txt)
-sed -n "s|^sprites \\(.*\\)|sprites \\1 $PWD/$T/none/sprites.\\1 $sum|p" measure/programs.txt >$T/draws_all.txt
+measure/programs.sh | sed -n "s|^sprites \\(.*\\)|sprites \\1 $PWD/$T/none/sprites.\\1 $sum|p" >$T/draws_all.txt
 awk '{ line[NR] = $0; f[NR] = $3 } END { for (i = 1; i <= NR; i++) { $0 = line[i]; if (i < 3) $3 = f[3 - i]; print } }' $T/draws_all.txt >$T/draws_mixed.txt
 if MADE="" measure/drawing.sh $T/drawing_all $T/draws_all.txt 7 0 2>$T/said; then fail "drawing.sh runs programs that are not there"; fi
 ! grep -q "the list" $T/said && [ -s $T/drawing_all/order.txt ] || fail "drawing.sh does not take the right list: $(cat $T/said)"

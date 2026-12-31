@@ -13,7 +13,7 @@ awk -v want="$checksum" '
     NR <= 1050 && $0 !~ /^[0-9]+ [0-9]+$/ || NR > 1050 && $0 "" != want "" { bad = 1; exit }
     END { exit bad || NR != 1051 }' "$D/$n.frames" || fail "the output is not 1,050 frames and the checksum $checksum"
 [ "$4" != alone ] || exit 0
-awk '$0 !~ /^[0-9]+ [0-9]+ (-|[1-9][0-9]*) (-|-?[0-9]+)$/ { bad = 1; exit } END { exit bad || !NR }' "$D/$n.samples" || fail "samples of another form"
+awk '$0 !~ /^[0-9]+ [0-9]+ (-|[1-9][0-9]*) (-|-?[0-9]+) (-|[0-9]+) (-|[0-9]+)$/ { bad = 1; exit } END { exit bad || !NR }' "$D/$n.samples" || fail "samples of another form"
 # The first column has a number in every sample.
 seen=$(awk -v column=1 -f measure/samples.awk "$D/$n.frames" "$D/$n.samples") || fail "samples of another form"
 case $seen in 0\ * | *\ 0) fail "no sample before the first frame or after the last" ;; esac

@@ -1,7 +1,6 @@
 # The measurement
 
 What METHOD.md needs beside the programs of the workloads. Nothing here has been used to measure a program yet.
-Still without a script: the Mac.
 
 - `control.c` is the control: a fixed C program that runs before the programs of each round. It is
   no entry. Each of its frames goes eight times through 1 MiB, and every step needs the result of the
@@ -21,22 +20,22 @@ Still without a script: the Mac.
 
 ## A whole measurement
 
-`measure.sh` runs it on Linux, from the check of the source to the verdict; its head lists the steps.
+`measure.sh` runs it, from the check of the source to the verdict; its head lists the steps.
 The limits of METHOD.md that decide whether something is steady, accepted or told apart are in
-`limits.txt`, and the programs that must be measured in `programs.txt`.
+`limits.txt`, and the programs that must be measured in `programs.txt`; `programs.sh` leaves out those of GCC on the Mac.
 
 | Script | Does |
 | --- | --- |
-| `machine.sh` | checks mains power, profile, cores, automatic updates and load |
+| `machine.sh` | checks mains power, profile, cores, automatic updates and load; the Mac has a list of its own (below) |
 | `interference.sh`, `interference.awk` | the test of the machine: the control with and without the sampler |
 | `list.sh` | copies the programs, so that no later build changes them |
 | `order.awk` | the random order of each round, from the seed, the same with every awk |
-| `attempt.sh` | one attempt, with `run.sh` for each run and `start.c`, which binds the program to its core and reads its memory |
+| `attempt.sh` | one attempt, with `run.sh` for each run and `start.c`, which binds the program to its core and reads its memory, or `start_mac.c` |
 | `valid.sh` | whether a run is valid |
 | `clock.sh`, `clock.c`, `clock.awk` | the cost of reading the clock |
 | `drawing.sh`, `drawing.awk` | the share of the drawing function in `sprites` |
 | `figures.sh`, `evaluate.sh`, `evaluate.awk` | the figures of the runs and programs, which programs are told apart, and whether the attempt was steady |
-| `test_scripts.sh` | tests these with made data whose figures are known, and with the control in place of the programs; `list.sh` and `measure.sh` run only in a rehearsal |
+| `test_scripts.sh` | tests these with made data whose figures are known, and with the control in place of the programs, on Linux and on the Mac; `list.sh` and `measure.sh` run only in a rehearsal |
 
 What METHOD.md leaves open is done so:
 
@@ -68,9 +67,30 @@ What METHOD.md leaves open is done so:
 `REHEARSAL=1` runs every program once and writes nothing that tells its time or memory, to see that a measurement would run
 through.
 
+### On the Mac
+
+The Mac gives less than Linux without administrator rights, so some things differ. METHOD.md says nothing about most
+of them:
+
+- Nobody can bind a program to a core. The system chooses, and it can move a program to one of the slower cores. `start_mac.c` writes
+  down how long each run was on the fast cores and how many cycles it took there, by what the system counts for the
+  program. `cores.txt` has the share in percent and the mean clock rate of each run. Both are published and have no limit.
+- The clock rate and the temperature are not recorded during a run, so the two rules about the clock rate do not hold.
+- The sampler reads the thermal warning of the whole system, the one of `pmset -g therm`. One above 0 in the measured frames makes
+  the attempt unsteady. A warning that the system never gave is "not recorded". The system also says when the warning changed, so one that
+  came and went between two samples is found too. As a sample speaks for the time since the last one, the first after the frames counts too.
+- The sampler also reads the thermal pressure, from 0, nominal, to 4. The highest of each program is published and has no limit.
+- The frames use `CLOCK_MONOTONIC_RAW`, since `CLOCK_MONOTONIC` counts whole microseconds there.
+- Before a measurement `machine.sh` asks for mains power, no mode that saves power, no backup, no thermal warning
+  or pressure, and no other load. The first three must stay so during an attempt. Whether automatic updates are stopped is not
+  checked: what they do counts as load.
+- `caffeinate` keeps the Mac awake until the script ends.
+- If `start` is killed at once, its program goes on to its end, and a process that a program puts into another group is not found.
+  No program here does that.
+
 ## Builds and sizes
 
-`compile.sh` measures the time to compile on Linux, and its head lists the steps. `change.sh` makes
+`compile.sh` measures the time to compile, and its head lists the steps. `change.sh` makes
 the change for the second build, in the file that `source.sh` names; `built.sh` runs the executables
 afterwards and compares their checksums, with `workloads/after_change.txt` after a change, which
 `reference/after_change.sh` makes with the reference programs. `builds.awk` makes the figures.
