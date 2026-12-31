@@ -31,7 +31,7 @@ template <class T> std::vector<T> g(std::map<int, std::vector<T>> &m) {
     return 64'000 >> 1 < m.size() && a > b;
 }
 E
-tokens a.rs "derive Clone pub fn f 'a s & 'a str -> Option Vec u8 assert! s . len > 1 let x = concat! \" match c b'#' | b'\\'' => ! x . 0 0 ..= 5 => x << 2" <<'E'
+tokens a.rs "derive Clone pub fn f 'a s & 'a str -> Option Vec u8 assert! s . len > 1 let x = \" match c b'#' | b'\\'' => ! x . 0 0 ..= 5 => v . map a b a | b 1.0e-3 || c" <<'E'
 #[derive(Clone)]
 /// Not this.
 pub fn f<'a>(s: &'a str) -> Option<Vec<u8>> {
@@ -39,11 +39,11 @@ pub fn f<'a>(s: &'a str) -> Option<Vec<u8>> {
     let x = concat!("a", "b",);
     match c {
         b'#' | b'\'' => !x.0,
-        0..=5 => x << 2,
+        0..=5 => v.map(|a, b| a | b, || 1.0e-3 || c),
     }
 }
 E
-tokens a.zig 'const std = @import " const t = " fn f p * T ! void for p . a 0 .. | * x i | x .* +%= @as i64 @intCast i *% 3 const e = . . x = p . q .?' <<'E'
+tokens a.zig 'const std = @import " const t = " fn f p * T ! void for p . a 0 .. * x i x .* +%= @as i64 @intCast i *% 3 const e = . . x = p . q .?' <<'E'
 const std = @import("std");
 const t = "a" ++
     "b";
@@ -83,6 +83,8 @@ a;
 b; c[at(i + j, n - 1)];
 // Counted as: checks
 d;
+// Counted as: nothing
+x + y;
 // Counted as: task
 e[at(at(k, 5), 6)]; f.at(1, 2);
 E
@@ -96,6 +98,9 @@ b;
 E
 tokens shared/part.c 'shared a shared * shared b shared at shared i shared 1' <<'E'
 a *b;
+// Counted as: nothing
+c;
+// Counted as: shared
 at(i, 1);
 E
 # Of a shared file only what is used, also by another part that is used.
@@ -108,15 +113,23 @@ static inline int more(int a) { return one(a); }
 void three(void);
 int x;
 E
-used() { # numbers, main file
+# What the shared C files define or call is no use by the program.
+echo 'int three(void) { one(1); }' >"$T/made/shared/define.c"
+used() { # numbers of checks, pools and task, main file
     echo "$2" >"$T/made/main.c"
-    got=$(cd "$T/made" && awk -v processor=x86_64 -f "$AWK" main.c shared/used.h)
-    [ "$got" = "$1" ] || fail "used by '$2': $got and must be $1"
+    got=$(cd "$T/made" && awk -v processor=x86_64 -f "$AWK" main.c shared/used.h shared/define.c)
+    [ "$got" = "5 $1" ] || fail "used by '$2': $got and must be $1"
 }
-used "0 0 0 3" "y;"
-used "0 0 0 20" "one;"
-used "0 0 0 11" "two;"
-used "0 0 0 6" "three;"
+used "0 0 3" "y;"
+used "0 0 20" "one();"
+used "0 0 21" "&one;"
+used "0 0 22" "decltype(&one);"
+used "0 0 11" "two();"
+used "0 0 6" "three();"
+used "0 0 4" "int one;"
+used "0 0 6" "const int &one;"
+used "0 0 5" "a.one();"
+used "0 0 5" "a::one();"
 refused() { # what must be said, source
     echo "$2" >"$T/made/refused.c"
     if got=$(cd "$T/made" && awk -f "$AWK" refused.c); then fail "taken: $2"; fi
@@ -126,13 +139,45 @@ refused "no such group" "// Counted as: something"
 refused "no such group" "// Counted as: task, on another"
 refused "a text without an end" 'a "b'
 refused "not closed" "f(a;"
+refused "another bracket" "f(a];"
+refused "a line of its own" "a; // Counted as: checks"
 refused "too many" "f);"
 refused "not known" "/* a */"
+echo "f(a;" >"$T/made/open.c"
+if got=$(cd "$T/made" && awk -f "$AWK" open.c main.c); then fail "taken: a bracket that is open at the end of a file"; fi
+echo "let x = a>>b;" >"$T/made/shift.rs"
+if got=$(cd "$T/made" && awk -f "$AWK" shift.rs); then fail "taken: a shift without spaces"; fi
 
 all=$(measure/code.sh x86_64) || fail "code.sh fails"
-[ "$(echo "$all" | cut -d ' ' -f 1,2 | sort | uniq -d)" = "" ] && [ "$(echo "$all" | wc -l | tr -d ' ')" = 46 ] || fail "other programs: $all"
-wrong=$(echo "$all" | awk '$2 ~ /^(rust|zig|chidoli)$/ && $4 || $2 == "chidoli" && $5 || $2 ~ /^c(pp)?$/ && !$4 || $1 == "spawn" && $2 !~ /^(odin|chidoli)$/ && !$5')
-[ -z "$wrong" ] || fail "checks or pools where there are none, or none where there are some: $wrong"
+echo "$all" | cut -d ' ' -f 1,2 | LC_ALL=C sort >"$T/programs"
+sed 's/[_-][^ ]*$//' measure/programs.txt | LC_ALL=C sort -u | cmp - "$T/programs" || fail "other programs than in measure/programs.txt"
+wrong=$(echo "$all" | awk 'NF != 7 || $7 != $4 + $5 + $6 { print }')
+[ -z "$wrong" ] || fail "a wrong sum: $wrong"
+# The checks by hand: only C, C++ and Odin have some.
+[ "$(echo "$all" | awk '$4 { print $2 }' | LC_ALL=C sort -u | tr '\n' ' ')" = "c cpp odin " ] || fail "checks by hand in other languages: $all"
+# The review of this script counted these with a program of its own. Who changes one of these
+# programs counts it by other means and writes the new number here.
+while read -r w l f number; do
+    got=$(echo "$all" | awk -v w="$w" -v l="$l" -v f="$f" '$1 == w && $2 == l { print $f }')
+    [ "$got" = "$number" ] || fail "$w $l: $got and must be $number"
+done <<'E' || exit 1
+particles_columns c 7 567
+particles_columns cpp 7 437
+particles_columns rust 7 345
+particles_columns zig 7 354
+particles_columns odin 7 367
+particles_columns chidoli 7 254
+spawn cpp 7 1111
+spawn chidoli 7 603
+maps chidoli 7 711
+particles_lanes chidoli 7 559
+sprites c 3 509
+sprites cpp 7 1017
+sprites chidoli 7 728
+orders_64 c 7 1520
+orders_64 cpp 7 1115
+orders_64 chidoli 7 797
+E
 # The shared parts are the same for all languages of a workload.
 [ "$(echo "$all" | awk '{ print $1, $3 }' | sort -u | wc -l | tr -d ' ')" = 8 ] || fail "the shared parts differ: $all"
 
@@ -154,5 +199,9 @@ if there "$ZIG"; then "$ZIG" fmt "$F/programs" >/dev/null || fail "zig fmt fails
 if there "$CLANG_FORMAT"; then find "$F/programs" "$F/shared" \( -name '*.[ch]' -o -name '*.[ch]pp' \) -exec "$CLANG_FORMAT" -i --style=LLVM {} + || fail "clang-format fails"; fi
 if there "$CHIDOLI"; then for f in "$F"/programs/*/*.chi; do "$CHIDOLI" fmt "$f" || exit 1; done || fail "chidoli fmt fails"; fi
 formatted=$("$F/measure/code.sh" x86_64) || fail "code.sh fails with formatted sources"
+formatted="$formatted
+$("$F/measure/code.sh" aarch64)" || fail "code.sh fails with formatted sources"
+all="$all
+$(measure/code.sh aarch64)" || fail "code.sh fails for the other processor"
 [ "$formatted" = "$all" ] || { echo "$all" >"$T/all"; echo "$formatted" >"$T/after"; diff "$T/all" "$T/after"; fail "a formatter changes the numbers"; }
 echo "the amount of code as expected"

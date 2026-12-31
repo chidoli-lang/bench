@@ -71,10 +71,12 @@ static inline int64_t at_lanes(int64_t i, int64_t lanes, int64_t n) {
 // Zeroed room for `count` elements. It never gives less than that.
 static inline void *room(int64_t count, size_t size) {
     void *p = count > 0 ? calloc((size_t)count, size) : NULL; // calloc refuses a product that is too large
+    // Counted as: checks
     if (!p) {
         fprintf(stderr, "no room for so many\n");
         abort();
     }
+    // Counted as: task
     return p;
 }
 // +w and *w of the pages: modulo 2^64, never checked.

@@ -19,10 +19,12 @@ struct Table {
 };
 
 static struct Table table_new(int64_t room) {
+    // Counted as: checks
     if (room < 1 || room > INT32_MAX / 2) {
         fprintf(stderr, "no map with this room\n");
         abort();
     }
+    // Counted as: pools and maps
     int shift = __builtin_clz((uint32_t)(2 * room - 1));
     struct Table t = {.room = room, .mask = UINT32_MAX >> shift, .shift = shift};
     t.places = calloc((size_t)t.mask + 1, sizeof *t.places);

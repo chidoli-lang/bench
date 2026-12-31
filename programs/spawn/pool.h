@@ -30,10 +30,12 @@ struct Pool {
 #define NO_PLACE UINT32_MAX
 
 static struct Pool pool_new(int64_t count) {
+    // Counted as: checks
     if (count >= NO_PLACE) {
         fprintf(stderr, "no pool with this room\n");
         abort();
     }
+    // Counted as: pools and maps
     return (struct Pool){.slots = room(count, sizeof(struct Slot)), .room = (uint32_t)count, .free = NO_PLACE};
 }
 

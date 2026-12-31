@@ -35,7 +35,9 @@ class Pool {
 
 public:
     explicit Pool(std::int64_t room) {
+        // Counted as: checks
         if (room < 1 || room >= none) throw std::length_error("no pool with this room");
+        // Counted as: pools and maps
         slots.resize(static_cast<std::size_t>(room));
     }
 

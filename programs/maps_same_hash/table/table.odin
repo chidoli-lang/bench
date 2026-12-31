@@ -19,7 +19,9 @@ Table :: struct {
 }
 
 make_table :: proc(room: int) -> Table {
+	// Counted as: checks
 	if room < 1 || room > int(max(i32) / 2) do panic("no map with this room")
+	// Counted as: pools and maps
 	shift := intrinsics.count_leading_zeros(u32(2 * room - 1))
 	t := Table {
 		mask  = max(u32) >> shift,

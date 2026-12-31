@@ -94,23 +94,33 @@ number. With `-v show=1`, `code.awk` prints every token with its group, so anyon
 What rule 6 leaves open is done so:
 
 - The group is named in the source, by a comment `Counted as: checks`, `pools and maps` or `task`, which
-  holds until the next one. What no comment names is the task.
+  holds until the next one. What no comment names is the task. `nothing` is for code of tests that is in no
+  measured program.
 - Shared by all are only the C files that are linked to every program of a workload. The declarations with which a language uses
   them are the task.
 - Checks are the functions in `common/checks.h` and `common/run/run.odin`, in both forms, with and without the check. Where C and C++
   write `at(i, n)`, all but `i` is the check. A call such as `add(a, b)` counts where it stands, like the
-  `+` that it replaces, with one name.
+  `+` that it replaces, with one name. Where the page about
+  [guarantees](../programs/guarantees.md) says that too much room is refused by hand, that comparison and
+  its message are a check too.
 - Pools and maps are `spawn/pool.*`, `orders/table.h` and, in `maps_same_hash`, the tables and the hash
-  function. What an object of them holds is the task.
+  function. What an object of them holds is the task. To compare the version of a handle is
+  how a pool finds an object, so it belongs to the pool.
 - The code for SIMD instructions in `particles_lanes` is the task, for the processor that is measured. So is the clipping of a
   rectangle in `sprites`.
-- Of a file in `common/` or `shared/` that serves several workloads, a function counts only if the program uses it, directly or
+- Of a file in `common/` or `shared/` that serves several workloads, a function counts only if the program calls it, directly or
   through another. The rest of such a file counts.
 - A colon alone counts as little as a comma. `.`, `->`, `=>`, `::` and `..` are operators.
-- Angle brackets around types are brackets. So are `#[` and `@(`.
+- Angle brackets around types are brackets. So are `#[`, `@(`, and the bars around the names of a block, as in
+  `|x|`. This is told by the spaces that the formatters put around operators.
 - A name keeps its sign: `assert!`, `@as`, `#soa`, `$T` and `'a` are one name each.
-- Texts that are only joined to one, because a line would be too long, are one text. `#include` with its file is
-  a name and a text.
+- **Not the words of rule 6, and so to be decided before the freeze:** texts that are only joined to one, because
+  a line would be too long, are one text, however a language joins them: side by side, with `+`, `++` or
+  `concat!`. This matters most for the room of `sprites`, which has twelve lines in five languages and one in Chidoli. Word for
+  word, C and C++ would have 11 tokens more there, Rust 12, and Zig and Odin 22.
+- `#include` with its file is a name and a text.
+- Numbers that the build gives to a program, such as the room of `orders`, do not count, also not the line that
+  `programs/build.sh` writes for Zig. Chidoli has no such option, so its files for them count.
 - One source stands for both classes and for every compiler of a language.
 
 So that a sample can be set beside a frame, every program prints for each frame when it began
