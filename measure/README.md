@@ -1,7 +1,8 @@
 # The measurement
 
 What METHOD.md needs beside the programs of the workloads. Nothing here has been used to measure a program yet.
-The builds of rule 5 and the counts of rule 6 have no scripts yet, nor has the Mac.
+Still without a script: the builds of rule 5, the counts of rule 6, the cost of reading the clock, the
+share of the drawing function in `sprites` (rule 3), and the Mac.
 
 - `control.c` is the control: a fixed C program that runs before the programs of each round. It is
   no entry. Each of its frames goes eight times through 1 MiB, and every step needs the result of the
@@ -22,20 +23,28 @@ The builds of rule 5 and the counts of rule 6 have no scripts yet, nor has the M
 ## A whole measurement
 
 `measure.sh` runs it on Linux, from the check of the source to the verdict; its head lists the steps.
-Every limit of METHOD.md is once in `limits.txt`.
+The limits of METHOD.md that decide whether something is steady, accepted or told apart are in
+`limits.txt`, and the programs that must be measured in `programs.txt`.
 
 | Script | Does |
 | --- | --- |
 | `machine.sh` | checks mains power, profile, cores, automatic updates and load |
-| `interference.sh` | the test of the machine: the control with and without the sampler |
+| `interference.sh`, `interference.awk` | the test of the machine: the control with and without the sampler |
+| `list.sh` | copies the programs, so that no later build changes them |
 | `order.awk` | the random order of each round, from the seed, the same with every awk |
 | `attempt.sh` | one attempt, with `run.sh` for each run and `start.c`, which binds the program to its core and reads its memory |
-| `figures.sh`, `evaluate.sh` | the figures of the runs and programs, which programs are told apart, and whether the attempt was steady |
-| `test_scripts.sh` | tests all of these with made data whose figures are known, and with the control in place of the programs |
+| `valid.sh` | whether a run is valid |
+| `figures.sh`, `evaluate.sh`, `evaluate.awk` | the figures of the runs and programs, which programs are told apart, and whether the attempt was steady |
+| `test_scripts.sh` | tests these with made data whose figures are known, and with the control in place of the programs; `list.sh` and `measure.sh` run only in a rehearsal |
 
 What METHOD.md leaves open is done so:
 
 - The sampler runs beside every run of an attempt, that of the control too.
+- The sampler gets 0.3 seconds to begin before a program starts. Without it the script waits as long.
+- Before every run and after the last one of an attempt the machine is checked, without the load, which
+  is only written down.
+- A run without any clock rate counts as not recorded, since this machine reports it.
+- The program of Chidoli for `maps` stands in the tables of `maps_same_hash` too, with the same runs.
 - A program gets an empty environment and the name `program`, so that neither depends on it.
 - The limit on the clock rate holds for the control as for every program.
 - Attempt n has the seed of the measurement plus n.
@@ -43,7 +52,7 @@ What METHOD.md leaves open is done so:
   attempt off. The measurement then ends too, since the reason must be looked at before anything
   goes on. What was begun stays and is published.
 
-`REHEARSAL=1` runs every program once and keeps no time of it, to see that a measurement would run
+`REHEARSAL=1` runs every program once and writes none of its times to a file, to see that a measurement would run
 through.
 
 So that a sample can be set beside a frame, every program prints for each frame when it began

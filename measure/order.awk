@@ -5,7 +5,7 @@
 function random(n) { x = x * 48271 % 2147483647; return int(x / 2147483647 * n) + 1 }
 { line[NR] = $0 }
 END {
-    if (seed !~ /^[1-9][0-9]*$/ || seed + 0 >= 2147483647 || rounds < 1 || NR < 1) {
+    if (seed !~ /^[1-9][0-9]*$/ || seed + 0 > 2147483646 || rounds < 1 || NR < 1) {
         print "order.awk: seed, rounds or list"
         exit 1
     }

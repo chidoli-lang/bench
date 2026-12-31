@@ -26,20 +26,26 @@ function range(k, i,    low, high) {
     return text(median()) " " text(low) " " text(high)
 }
 function unsteady(why) { reasons = reasons "\n  " why }
-# checked: the same checks; practical: practical settings. A program of the class both is in both.
-function in_table(k, t) { return k ~ ("-" t "$") || k ~ /-both$/ }
+# checked: the same checks; practical: practical settings. A program of the class both is in both. The
+# map of Chidoli takes no other hash function, so its program of maps is in the tables of
+# maps_same_hash too (programs/README.md).
+function in_table(k, w, t,    x) {
+    split(k, x, " ")
+    return (x[1] == w || w == "maps_same_hash" && k ~ /^maps chidoli_/) && (k ~ ("-" t "$") || k ~ /-both$/)
+}
 
 FNR == 1 { file++ }
 file == 1 { if ($1 !~ /^#/) limit[$1] = $2 + 0; next }
 NF != 13 { bad("runs.txt: line " FNR) }
 {
+    for (i = 4; i <= 13; i++) if ($i !~ /^[0-9]+([.][0-9]+)?$/ && !(i > 7 && $i ~ /^(-|-[0-9]+([.][0-9]+)?)$/)) bad("runs.txt: line " FNR)
     k = $2 " " $3
     if (!(k in runs)) name[++programs] = k
     n = ++runs[k]
     if ($1 + 0 != n) bad("runs.txt: a round of " k " is missing or twice")
     for (i = 4; i <= 13; i++) value[k, i, n] = $i
     if (n > rounds) rounds = n
-    if ($7 + 0 > 0) clock = 1
+    if (!($2 in seen)) { seen[$2] = 1; workload[++workloads] = $2 }
 }
 END {
     if (failed) exit 1
@@ -54,8 +60,6 @@ END {
         print k " | " three(k, 4) " | " three(k, 5) " | " three(k, 6) " | " range(k, 8) " | " range(k, 11) >out
         sorted(k, 4)
         figure[k] = median()
-        # The limits on the clock rate hold where the system reports it: for one run at least.
-        if (!clock) continue
         sorted(k, 9)
         if (count < limit["clock_runs"]) unsteady(k ": the clock rate of only " count " runs was recorded")
         for (j = 1; j <= rounds; j++) {
@@ -72,12 +76,12 @@ END {
     out = D "/pairs.txt"
     print "# table, workload, the two programs, the faster one first if they are told apart" >out
     split("checked practical", table, " ")
-    for (t = 1; t <= 2; t++) for (p = 1; p <= programs; p++) for (q = p + 1; q <= programs; q++) {
+    for (w = 1; w <= workloads; w++) for (t = 1; t <= 2; t++) for (p = 1; p <= programs; p++) for (q = p + 1; q <= programs; q++) {
         a = name[p]
         b = name[q]
         split(a, x, " ")
         split(b, y, " ")
-        if (x[1] != y[1] || !in_table(a, table[t]) || !in_table(b, table[t])) continue
+        if (!in_table(a, workload[w], table[t]) || !in_table(b, workload[w], table[t])) continue
         less = more = 0
         for (j = 1; j <= rounds; j++) {
             away = value[a, 4, j] - value[b, 4, j]
@@ -87,6 +91,6 @@ END {
         apart = "not told apart: " x[2] " " y[2]
         if (less == rounds && figure[b] - figure[a] > figure[a] * limit["apart_percent"] / 100) apart = "told apart: " x[2] " " y[2]
         if (more == rounds && figure[a] - figure[b] > figure[b] * limit["apart_percent"] / 100) apart = "told apart: " y[2] " " x[2]
-        print table[t], x[1], apart >out
+        print table[t], workload[w], apart >out
     }
 }
