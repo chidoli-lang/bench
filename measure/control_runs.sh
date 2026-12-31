@@ -20,7 +20,7 @@ D=$1 SEED=$2 CORE=${3:-any} SAMPLER_CORE=${4:-any}
 unset PROGRAMS ONLY ALONE SOURCE FAULT LIMIT ROUNDS MACHINE SYS PROC WAIT MADE REHEARSAL
 export CORE SAMPLER_CORE
 stop() { echo "$1" | tee -a "$D/end.txt" >&2; exit 1; }
-rest() { [ "$QUICK" ] || sleep "$1"; }
+rest() { [ "$QUICK" ] || sleep "$1" || stop "a rest was cut short"; }
 case $D in *[!A-Za-z0-9._/-]* | -* | "") echo "another name for the directory, please: $D" >&2; exit 2 ;; esac
 mkdir -p out/measure && exec 9>>out/measure/lock || exit 1
 measure/lock.sh || { echo "another measurement runs here" >&2; exit 1; }
@@ -37,6 +37,7 @@ cp out/measure/control out/measure/sampler out/measure/start ${mac:+out/measure/
 # shellcheck source=measure/sensors.sh
 . measure/sensors.sh
 export CLOCK TEMPERATURE TOOLS
+times=$(sed -n 's/^rounds \([0-9]*\).*/\1/p' measure/limits.txt)
 CONTROL=$(sed -n 's/^CONTROL=//p' measure/test.sh)
 awk -v copies="$copies" -v file="$TOOLS/control" -v sum="$CONTROL" 'BEGIN { for (i = 1; i <= copies; i++) printf "copies copy%02d-both %s %s\n", i, file, sum }' >"$D/list.txt" || stop "no list"
 {
@@ -50,7 +51,7 @@ tries=0
 until ${MACHINE:-measure/machine.sh} >"$D/machine_now.txt" 2>&1; do
     cat "$D/machine_now.txt" >>"$D/machine.txt"
     [ $((tries += 1)) -lt 20 ] || { cat "$D/machine_now.txt" >&2; stop "the machine is not as it must be"; }
-    sleep 25
+    rest 25
 done
 cat "$D/machine_now.txt" >>"$D/machine.txt"
 
@@ -64,7 +65,7 @@ for n in 1 2; do
     report echo "attempt $n:"
     set --
     [ -z "$mac" ] || set -- "$D/attempt_$n/cores.txt"
-    report awk -v on="$(uname -s)" -v reference="$reference" -f measure/control_runs.awk "$D/attempt_$n/runs.txt" "$@"
+    report awk -v on="$(uname -s)" -v reference="$reference" -v copies="$copies" -v times="$times" -f measure/control_runs.awk "$D/attempt_$n/runs.txt" "$@"
 done
 # clean.sh asks for all compilers, and only this one is needed.
 CLANG=${CC:-cc} CLANGXX=${CC:-cc} GCC=${CC:-cc} GXX=${CC:-cc} RUSTC=${CC:-cc} ZIG=${CC:-cc} ODIN=${CC:-cc} CHIDOLI=${CC:-cc}

@@ -198,16 +198,16 @@ for r in 1 2 3 4 5 6 7 8 9 10; do echo "$r control control $((r == 6 ? 74 : 90))
 report() { # what comes out, system, files
     want=$1 system_of=$2
     shift 2
-    got=$(awk -v on="$system_of" -v reference=1000 -f measure/control_runs.awk "$@") && [ "$got" = "$want" ] || fail "another report: $got"
+    got=$(awk -v on="$system_of" -v reference=1000 -v copies=2 -v times=10 -f measure/control_runs.awk "$@") && [ "$got" = "$want" ] || fail "another report: $got"
 }
 report "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
 clock_percent: a run is at most 4.00% below the others of its program
 clock_samples: at least 2 in a run
 clock_runs: at least 8 of 10 runs of a program have a clock rate
-apart_percent: 1 pairs, at most 0.99% apart; 1 of them have the same order in every round, at most 0.99% apart
+apart_percent: 1 pairs, at most 1.00% apart; 1 of them have the same order in every round, at most 1.00% apart
 temperature: at most 60.0 degrees" Linux $T/copies.txt
 report "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
-apart_percent: 1 pairs, at most 0.99% apart; 1 of them have the same order in every round, at most 0.99% apart
+apart_percent: 1 pairs, at most 1.00% apart; 1 of them have the same order in every round, at most 1.00% apart
 fast_percent: a run is at least 74.5% of its time on the fast cores, 1 of 30 runs not known
 fast_percent: runs under 50%: 0, 55%: 0, 60%: 0, 65%: 0, 70%: 0, 75%: 1, 80%: 1, 85%: 1, 90%: 1, 95%: 10
 mean clock rate of a run on the fast cores: 4001 to 4100 kHz
@@ -215,10 +215,17 @@ heat: highest warning 0, highest pressure 1; the pressure of 10 runs is not know
 temperature: at most 60.0 degrees" Darwin $T/copies.txt $T/copies.cores
 sed 's/ [^ ]* [^ ]*$/ - -/' $T/copies.cores >$T/copies.none
 sed 's/ [^ ]* [^ ]*$/ - -/' $T/copies.txt >$T/copies.cold
-awk -v on=Darwin -v reference=1000 -f measure/control_runs.awk $T/copies.cold $T/copies.none >$T/copies.report && grep -Fqx "mean clock rate of a run on the fast cores: - to - kHz" $T/copies.report &&
+awk -v on=Darwin -v reference=1000 -v copies=2 -v times=10 -f measure/control_runs.awk $T/copies.cold $T/copies.none >$T/copies.report && grep -Fqx "mean clock rate of a run on the fast cores: - to - kHz" $T/copies.report &&
     grep -Fqx "fast_percent: a run is at least - of its time on the fast cores, 30 of 30 runs not known" $T/copies.report && grep -Fq "heat: highest warning -, highest pressure -; the pressure of 30 runs" $T/copies.report || fail "another report: $(cat $T/copies.report)"
-if awk -v on=Linux -v reference=0 -f measure/control_runs.awk $T/copies.txt >/dev/null; then fail "control_runs.awk takes a reference of 0"; fi
-if sed 1d $T/copies.cores | awk -v on=Darwin -v reference=1000 -f measure/control_runs.awk $T/copies.txt - >/dev/null; then fail "control_runs.awk takes a run without its cores"; fi
+if awk -v on=Linux -v reference=0 -v copies=2 -v times=10 -f measure/control_runs.awk $T/copies.txt >/dev/null; then fail "control_runs.awk takes a reference of 0"; fi
+if sed 1d $T/copies.cores | awk -v on=Darwin -v reference=1000 -v copies=2 -v times=10 -f measure/control_runs.awk $T/copies.txt - >/dev/null; then fail "control_runs.awk takes a run without its cores"; fi
+for change in '/copies b-both/d' '$d'; do
+    if sed "$change" $T/copies.txt | awk -v on=Linux -v reference=1000 -v copies=2 -v times=10 -f measure/control_runs.awk - >/dev/null; then fail "control_runs.awk takes $change"; fi
+done
+# A program without any clock rate does not hide that of another one, and 3.001% is more than 3%.
+awk '$3 == "b-both" { $8 = $9 = $10 = "-" } $1 == 4 && $3 == "control" { $4 = 1030.01 } { print }' $T/copies.txt >$T/copies.hidden
+sed 's/ 100 9 9 9 60003 / 90 9 9 9 60003 /' $T/copies.hidden | awk -v on=Linux -v reference=1000 -v copies=2 -v times=10 -f measure/control_runs.awk - >$T/copies.report && grep -Fqx "clock_percent: a run is at most 10.00% below the others of its program" $T/copies.report &&
+    grep -Fqx "clock_runs: at least 0 of 10 runs of a program have a clock rate" $T/copies.report && grep -Fq "at most 3.01% from the reference" $T/copies.report || fail "another report: $(cat $T/copies.report)"
 # The first of each eleven builds does not count.
 awk 'BEGIN { for (i = 1; i <= 22; i++) print (i % 11 == 1 ? 900 : i == 5 ? 110 : i == 20 ? 125 : 100) }' >$T/control_builds
 [ "$(awk -v part=2 -v builds=22 -f measure/control_runs.awk $T/control_builds)" = "control_build_percent: attempt 1, the slowest of ten builds 10.00% more than the fastest
