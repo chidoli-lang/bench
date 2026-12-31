@@ -109,9 +109,9 @@ jobs:
         if: startsWith(matrix.workloads, 'faults')
       # Whether a measurement would run through. It keeps no times.
       - run: REHEARSAL=quick measure/measure.sh out/rehearsal 1
-        if: ${{ matrix.workloads == 'rehearsal: speed' }}
+        if: endsWith(matrix.workloads, 'speed')
       - run: REHEARSAL=1 measure/compile.sh out/rehearsal 1
-        if: ${{ matrix.workloads == 'rehearsal: builds' }}
+        if: endsWith(matrix.workloads, 'builds')
       # Which instructions the compilers use (rule 7), in one of the jobs.
       - run: |
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
