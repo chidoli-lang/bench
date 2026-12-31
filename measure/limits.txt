@@ -1,0 +1,10 @@
+# The limits of METHOD.md, each once. Every script reads them here.
+control_percent 3      # a median of the control in a round, away from the reference
+clock_percent 5        # the median clock rate of a run, below that of the runs of the same program
+clock_samples 5        # samples with a clock rate in the measured frames of a run
+clock_runs 9           # runs of a program whose clock rate was recorded
+machine_percent 1      # the control with and without the sampler
+apart_percent 5        # figures of two programs, of the smaller one
+load_percent 2         # what all processors together do before a measurement
+attempts 3
+rounds 10

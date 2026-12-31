@@ -4,6 +4,7 @@
 # at least one measured frame, and how many began after the last frame ended. Only samples with a
 # value in this column (3 is the first file) count. A sample that lies wholly between two frames
 # is in none of them. The first 50 frames are not measured.
+# With -v list=1 it prints instead the values of those that overlap a measured frame.
 # Times are taken from the second in which the first frame began: a number of awk is exact only up to
 # 2^53, and the clock is beyond that in nanoseconds after 104 days.
 function since(t,    n) {
@@ -33,10 +34,10 @@ file == 1 { next }
     if (begun > to[1050]) after++
     # Samples and frames are in the order of time, so the search goes on where it was.
     while (at <= 1050 && to[at] < begun) at++
-    if (at <= 1050 && from[at] <= ended) inside++
+    if (at <= 1050 && from[at] <= ended) { inside++; if (list) print $column }
 }
 END {
     if (wrong) exit 1
     if (frames != 1050 || file != 2) { print "not 1,050 frames and some samples"; exit 1 }
-    print before + 0, inside + 0, after + 0
+    if (!list) print before + 0, inside + 0, after + 0
 }

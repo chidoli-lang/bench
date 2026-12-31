@@ -99,8 +99,8 @@ jobs:
       - run: |
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
         if: startsWith(matrix.workloads, 'sprites')
-      # The control and the program that records the state of the processor.
-      - run: measure/test.sh
+      # The parts of the measurement. Nothing is measured.
+      - run: measure/test.sh && measure/test_scripts.sh
         if: startsWith(matrix.workloads, 'spawn')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always() && !startsWith(matrix.workloads, 'faults')
