@@ -410,10 +410,32 @@ printf '#!/bin/sh\n{ %s; env | grep -v "^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD="; } >%s
 { echo "w a-checked $C $CONTROL"; echo "w told-both $T/told $CONTROL"; } >$T/programs
 measure/attempt.sh $T/attempt $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
 [ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt/r? -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
-# The warm-up: at least one run of the control, as valid as any, and as many as the time asks for.
+# The warm-up: runs of the control, as valid as any, all before round 1, for at least the time asked for.
 [ -s $T/attempt/warm_up/control_1.samples ] && measure/valid.sh $T/attempt/warm_up control_1 "$CONTROL" "" || fail "attempt.sh: no warm-up"
 ROUNDS=1 WARM_UP=5 measure/attempt.sh $T/warm $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
-[ -s $T/warm/warm_up/control_2.samples ] || fail "attempt.sh: the warm-up is too short"
+cat $T/warm/warm_up/*.samples | awk '{ if (NR == 1 || $1 + 0 < first) first = $1 + 0; if ($1 + 0 > last) last = $1 + 0 }
+    END { printf "%.0f %.0f\n", (last - first) / 1000000, last / 1000000 }' >$T/warm.times && read -r lasted last <$T/warm.times
+[ "$lasted" -ge 4000 ] || fail "attempt.sh: the warm-up is too short: $lasted ms"
+awk -v last="$last" '{ if ($1 / 1000000 < last) early = 1 } END { exit early || !NR }' $T/warm/r1/control.samples || fail "attempt.sh: the warm-up is not before round 1"
+# A warm-up with a clock that goes on by ten seconds in each run; so 120 seconds are over after 13 of them.
+warm() { # how the clock is read
+    (
+        unset WARM_UP
+        # shellcheck source=measure/warm_up.sh
+        . measure/warm_up.sh
+        clock=$1
+        echo 1000 >"$T/warm.clock"
+        # shellcheck disable=SC2329 # warm_up calls both
+        date() { "$clock" "$T/warm.clock"; }
+        # shellcheck disable=SC2329
+        ten() { echo $(($(cat "$T/warm.clock") + 10)) >"$T/warm.clock"; }
+        warm_up ten; echo "$? $warm_runs $warm_why"
+    )
+}
+[ "$(sed -n 's/^warm_up_seconds \([0-9]*\) .*/\1/p' measure/limits.txt)" = 120 ] && [ "$(warm cat)" = "0 13 " ] && [ "$(warm false)" = "1 0 no clock for the warm-up" ] || fail "warm_up.sh: $(warm cat), $(warm false)"
+if WARM_UP=x measure/attempt.sh $T/no_time $T/programs 3 10 2>/dev/null; then fail "attempt.sh takes a wrong time"; fi
+[ "$(cat $T/no_time/broken_off.txt)" = "round 0, the warm-up:
+no time for the warm-up" ] || fail "attempt.sh: another reason: $(cat $T/no_time/broken_off.txt)"
 # The program has the measured core only, and an empty environment.
 [ "$(sed 's/.*: //' $T/told.txt)" = "$CORE" ] || fail "start: $(cat $T/told.txt)"
 # A Mac of CI is a virtual machine, which does not count where a program ran.
@@ -488,7 +510,7 @@ fi
 
 # A rehearsal has nothing of a program, also if it fails or is stopped: only the control and the order.
 nothing() { # directory
-    got=$(cd "$1" && find . -type f ! -name 'control.*' ! -name 'control_*' ! -name rehearsal.sampler | LC_ALL=C sort | tr '\n' ' ')
+    got=$(cd "$1" && find . -type f ! -name 'control.*' ! -path './warm_up/control_[0-9]*' ! -name rehearsal.sampler | LC_ALL=C sort | tr '\n' ' ')
     [ "$got" = "$2" ] || fail "the rehearsal keeps $got"
     [ "$(sort -u "$1"/r*/rehearsal.sampler)" = ready ] || fail "the rehearsal keeps something"
 }

@@ -21,7 +21,7 @@ warm_run() {
     still
     REHEARSAL="" measure/run.sh "$D/warm_up" "$1" "$TOOLS/control" "$CONTROL" "$PAUSE" </dev/null || exit 1
 }
-warm_up warm_run
+warm_up warm_run || { echo "$warm_why" >&2; exit 1; }
 while read -r _ kind i <&4; do
     still
     [ "$kind" = with ] && pause=$PAUSE alone="" || pause=0 alone=alone

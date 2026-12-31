@@ -27,7 +27,7 @@ broken() {
 run() { # name, program, checksum, directory if it is not that of the round
     still
     # A rehearsal keeps the data of the control only.
-    case $1 in control | control_[0-9]*) kept="" ;; *) kept=$REHEARSAL ;; esac
+    case "$1 $4" in "control " | *" warm_up") kept="" ;; *) kept=$REHEARSAL ;; esac
     REHEARSAL=$kept measure/run.sh "$D/${4:-r$round}" "$1" "$2" "$3" "$PAUSE" 2>"$D/messages.txt" </dev/null || broken
 }
 still() {
@@ -37,9 +37,9 @@ still() {
     [ "$REHEARSAL" ] || echo "$(date -u +%H:%M:%S) as before, load $(uptime | sed 's/.*averages*: *//')" >>"$D/machine.txt"
 }
 awk -v seed="$SEED" -v rounds="$rounds" -f measure/order.awk "$LIST" >"$D/order.txt" || { cp "$D/order.txt" "$D/messages.txt"; broken; }
-mkdir "$D/warm_up" || exit 1
+mkdir "$D/warm_up" 2>"$D/messages.txt" || broken
 warm_run() { run "$1" "$TOOLS/control" "$CONTROL" warm_up; }
-warm_up warm_run
+warm_up warm_run || { echo "$warm_why" >"$D/messages.txt"; broken; }
 while read -r r workload name file checksum <&4; do
     if [ "$r" != "$round" ]; then
         round=$r
