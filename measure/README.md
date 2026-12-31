@@ -74,7 +74,8 @@ What rule 5 leaves open is done so:
 - To empty all caches means a new `HOME`, no other variable but `PATH`, `TMPDIR` and those that name
   the compilers (`clean.sh`), and no `zig-cache`. A compiler behind `ccache` or the like is refused if its
   file has such a name. The programs whose speed and size are measured are built with the same
-  environment. The files of the system are mostly in memory, since the round before the ten reads them.
+  environment. The files of the system are not removed from memory; the round before the ten
+  reads them.
 - The change is made in the file where the number stands. For some programs of `maps` and for
   Chidoli's `orders` that is not the main file but one that it includes or imports.
 - The control is `reference/orders.c`, compiled with `-O3`.
