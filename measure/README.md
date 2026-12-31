@@ -43,6 +43,8 @@ What METHOD.md leaves open is done so:
 
 - The sampler runs beside every run of an attempt, that of the control too, and beside those for the clock and
   the drawing function. What it says about these two is published and has no limit.
+- The warm-up of an attempt ends with the first run of the control that ends after the time in `limits.txt`. Its runs are
+  checked like all others, so a run that is not valid breaks the attempt off.
 - A program starts 0.3 seconds after the sampler; without a sampler the script waits as long. A
   sampler that is not ready then is begun again.
 - What the system counts for each processor is written down before and after each run, so that

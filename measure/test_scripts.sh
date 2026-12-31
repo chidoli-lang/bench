@@ -403,13 +403,17 @@ else
     allowed=$(taskset -cp $$ | sed 's/.*: //' | tr , '\n' | awk -F - '{ for (i = $1; i <= $NF; i++) print i }')
     CORE=$(echo "$allowed" | head -1) SAMPLER_CORE=$(echo "$allowed" | tail -1) own='taskset -cp $$' heat='- -'
 fi
-export CORE SAMPLER_CORE TOOLS=out/measure CLOCK=$T/clock TEMPERATURE=$T/temperature MACHINE=true ROUNDS=2
+export CORE SAMPLER_CORE TOOLS=out/measure CLOCK=$T/clock TEMPERATURE=$T/temperature MACHINE=true ROUNDS=2 WARM_UP=1
 C=out/measure/control
 printf '#!/bin/sh\n{ %s; env | grep -v "^PWD=\\|^_=\\|^SHLVL=\\|^OLDPWD="; } >%s; exec %s\n' "$own" "$PWD/$T/told.txt" "$PWD/$C" >$T/told && printf '#!/bin/sh\nexit 3\n' >$T/three && printf '#!/bin/sh\nkill -9 $$\n' >$T/killed &&
     printf '#!/bin/sh\n%s | head -900\n' "$PWD/$C" >$T/short && chmod +x $T/told $T/three $T/killed $T/short || exit 1
 { echo "w a-checked $C $CONTROL"; echo "w told-both $T/told $CONTROL"; } >$T/programs
 measure/attempt.sh $T/attempt $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
-[ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
+[ ! -e $T/attempt/broken_off.txt ] && [ "$(find $T/attempt/r? -name '*.frames' -size +0 | wc -l)" -eq 6 ] || fail "attempt.sh: not six runs"
+# The warm-up: at least one run of the control, as valid as any, and as many as the time asks for.
+[ -s $T/attempt/warm_up/control_1.samples ] && measure/valid.sh $T/attempt/warm_up control_1 "$CONTROL" "" || fail "attempt.sh: no warm-up"
+ROUNDS=1 WARM_UP=5 measure/attempt.sh $T/warm $T/programs 3 10 2>$T/log || fail "attempt.sh: $(cat $T/log)"
+[ -s $T/warm/warm_up/control_2.samples ] || fail "attempt.sh: the warm-up is too short"
 # The program has the measured core only, and an empty environment.
 [ "$(sed 's/.*: //' $T/told.txt)" = "$CORE" ] || fail "start: $(cat $T/told.txt)"
 # A Mac of CI is a virtual machine, which does not count where a program ran.
@@ -484,7 +488,7 @@ fi
 
 # A rehearsal has nothing of a program, also if it fails or is stopped: only the control and the order.
 nothing() { # directory
-    got=$(cd "$1" && find . -type f ! -name 'control.*' ! -name rehearsal.sampler | LC_ALL=C sort | tr '\n' ' ')
+    got=$(cd "$1" && find . -type f ! -name 'control.*' ! -name 'control_*' ! -name rehearsal.sampler | LC_ALL=C sort | tr '\n' ' ')
     [ "$got" = "$2" ] || fail "the rehearsal keeps $got"
     [ "$(sort -u "$1"/r*/rehearsal.sampler)" = ready ] || fail "the rehearsal keeps something"
 }

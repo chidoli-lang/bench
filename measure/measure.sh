@@ -11,20 +11,20 @@
 #   3. The machine rests for two minutes, and then its conditions hold.
 #   4. The test of the machine, with a pause of 10 ms and, if it is refused, once more with 20 ms.
 #   5. The cost of reading the clock (clock.sh).
-#   6. Attempts, at most as many as limits.txt says, until one is steady. Attempt n has the seed SEED + n.
+#   6. Attempts, at most as many as limits.txt says, until one is steady, each with a warm-up that does not count. Attempt n has the seed SEED + n.
 #   7. After a steady one, the share of the drawing function in `sprites` (drawing.sh).
 # An attempt that is broken off ends the measurement, since its reason must be looked at first.
 # Every directory of an attempt that was begun stays and is published.
 # With REHEARSAL=1 every program runs once, no time of it is kept, and what is wrong with the source or
 # the machine is only reported. It shows that a measurement would run through. REHEARSAL=quick leaves
-# the tests of the programs and the rest out.
+# the tests of the programs, the rest and most of the warm-up out.
 cd "$(dirname "$0")/.." || exit 1
 mac=""
 [ "$(uname -s)" != Darwin ] || mac=1
 [ $# = "$([ "$mac" ] && echo 2 || echo 4)" ] || { echo "use: measure/measure.sh DIRECTORY SEED, and on Linux CORE SAMPLER_CORE" >&2; exit 2; }
 D=$1 SEED=$2 CORE=${3:-any} SAMPLER_CORE=${4:-any}
 # What the tests set is not for a measurement.
-unset PROGRAMS ONLY ALONE SOURCE FAULT LIMIT ROUNDS MACHINE SYS PROC WAIT MADE
+unset PROGRAMS ONLY ALONE SOURCE FAULT LIMIT ROUNDS WARM_UP MACHINE SYS PROC WAIT MADE
 export CORE SAMPLER_CORE REHEARSAL
 stop() { echo "$1" | tee -a "$D/end.txt" >&2; exit 1; }
 must() { if [ "$REHEARSAL" ]; then echo "rehearsal: $1" >&2; else stop "$1"; fi; }
@@ -109,6 +109,7 @@ drawing() {
 same
 # What is wrong with the machine was reported above, so a rehearsal goes on.
 [ -z "$REHEARSAL" ] || export MACHINE=true
+[ "$REHEARSAL" != quick ] || export WARM_UP=1
 reference=""
 for PAUSE in 10 20; do
     measure/interference.sh "$D/interference_$PAUSE" "$SEED" "$PAUSE" || stop "the test of the machine did not run"
