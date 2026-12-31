@@ -8,8 +8,8 @@ A=$1 LIST=$2 ROUNDS=$3
 fail() { echo "$1" >&2; exit 1; }
 [ "$ROUNDS" -ge 1 ] && [ -s "$LIST" ] || fail "no list or no rounds"
 awk -v A="$A" -v rounds="$ROUNDS" '
-    FILENAME ~ /checksums/ { sum[$1] = $2 ""; next }
-    FILENAME ~ /after_change/ { sum[$1, $2] = $3 ""; next }
+    FILENAME == ARGV[1] { sum[$1] = $2 ""; next }
+    FILENAME == ARGV[2] { sum[$1, $2] = $3 ""; next }
     {
         w = $1
         sub(/_same_hash$/, "", w)

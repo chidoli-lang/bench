@@ -91,14 +91,19 @@ refused "an executable that ends with an error" $T/ends
 attempt $T/missing && mv $T/missing/r2/maps.rust-practical.changed $T/missing/elsewhere || exit 1
 refused "an attempt without one executable" $T/missing
 echo "v x-practical" >$T/other
+mv $T/good $T/after_change && measure/built.sh $T/after_change $T/two 2 || fail "built.sh and a directory called after_change"
+mv $T/after_change $T/good || exit 1
 refused "a workload without a checksum" $T/good $T/other
 : >$T/empty
 refused "an empty list" $T/good $T/empty
 
 # clean.sh: nothing of the user, and no compiler with a cache.
-unset CC CLANG CLANGXX GCC GXX ODIN CHIDOLI
-got=$(CCC_OVERRIDE_OPTIONS=x RUSTC=cat ZIG=zig measure/clean.sh $T/home env | sort | tr '\n' ' ')
-[ "$got" = "HOME=$T/home PATH=$PATH RUSTC=cat TMPDIR=/tmp ZIG=zig " ] || fail "clean.sh: $got"
+unset CC CLANG CLANGXX GCC GXX
+got=$(CCC_OVERRIDE_OPTIONS=x RUSTC=cat ZIG=cat ODIN=cat CHIDOLI=cat measure/clean.sh $T/home env | sort | tr '\n' ' ')
+[ "$got" = "CHIDOLI=cat HOME=$T/home ODIN=cat PATH=$PATH RUSTC=cat TMPDIR=/tmp ZIG=cat " ] || fail "clean.sh: $got"
 printf '#!/bin/sh\n' >$T/ccache && chmod +x $T/ccache && ln -s "$PWD/$T/ccache" $T/a || exit 1
-if RUSTC=$T/a measure/clean.sh $T/home true 2>/dev/null; then fail "clean.sh takes ccache"; fi
+for c in CC CLANG CLANGXX GCC GXX RUSTC ZIG ODIN CHIDOLI; do
+    if why=$(env RUSTC=cat ZIG=cat ODIN=cat CHIDOLI=cat "$c=$T/a" measure/clean.sh $T/home true 2>&1); then fail "clean.sh takes ccache as $c"; fi
+    case $why in *"which has a cache") ;; *) fail "clean.sh: $why" ;; esac
+done
 echo "the scripts for builds as expected"

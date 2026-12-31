@@ -22,6 +22,7 @@ for step in 1 2 3 4 5 6 7 8 9 10 11; do
     one orders_4096 orders 1 $step -DCAPACITY=4096 -DORDERS_QUICK shared/orders_messages.c & pids="$pids $!"
     for p in $pids; do wait "$p" || { echo "a program was not built or failed" >&2; exit 1; }; done
 done
-cat $O/*.txt | LC_ALL=C sort -k 1,1 -k 2,2n >out/reference/after_change.list || exit 1
-[ "$1" != -w ] || cp out/reference/after_change.list workloads/after_change.txt
+LC_ALL=C sort -k 1,1 -k 2,2n $O/*.txt >out/reference/after_change.list || exit 1
+[ "$(cut -d ' ' -f 1,2 out/reference/after_change.list | sort -u | wc -l | tr -d ' ')" = 77 ] || { echo "not eleven changes of seven workloads" >&2; exit 1; }
+if [ "$1" = -w ]; then cp out/reference/after_change.list workloads/after_change.txt || exit 1; fi
 diff workloads/after_change.txt out/reference/after_change.list && echo "all as expected"

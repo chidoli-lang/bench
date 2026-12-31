@@ -17,7 +17,7 @@
 #      The new executable never replaces an older one: that is moved away before.
 #   4. After an attempt every executable must give the checksum of the workload, and after a change
 #      that of workloads/after_change.txt.
-# The files of the system stay in its memory, for all compilers alike; the round before the ten reads them.
+# The files of the system are not removed from its memory; the round before the ten reads them.
 # With REHEARSAL=1 there is one round, and no time is kept.
 cd "$(dirname "$0")/.." || exit 1
 [ $# = 2 ] || { echo "use: measure/compile.sh DIRECTORY SEED" >&2; exit 2; }
@@ -100,6 +100,7 @@ while [ $attempt -le "$attempts" ]; do
             mkdir "$A/r$r" "$home" || exit 1
             away out/control.o
             timed control control first "$D/commands/control"
+            [ -s out/control.o ] || broken "the control made nothing"
         fi
         home=$PWD/out/homes/$attempt.$r.$w.$n
         mkdir "$home" || exit 1
@@ -107,6 +108,7 @@ while [ $attempt -le "$attempts" ]; do
         away "out/programs/$w/zig-cache"
         away out/empty
         timed "$w" "$n" empty "$D/commands/$w.$n.empty"
+        [ -s out/empty ] && [ -x out/empty ] || broken "no empty program: $w $n"
         timed "$w" "$n" first "$D/commands/$w.$n"
         mv "out/programs/$w/$n" "$A/r$r/$w.$n.first" || broken "no executable: $w $n"
         file=$(measure/source.sh "$w" "$n") || broken "no source: $w $n"
