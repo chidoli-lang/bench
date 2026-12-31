@@ -1,8 +1,7 @@
 # The measurement
 
 What METHOD.md needs beside the programs of the workloads. Nothing here has been used to measure a program yet.
-Still without a script: the amount of code of rule 6, the cost of reading the clock, the
-share of the drawing function in `sprites` (rule 3), and the Mac.
+Still without a script: the amount of code of rule 6, and the Mac.
 
 - `control.c` is the control: a fixed C program that runs before the programs of each round. It is
   no entry. Each of its frames goes eight times through 1 MiB, and every step needs the result of the
@@ -34,6 +33,8 @@ The limits of METHOD.md that decide whether something is steady, accepted or tol
 | `order.awk` | the random order of each round, from the seed, the same with every awk |
 | `attempt.sh` | one attempt, with `run.sh` for each run and `start.c`, which binds the program to its core and reads its memory |
 | `valid.sh` | whether a run is valid |
+| `clock.sh`, `clock.c` | the cost of reading the clock |
+| `drawing.sh`, `drawing.awk` | the share of the drawing function in `sprites` |
 | `figures.sh`, `evaluate.sh`, `evaluate.awk` | the figures of the runs and programs, which programs are told apart, and whether the attempt was steady |
 | `test_scripts.sh` | tests these with made data whose figures are known, and with the control in place of the programs; `list.sh` and `measure.sh` run only in a rehearsal |
 
@@ -46,6 +47,14 @@ What METHOD.md leaves open is done so:
   other load can be seen. There is no limit for it.
 - Before every run and after the last one of an attempt and of the test of the machine, the machine is
   checked, without the load.
+- The cost of reading the clock is the time of a frame with nothing in it, by the same object file. It is
+  reported and never subtracted.
+- The share of the drawing function comes from one more run of each program of `sprites`, after the steady
+  attempt and without the sampler. It is the median over the measured frames of the time of the call,
+  divided by that of its frame, with the lowest and highest. The program is linked with
+  `programs/common/run_draw.c`, which reads the clock twice more in each frame; the
+  drawing function is the same source with the same options under another name. If this run fails, the
+  measurement ends with an error, but the steady attempt stays valid.
 - A run without any clock rate counts as not recorded, since this machine reports it.
 - The program of Chidoli for `maps` stands in the tables of `maps_same_hash` too, with the same runs.
 - A program gets an empty environment and the name `program`, so that neither depends on it.

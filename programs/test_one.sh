@@ -79,6 +79,15 @@ for b in $biases $LARGEST; do
     : >"$T/$n.out"
 done
 
+if [ "$1" = sprites ]; then
+    # The run that measures the share of the drawing function does the same work, and its times can be right.
+    programs/limited.sh "$O/$n.draw" >"$T/$n.out" 2>"$T/$n.stop" || fail "status $? with the time of the drawing function"
+    [ "$(tail -1 "$T/$n.out")" = "$(cat "$T/want")" ] || fail "another checksum with the time of the drawing function"
+    got=$(awk -v quiet=1 -f measure/drawing.awk "$T/$n.out" "$T/$n.stop") || fail "$got"
+    : >"$T/$n.out"
+    : >"$T/$n.stop"
+fi
+
 case $n in
 *-practical) ;;
 *)

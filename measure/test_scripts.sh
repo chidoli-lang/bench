@@ -6,7 +6,8 @@
 #      An attempt with damaged data has no verdict.
 #   3. interference.awk: a difference of just 1% and a little more. machine.sh: a system made here that
 #      fits, and the same with one thing wrong at a time.
-#   4. On Linux run.sh, attempt.sh and interference.sh, also with programs that are wrong.
+#   4. drawing.awk: a known share, and calls that cannot be right.
+#   5. On Linux run.sh, clock.sh, drawing.sh, attempt.sh and interference.sh, also with programs that are wrong.
 # The data stay in out/measure/scripts.
 # fail ends this script, so A && B || fail is what it looks like, and the made scripts expand their own.
 # shellcheck disable=SC2015,SC2016
@@ -211,6 +212,21 @@ later $T/fits 21
 if got=$(machine $T/fits "2 1"); then fail "machine.sh takes a load"; fi
 case $got in *"BAD  no other load: "*) ;; *) fail "machine.sh: another reason: $got" ;; esac
 
+# Each frame takes 1000 and its call 100 + 0.5 for each frame, from 12.6% to 62.5%.
+awk 'BEGIN { for (i = 1; i <= 1050; i++) print 5000 * i, 1000; print 7 }' >$T/drawn.frames
+awk 'BEGIN { for (i = 1; i <= 1050; i++) print (i <= 50 ? 900 : 100 + int(i / 2)) }' >$T/drawn
+drawing() { # what must be printed, sed script for the calls
+    sed "$2" $T/drawn >$T/drawn.other
+    got=$(awk -f measure/drawing.awk $T/drawn.frames $T/drawn.other)
+    [ "$got" = "$1" ] || fail "drawing.awk: $got and must be $1"
+}
+drawing "37.50 12.50 62.50" ""
+drawing "37.50 12.50 100.00" "900s/.*/1000/"
+drawing "the call of frame 899 is longer than the frame" "900s/.*/1001/"
+drawing "the call of frame 899 takes no time" "900s/.*/0/"
+drawing "no time of a call in line 900" "900s/.*/-5/"
+drawing "not 1,050 calls" 900d
+
 [ "$(uname -s)" = Linux ] || { echo "the scripts of the measurement as expected, without the runs"; exit; }
 echo 4000000 >$T/clock && echo 50000 >$T/temperature
 # Two of the processors that this shell may use.
@@ -302,4 +318,21 @@ until [ -s $T/left_alone/broken_off.txt ] || [ $((i += 1)) -gt 600 ]; do sleep 0
 grep -q "the script that began this is gone" $T/left_alone/broken_off.txt || fail "an attempt goes on without its script"
 measure/interference.sh $T/interference 3 10 || fail "interference.sh fails"
 grep -Eq '^(accepted|refused) [0-9.]+ [0-9.]+$' $T/interference/result.txt || fail "interference.sh: no result"
+measure/clock.sh $T/clock_cost || fail "clock.sh fails"
+grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" = 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"
+awk '{ exit !($2 <= $1 && $1 <= $3 && $5 <= $4 && $4 <= $6 && $1 <= $4 && $3 > 0 && $1 < 100000) }' $T/clock_cost/result.txt || fail "clock.sh: these cannot be right: $(cat $T/clock_cost/result.txt)"
+# A program that gives a call of 1 nanosecond in each frame, and one that leaves a call out.
+calls() { printf '#!/bin/sh\n%s\ni=0; while [ $((i += 1)) -le %s ]; do echo 1; done >&2\n' "$PWD/$C" "$1"; }
+calls 1050 >$T/draws && calls 1049 >$T/draws_less && chmod +x $T/draws $T/draws_less || exit 1
+echo "sprites a-checked $T/draws $CONTROL" >$T/draws.txt
+echo "sprites b-checked $T/draws_less $CONTROL" >$T/draws_less.txt
+measure/drawing.sh $T/drawing $T/draws.txt || fail "drawing.sh fails"
+[ "$(cat $T/drawing/result.txt)" = "sprites a-checked 0.00 0.00 0.00" ] || fail "drawing.sh: $(cat $T/drawing/result.txt)"
+REHEARSAL=1 measure/drawing.sh $T/drawing_rehearsal $T/draws.txt || fail "drawing.sh fails in a rehearsal"
+[ "$(cat $T/drawing_rehearsal/result.txt $T/drawing_rehearsal/rehearsal.sampler $T/drawing_rehearsal/machine.txt)" = "sprites a-checked
+ready" ] && [ "$(find $T/drawing_rehearsal -type f | wc -l)" = 3 ] || fail "the rehearsal of drawing.sh keeps something: $(cat $T/drawing_rehearsal/*)"
+for kept in "" 1; do
+    if REHEARSAL=$kept measure/drawing.sh "$T/drawing_less$kept" $T/draws_less.txt 2>/dev/null; then fail "drawing.sh takes 1,049 calls"; fi
+done
+if MACHINE=false measure/drawing.sh $T/drawing_changed $T/draws.txt 2>/dev/null; then fail "drawing.sh does not find a change of the machine"; fi
 echo "the scripts of the measurement as expected"

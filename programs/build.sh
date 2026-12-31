@@ -6,6 +6,8 @@
 #   <name>          to be measured: prints the times and the checksum
 #   <name>.check    compares the state after every frame with the reference program
 #   <name>.bias     like the first, but bias is the number in BENCH_BIAS
+# sprites has one executable more from the same source:
+#   <name>.draw     like the first, but also gives the time of the drawing function (run_draw.c)
 # spawn has one executable more, from pool_test.* and with the same options:
 #   <name>.pool     does the steps of pool_steps.c with the pool of the program
 # and the maps have one from map_test.*:
@@ -116,7 +118,7 @@ part guarantee $C/guarantee.c && part pool_steps $C/pool_steps.c && part map_ste
 [ "$ALONE" ] || part check $C/run_check.c ${draw:+-DDRAWS} ${CAPACITY:+-DCAPACITY=$CAPACITY} -DREFERENCE_LIBRARY "-DREFERENCE=\"../../reference/$R.c\"" || exit 1
 
 if [ "$draw" ]; then
-    part third shared/sprites_draw.c || exit 1
+    part third shared/sprites_draw.c && part draw $C/run_draw.c && part real_draw shared/sprites_draw.c -Dsprites_draw=real_draw || exit 1
 fi
 if [ "$CAPACITY" ]; then
     part third shared/orders_messages.c && part book_steps $C/book_steps.c "-DCAPACITY=$CAPACITY" -DREFERENCE_LIBRARY || exit 1
@@ -146,6 +148,7 @@ each() { # name, command
         check) out=$O/$n.check a=$P/check.o b=$P/none.o # check.o has a bias of its own, and for sprites a drawing function
             [ -z "$draw" ] || c=$P/none.o ;;
         bias) out=$O/$n.bias a=$P/measure.o b=$P/test_bias.o ;;
+        draw) out=$O/$n.draw a=$P/draw.o b=$P/bias.o c=$P/real_draw.o ;;
         pool) out=$O/$n.pool a=$P/pool_steps.o b=$P/none.o ;;
         map) out=$O/$n.map a=$P/map_steps.o b=$P/none.o ;;
         guarantee) out=$O/$n a=$P/guarantee.o b=$P/none.o ;;
@@ -175,7 +178,7 @@ make() {
 case $W in spawn) SOURCES="main pool_test" ;; maps*) SOURCES="main map_test" ;; orders_*) SOURCES="main book_test" ;; *) SOURCES=main ;; esac
 [ -z "${ONLY:-}" ] || SOURCES=main
 for SOURCE in $SOURCES; do
-    case $SOURCE in main) [ "$ALONE" ] && KINDS=guarantee || KINDS=${ONLY:-measure check bias} ;; *) KINDS=${SOURCE%_test} ;; esac
+    case $SOURCE in main) [ "$ALONE" ] && KINDS=guarantee || KINDS=${ONLY:-measure check bias${draw:+ draw}} ;; *) KINDS=${SOURCE%_test} ;; esac
     zig_deps="--dep run" zig_modules=""
     case $W in maps*)
         [ "$SOURCE" = main ] && zig_deps="--dep task" || zig_deps="--dep test_map" zig_modules="--dep task -Mtest_map=programs/maps/test_map.zig"

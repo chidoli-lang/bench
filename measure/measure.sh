@@ -9,7 +9,9 @@
 #   2. DIRECTORY gets what is known before the first run: commit, machine, limits, seeds, programs.
 #   3. The machine rests for two minutes, and then its conditions hold.
 #   4. The test of the machine, with a pause of 10 ms and, if it is refused, once more with 20 ms.
-#   5. Attempts, at most as many as limits.txt says, until one is steady. Attempt n has the seed SEED + n.
+#   5. The cost of reading the clock (clock.sh).
+#   6. Attempts, at most as many as limits.txt says, until one is steady. Attempt n has the seed SEED + n.
+#   7. After a steady one, the share of the drawing function in `sprites` (drawing.sh).
 # An attempt that is broken off ends the measurement, since its reason must be looked at first.
 # Every directory of an attempt that was begun stays and is published.
 # With REHEARSAL=1 every program runs once, no time of it is kept, and what is wrong with the source or
@@ -40,17 +42,19 @@ for w in guarantees $(cut -d ' ' -f 1 measure/programs.txt | uniq); do
     measure/clean.sh "$D/home" programs/build.sh "$w" >"$D/builds/$w.txt" 2>&1 || stop "not built: $w"
     # The tests are for exactly these files.
     [ "$w" = guarantees ] || sed "s|^|out/programs/$w/|" "out/programs/$w/names.txt" | xargs sha256sum >>"$D/builds/sums.txt" || stop "not written down: $w"
+    [ "$w" != sprites ] || sed "s|.*|out/programs/$w/&.draw|" "out/programs/$w/names.txt" | xargs sha256sum >>"$D/builds/sums.txt" || stop "not written down: $w"
     [ "$REHEARSAL" = quick ] || measure/clean.sh "$D/home" programs/test.sh "$w" >"$D/builds/$w.tests.txt" 2>&1 || stop "the tests of $w fail"
     for f in versions commands; do
         [ ! -f "out/programs/$w/$f.txt" ] || cp "out/programs/$w/$f.txt" "$D/builds/$w.$f.txt" || stop "not copied: $w"
     done
 done
 measure/list.sh "$D/programs" "$D/builds/sums.txt" >"$D/list.txt" || stop "other programs than those to be measured"
+measure/list.sh "$D/drawing_programs" "$D/builds/sums.txt" draw >"$D/drawing.txt" || stop "other programs than those to be measured"
 TOOLS=$D/tools
 mkdir "$TOOLS" || exit 1
 measure/build.sh >"$D/builds/measure.txt" 2>&1 || stop "the control is not built"
-cp out/measure/control out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
-find "$TOOLS" "$D/programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
+cp out/measure/control out/measure/clock out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
+find "$TOOLS" "$D/programs" "$D/drawing_programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
 [ "$REHEARSAL" ] || measure/sizes.sh "$D/list.txt" "$D/stripped" >"$D/sizes.txt" || stop "no sizes"
 cp measure/limits.txt "$D/" || stop "the limits were not written"
 
@@ -88,9 +92,12 @@ for PAUSE in 10 20; do
     reference=""
 done
 [ -n "$reference" ] || must "the sampler changes the times, so nothing is measured"
+measure/clock.sh "$D/clock" || stop "the cost of the clock was not measured"
+same
 
 if [ "$REHEARSAL" ]; then
     ROUNDS=1 measure/attempt.sh "$D/attempt_1" "$D/list.txt" $((SEED + 1)) "$PAUSE" || stop "the rehearsal was broken off"
+    measure/drawing.sh "$D/drawing" "$D/drawing.txt" || stop "the rehearsal was broken off"
     same
     echo "rehearsal: all $(wc -l <"$D/list.txt" | tr -d ' ') programs as expected, no time kept"
     exit
@@ -101,7 +108,11 @@ while [ $n -le "$attempts" ]; do
     same
     verdict=$(measure/evaluate.sh "$D/attempt_$n" "$D/list.txt" $((SEED + n)) "$reference") || stop "attempt $n has no figures"
     echo "attempt $n: $verdict" | tee -a "$D/end.txt"
-    [ "$verdict" != steady ] || exit 0
+    if [ "$verdict" = steady ]; then
+        measure/drawing.sh "$D/drawing" "$D/drawing.txt" || stop "the share of the drawing function was not measured"
+        same
+        exit
+    fi
     n=$((n + 1))
 done
 stop "no attempt was steady"
