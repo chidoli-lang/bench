@@ -39,6 +39,7 @@ jobs:
       - run: $CC --version
       - run: reference/build.sh
       - run: reference/check.sh
+      - run: reference/after_change.sh
 
   # The same with a stop at undefined behavior and wrong use of memory. The large
   # book is left out in the lists, since it only makes them longer.

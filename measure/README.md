@@ -1,7 +1,7 @@
 # The measurement
 
 What METHOD.md needs beside the programs of the workloads. Nothing here has been used to measure a program yet.
-Still without a script: the builds of rule 5, the counts of rule 6, the cost of reading the clock, the
+Still without a script: the amount of code of rule 6, the cost of reading the clock, the
 share of the drawing function in `sprites` (rule 3), and the Mac.
 
 - `control.c` is the control: a fixed C program that runs before the programs of each round. It is
@@ -57,6 +57,33 @@ What METHOD.md leaves open is done so:
 
 `REHEARSAL=1` runs every program once and writes nothing that tells its time or memory, to see that a measurement would run
 through.
+
+## Builds and sizes
+
+`compile.sh` measures the time to compile on Linux, and its head lists the steps. `change.sh` makes
+the change for the second build, in the file that `source.sh` names; `built.sh` runs the executables
+afterwards and compares their checksums, with `workloads/after_change.txt` after a change, which
+`reference/after_change.sh` makes with the reference programs. `builds.awk` makes the figures.
+`test_builds.sh` tests these parts with made data.
+
+What rule 5 leaves open is done so:
+
+- The command is the one of `programs/build.sh`, word for word. The object files that all programs
+  share are there already. So the time holds the program and what it brings from its own library.
+- The empty program of a language is built with the same command, only with another source.
+- To empty all caches means a new `HOME`, no other variable but `PATH`, `TMPDIR` and those that name
+  the compilers (`clean.sh`), and no `zig-cache`. A compiler behind `ccache` or the like is refused if its
+  file has such a name.
+  The programs whose speed and size are measured are built with the same environment. The files of the system are mostly in memory, since the round before
+  the ten reads them.
+- **Not settled:** the table in METHOD.md says "in the main file". The change is made in the file where
+  the number stands. For some programs of `maps` and for
+  Chidoli's `orders` that is not the main file but one that it includes or imports.
+- The control is `reference/orders.c`, compiled with `-O3`.
+- The machine is checked before each program, as before a run. The clock rate is not watched, since
+  rule 5 names no limit for it.
+
+`sizes.sh` strips the executables of a measurement and names the dynamic libraries they need (rule 6).
 
 So that a sample can be set beside a frame, every program prints for each frame when it began
 as well as how long it took.
