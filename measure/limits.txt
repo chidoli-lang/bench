@@ -10,3 +10,4 @@ load_percent 2         # what all processors together do before a measurement
 control_build_percent 10 # the slowest build of the control, more than the fastest (rule 5)
 attempts 3
 rounds 10
+warm_up_seconds 120    # the control before the test of the machine and before the first round of an attempt; not counted

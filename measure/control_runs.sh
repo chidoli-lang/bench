@@ -4,20 +4,20 @@
 #   measure/control_runs.sh DIRECTORY SEED                       on the Mac
 # No program of a workload is built or run here. DIRECTORY must not exist. In this order:
 #   1. The tools are built, the machine rests for 120 seconds and is checked.
-#   2. The test of the machine: interference.sh, with a pause of 10 ms.
+#   2. The test of the machine: interference.sh, with a pause of 10 ms. It and each attempt begin with the warm-up of warm_up.sh.
 #   3. Two attempts of ten rounds with 59 copies of the control beside the control itself, all the same
 #      executable, with a rest of 120 seconds between them. So two "programs" that are told apart are an error.
 #   4. The control of the builds, three times eleven, with a pause of 5 seconds before each. The first of each eleven does
 #      not count, as in compile.sh.
 # DIRECTORY/report.txt has the farthest value of each kind, by control_runs.awk. It is there only if all went well. No limit stops this script; the
 # verdicts are in attempt_1 and attempt_2. A run that is not valid or a change of the machine stops it.
-# With QUICK, to test it, there are two copies, no rests and eleven builds, and the machine is not checked.
+# With QUICK, to test it, there are two copies, no rests, a warm-up of a second and eleven builds, and the machine is not checked.
 cd "$(dirname "$0")/.." || exit 1
 mac=""
 [ "$(uname -s)" != Darwin ] || mac=1
 [ $# = "$([ "$mac" ] && echo 2 || echo 4)" ] || { echo "use: measure/control_runs.sh DIRECTORY SEED, and on Linux CORE SAMPLER_CORE" >&2; exit 2; }
 D=$1 SEED=$2 CORE=${3:-any} SAMPLER_CORE=${4:-any}
-unset PROGRAMS ONLY ALONE SOURCE FAULT LIMIT ROUNDS MACHINE SYS PROC WAIT MADE REHEARSAL
+unset PROGRAMS ONLY ALONE SOURCE FAULT LIMIT ROUNDS WARM_UP MACHINE SYS PROC WAIT MADE REHEARSAL
 export CORE SAMPLER_CORE
 stop() { echo "$1" | tee -a "$D/end.txt" >&2; exit 1; }
 rest() { [ "$QUICK" ] || sleep "$1" || stop "a rest was cut short"; }
@@ -29,7 +29,7 @@ case $D in *[!A-Za-z0-9._/-]*) echo "another place for the directory, please: $D
 report() { "$@" >>"$D/report.part" || stop "the report was not written"; }
 [ -z "$mac" ] || caffeinate -i -m -s -w $$ </dev/null >/dev/null 2>&1 9>&- &
 [ "$QUICK" ] && copies=2 builds=11 || copies=59 builds=33
-[ -z "$QUICK" ] || export MACHINE=true
+[ -z "$QUICK" ] || export MACHINE=true WARM_UP=1
 
 { measure/build.sh && "${CC:-cc}" -std=c17 -O2 measure/timed.c -o "$D/timed"; } >"$D/build.txt" 2>&1 || stop "the tools are not built"
 TOOLS=$D/tools

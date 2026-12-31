@@ -31,6 +31,7 @@ The limits of METHOD.md that decide whether something is steady, accepted or tol
 | `list.sh` | copies the programs, so that no later build changes them |
 | `order.awk` | the random order of each round, from the seed, the same with every awk |
 | `attempt.sh` | one attempt, with `run.sh` for each run and `start.c`, which binds the program to its core and reads its memory, or `start_mac.c` |
+| `warm_up.sh` | the warm-up before the test of the machine and before each attempt |
 | `valid.sh` | whether a run is valid |
 | `clock.sh`, `clock.c`, `clock.awk` | the cost of reading the clock |
 | `drawing.sh`, `drawing.awk` | the share of the drawing function in `sprites` |
@@ -43,6 +44,8 @@ What METHOD.md leaves open is done so:
 
 - The sampler runs beside every run of an attempt, that of the control too, and beside those for the clock and
   the drawing function. What it says about these two is published and has no limit.
+- A warm-up ends with the first run of the control that ends after the time in `limits.txt`. Its runs are
+  checked like all others, so a run that is not valid ends the test of the machine or the attempt.
 - A program starts 0.3 seconds after the sampler; without a sampler the script waits as long. A
   sampler that is not ready then is begun again.
 - What the system counts for each processor is written down before and after each run, so that

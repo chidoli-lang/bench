@@ -78,19 +78,25 @@ Reading the clock is the same call in every language, and its cost is reported.
 ## One measurement
 
 1. 50 frames to warm up, then 1,000 measured frames, in one process.
-2. Ten rounds. Each round runs every program once, in a new random order, so
+2. Before the first round of each attempt comes a **warm-up**: the control (5.)
+   runs again and again for two minutes, with the second program beside it, so
+   that the processor is about as warm in the first round as in the later ones.
+   Otherwise the first programs of that round would meet a cold processor, and
+   those after them one whose cooling has not yet caught up. These runs are in no
+   figure and no limit holds for them, but they are published.
+3. Ten rounds. Each round runs every program once, in a new random order, so
    that heat and other slow changes hit all languages alike. The seed is kept.
-3. The figure of a program is the median of its ten medians, with the lowest and
+4. The figure of a program is the median of its ten medians, with the lowest and
    highest beside it. The 99th percentile of the ten runs, and the memory, are
    treated the same way. The median of an even number of values is the mean of
    the two in the middle. The 99th percentile of 1,000 frames is the 990th in
    rising order.
-4. Before the programs of a round, a fixed C program runs for about a second. It
+5. Before the programs of a round, a fixed C program runs for about a second. It
    is a control, not an entry. Its median in every round must lie within 3% of
    the reference, so that a slow decline over all rounds shows too. The
    reference is the median of its ten medians with the second program running,
    at the pause accepted in the test of the machine (next section).
-5. Two programs count as told apart only if their figures differ by more than 5%
+6. Two programs count as told apart only if their figures differ by more than 5%
    of the smaller one **and** the same one is faster in each of the ten rounds.
    Otherwise the page says that this method does not tell them apart. That does
    not say that they are equal.
@@ -171,9 +177,11 @@ lowest, median and highest.
 
 **Test of the machine.** Reading these values must not change the figures.
 Before each measurement the control runs ten times with and ten times without
-the second program, in random order. The pause between samples is 10 ms; if the
-medians differ by more than 1%, the test is repeated with 20 ms. If that fails
-too, nothing is measured until the cause is found. All tests are published.
+the second program, in random order, after a warm-up like that of an attempt,
+since the reference would else be that of a cold processor. The pause between
+samples is 10 ms; if the medians differ by more than 1%, the test is repeated
+with 20 ms. If that fails too, nothing is measured until the cause is found. All
+tests are published.
 
 A laptop is not a server: it has fewer cores and less cooling. The results speak
 about one thread on such a machine, and the page says so.
