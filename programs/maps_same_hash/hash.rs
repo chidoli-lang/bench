@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 use std::hash::{BuildHasherDefault, Hasher};
 
 pub type ChosenHash = BuildHasherDefault<Same>;

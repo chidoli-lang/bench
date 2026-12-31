@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from the number of an order to the order, with room for a fixed number of them.
 // The orders lie side by side; the last one moves to the place of a removed one. A table
 // with at least twice as many places as orders holds the number of each row plus 1, or 0.
@@ -8,9 +9,11 @@
 #include "../common/checks.h"
 #include <stdbool.h>
 
+// Counted as: task
 struct Order {
     int64_t number, price, amount;
 };
+// Counted as: pools and maps
 struct Table {
     uint32_t *places;
     struct Order *orders;

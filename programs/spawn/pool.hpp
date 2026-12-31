@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A pool with room for a fixed number of objects. An object keeps its place until it
 // is removed. The version of a place grows with each object put there and with each
 // one removed, so it is odd while an object is there, and the handle of a removed

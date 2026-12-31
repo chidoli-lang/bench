@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A pool with room for a fixed number of objects. An object keeps its place until it
 // is removed. The version of a place grows with each object put there and with each
 // one removed, so it is odd while an object is there, and the handle of a removed
@@ -7,10 +8,12 @@
 #include "../common/checks.h"
 #include <stdbool.h>
 
+// Counted as: task
 struct Entity {
     float x, y, vx, vy;
     int64_t hp;
 };
+// Counted as: pools and maps
 // Only pool_insert makes handles.
 struct Handle {
     uint32_t place, version;

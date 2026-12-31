@@ -1,3 +1,4 @@
+// Counted as: checks
 // The checks that C and C++ do not have, written by hand. With CHECKS (the class
 // "same checks") they stop the program; without it they are the plain operations.
 #ifndef CHECKS_H
@@ -66,6 +67,7 @@ static inline int64_t at_lanes(int64_t i, int64_t lanes, int64_t n) {
     return i;
 }
 #endif
+// Counted as: task
 // Zeroed room for `count` elements. It never gives less than that.
 static inline void *room(int64_t count, size_t size) {
     void *p = count > 0 ? calloc((size_t)count, size) : NULL; // calloc refuses a product that is too large

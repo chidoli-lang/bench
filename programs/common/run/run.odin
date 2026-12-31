@@ -25,6 +25,7 @@ make_columns :: proc($T: typeid, count: int) -> #soa[]T {
 	return columns
 }
 
+// Counted as: checks
 CHECKS :: #config(CHECKS, false)
 
 // With CHECKS (the class "same checks") an overflow stops the program.

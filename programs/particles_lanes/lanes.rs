@@ -3,6 +3,7 @@
 // no index can be outside.
 pub const LANES: usize = 8;
 
+// Counted as: task, on x86_64
 #[cfg(target_arch = "x86_64")]
 mod cpu {
     use std::arch::x86_64::*;
@@ -54,6 +55,7 @@ mod cpu {
     }
 }
 
+// Counted as: task, on aarch64
 // The registers have four lanes, so eight are two of them.
 #[cfg(target_arch = "aarch64")]
 mod cpu {
@@ -118,4 +120,5 @@ mod cpu {
     }
 }
 
+// Counted as: task
 pub use cpu::{Lanes, Mask};

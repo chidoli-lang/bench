@@ -83,12 +83,13 @@ jobs:
           }
           get "https://ziglang.org/download/$ZIG_VERSION/zig-$zig-$ZIG_VERSION.tar.xz" $zig_sum out/tools/zig
           get "https://github.com/odin-lang/Odin/releases/download/$ODIN_VERSION/odin-$odin-$ODIN_VERSION-christmas.tar.gz" $odin_sum out/tools/odin
-          rustup toolchain install $RUST --profile minimal
+          rustup toolchain install $RUST --profile minimal --component rustfmt
           (cd out/chidoli && go build -o ../tools/chidoli ./compiler/cmd/chidoli)
           {
             echo "ZIG=$PWD/out/tools/zig/zig"
             echo "ODIN=$PWD/out/tools/odin/odin"
             echo "RUSTC=$(rustup which --toolchain $RUST rustc)"
+            echo "RUSTFMT=$(rustup which --toolchain $RUST rustfmt)"
             echo "CHIDOLI=$PWD/out/tools/chidoli"
           } >>"$GITHUB_ENV"
       - run: shellcheck programs/*.sh measure/*.sh
@@ -110,6 +111,11 @@ jobs:
         if: startsWith(matrix.workloads, 'sprites')
       # The parts of the measurement. Nothing is measured.
       - run: measure/test.sh && measure/test_scripts.sh && measure/test_builds.sh
+        if: startsWith(matrix.workloads, 'spawn')
+      # The amount of code (rule 6). The four formatters are on Linux only.
+      - run: measure/test_code.sh && measure/code.sh x86_64 && measure/code.sh aarch64
+        env:
+          ALL_FORMATTERS: ${{ runner.os == 'Linux' && '1' || '' }}
         if: startsWith(matrix.workloads, 'spawn')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always() && !startsWith(matrix.workloads, 'faults')

@@ -23,7 +23,8 @@ and every push to `main`, and on a Mac once a day.
   only. A check that a language or its library has is used from there. The others
   are in one place per language: [`common/checks.h`](common/checks.h) for C and
   C++, `add` and `mul` in [`common/run/run.odin`](common/run/run.odin) for Odin. In the
-  practical class these are the plain operations.
+  practical class these are the plain operations. Comments `Counted as:` name the parts that are counted
+  apart from the task ([the amount of code](../measure/README.md#the-amount-of-code)).
 - **The way of the language.** In `particles_columns` the data by columns are a struct of arrays in C, of
   `std::vector` in C++ and of `Vec` in Rust, `std.MultiArrayList` in Zig, `#soa`
   in Odin and `soa` in Chidoli. The fields are the seven of the page. The form of

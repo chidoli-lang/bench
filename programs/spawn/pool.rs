@@ -3,6 +3,7 @@
 //! one removed, so it is odd while an object is there, and the handle of a removed
 //! object finds nothing, whoever has the place now.
 
+// Counted as: pools and maps
 #[derive(Clone, Copy, Default)]
 pub struct Handle {
     place: u32,

@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from i32 to i64 with room for a fixed number of keys, made after the one of
 // Chidoli. The keys and the values lie in rows side by side; the last row moves to the
 // place of a removed one. A table with at least twice as many places as rows holds the

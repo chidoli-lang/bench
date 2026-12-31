@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from i32 to i64 with room for a fixed number of keys, made after the one of
 // Chidoli, as in table.h. Odin's own map takes no hash function from outside. The keys
 // and the values lie in rows side by side; the last row moves to the place of a removed
