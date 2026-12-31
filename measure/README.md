@@ -35,6 +35,8 @@ The limits of METHOD.md that decide whether something is steady, accepted or tol
 | `clock.sh`, `clock.c`, `clock.awk` | the cost of reading the clock |
 | `drawing.sh`, `drawing.awk` | the share of the drawing function in `sprites` |
 | `figures.sh`, `evaluate.sh`, `evaluate.awk` | the figures of the runs and programs, which programs are told apart, and whether the attempt was steady |
+| `control_runs.sh`, `control_runs.awk` | what the limits are settled with: attempts in which every program is the control, so that all differences are those of the machine. No program of a workload runs |
+| `sensors.sh` | where the system reports the clock rate and the temperature |
 | `test_scripts.sh` | tests these with made data whose figures are known, and with the control in place of the programs, on Linux and on the Mac; `list.sh` and `measure.sh` run only in a rehearsal |
 
 What METHOD.md leaves open is done so:

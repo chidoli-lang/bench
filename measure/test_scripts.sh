@@ -186,6 +186,27 @@ case $got in "the list is not that of measure/programs.sh") ;; *) fail "another 
 if got=$(measure/evaluate.sh $T/right $T/right.list 8 801049.5 2>&1); then fail "another seed is taken"; fi
 if measure/evaluate.sh $T/right $T/right.list 9 0 >/dev/null 2>&1; then fail "a reference of 0 is taken"; fi
 
+# The report for the limits, from three programs in ten rounds: the reference is 1000, the control is 3% above it in
+# round 4 and one copy 5% below in round 9; the clock rate of the other is 4% low once and missing once.
+awk 'BEGIN {
+    for (r = 1; r <= 10; r++) {
+        print r, "control control", (r == 4 ? 1030 : 1000), "9 9", 50, "9", 100, "9 9 9", 60000 + r, "- -"
+        print r, "copies a-both", (r == 9 ? 950 : 1010), "9 9", 40 + r, "9", 100, "9 9 9 9 0 1"
+        print r, "copies b-both", 1020, "9 9", (r == 2 ? "0 - - -" : "60 9 " (r == 3 ? 96 : 100) " 9"), "9 9 9 0 0"
+    } }' >$T/copies.txt
+for r in 1 2 3 4 5 6 7 8 9 10; do echo "$r control control $((r == 6 ? 74 : 90)).5 $((4000 + r))"; echo "$r copies a-both $([ $r = 1 ] && echo '- -' || echo '96.0 4100')"; done >$T/copies.cores
+[ "$(awk -v reference=1000 -f measure/control_runs.awk $T/copies.txt $T/copies.cores)" = "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
+clock_percent: a run is at most 4.00% below the others of its program
+clock_samples: at least 41 in a run
+clock_runs: 1 of 30 runs without a clock rate
+apart_percent: 3 pairs, at most 2.00% apart; 1 of them have the same order in every round, at most 0.99% apart
+fast_percent: a run is at least 74.5% of its time on the fast cores, 1 of 20 runs not known
+fast_percent: runs under 50%: 0, 55%: 0, 60%: 0, 65%: 0, 70%: 0, 75%: 1, 80%: 1, 85%: 1, 90%: 1, 95%: 10
+mean clock rate of a run on the fast cores: 4001 to 4100 kHz
+temperature: at most 60.0 degrees
+heat: highest warning 0, highest pressure 1" ] || fail "another report: $(awk -v reference=1000 -f measure/control_runs.awk $T/copies.txt $T/copies.cores)"
+if awk -v reference=0 -f measure/control_runs.awk $T/copies.txt >/dev/null; then fail "control_runs.awk takes a reference of 0"; fi
+
 # The map of Chidoli is in both tables of maps.
 awk '$2 == "w" { next } { print }' $T/right/runs.txt >$T/maps.txt
 for r in 1 2 3 4 5 6 7 8 9 10; do
