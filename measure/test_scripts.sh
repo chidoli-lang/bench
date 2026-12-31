@@ -59,21 +59,22 @@ made() { # directory, awk code that changes base, rate, memory, samples, warning
             [ $p = control ] && checksum=$CONTROL || checksum=7
             awk -v p="$p" -v checksum="$checksum" -v r=$r -v f="$1/r$r/$p" "BEGIN {
                 base = p ~ /control/ ? 800000 : p ~ /b-/ ? 1060000 : p ~ /c-/ ? 1049000 : p ~ /d-/ ? 1200000 : 1000000
-                rate = 5000000; memory = 4096; samples = 50; warning = pressure = moment = behind = \"-\"; fast = 990
+                rate = 5000000; memory = 4096; samples = 50; warning = pressure = calm = moment = behind = \"-\"; fast = 990
                 $2
                 at = 9007200000000000
                 printf \"%.0f %.0f - - - -\\n\", at - 9, at - 5 >(f \".samples\")
                 for (i = 1; i <= 1050; i++) {
                     time = i <= 50 ? 9000000 : base + 100 * r + (i * 387) % 1000
                     printf \"%.0f %d\\n\", at, time >(f \".frames\")
-                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : warning) >(f \".samples\")
+                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : calm) >(f \".samples\")
                     else if (i <= 50) printf \"%.0f %.0f 1 1 9 9\\n\", at + 5, at + 9 >(f \".samples\")
                     at += time + 10
                 }
-                printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, behind, at + 15, at + 19 >(f \".samples\")
+                printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, (behind == \"-\" ? calm : behind), at + 15, at + 19 >(f \".samples\")
                 print checksum \"\" >(f \".frames\")
                 print 0, memory * r >(f \".end\")
-                print 1000, fast, 4000, fast * 4 >(f \".end.cores\")
+                if (fast == \"-\") print \"- - - -\" >(f \".end.cores\")
+                else printf \"10000000 %.0f 41000000 %.0f\\n\", fast * 10000, fast * 10 * (4000 + r) >(f \".end.cores\")
             }" || return 1
         done
     done
@@ -111,26 +112,46 @@ for p in "control control" "w a-checked" "w b-checked" "w c-checked" "w d-both" 
 done
 beside evaluated no_clock 'rate = "-"' "$none"
 all
-# The same on the Mac, which has no clock rate but may warn of heat; the pressure has no limit.
+# The same on the Mac, which has no clock rate but may warn of heat.
 system=Darwin
-quiet='rate = "-"; warning = 0; pressure = p ~ /c-/ && r == 4 ? 3 : 0'
-beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 500" steady
+quiet='rate = "-"; warning = 0; pressure = calm = 0'
+beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 800" steady
+beside evaluated mac_slow_cores "$quiet; if (p ~ /a-/ && r == 3 || p ~ /control/ && r == 7) fast = 799" "unsteady
+  control control: round 7 was on the fast cores for only 79.9%
+  w a-checked: round 3 was on the fast cores for only 79.9%"
+# 79.99% is not enough either.
+beside evaluated mac_almost "$quiet; if (p ~ /b-/ && r == 5) fast = 799.9" "unsteady
+  w b-checked: round 5 was on the fast cores for only 79.9%"
+beside evaluated mac_no_cores "$quiet; if (p ~ /e-/ && r == 10) fast = \"-\"" "unsteady
+  w e-practical: not known on which cores round 10 was"
+beside evaluated mac_pressure "$quiet; if (p ~ /c-/ && r == 4) pressure = 3" "unsteady
+  w c-checked: the thermal pressure was above nominal in round 4"
+beside evaluated mac_short_pressure "$quiet; if (p ~ /c-/ && r == 4) pressure = 255" "unsteady
+  w c-checked: the thermal pressure changed for a moment in round 4, to a level that is not known"
+beside evaluated mac_gap_pressure "$quiet; if (p ~ /b-/ && r == 2) pressure = \"-\"" "unsteady
+  w b-checked: the thermal pressure of round 2 was not recorded"
+beside evaluated mac_no_pressure "$quiet; if (p ~ /b-/ && r == 1) warning = pressure = calm = \"-\"" "unsteady
+  w b-checked: the thermal pressure of round 1 was not recorded"
 beside evaluated mac_warned "$quiet; if (p ~ /b-/ && r == 6) warning = 5" "unsteady
   w b-checked: the system warned of heat in round 6"
 # One sample is enough, and so is the first one after the frames if there was none in them.
 beside evaluated mac_moment "$quiet; if (p ~ /control/ && r == 2) moment = 255" "unsteady
   control control: the system warned of heat in round 2"
 beside evaluated mac_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 5 }" "unsteady
-  w d-both: the system warned of heat in round 8"
+  w d-both: the system warned of heat in round 8
+  w d-both: the thermal pressure was above nominal in round 8"
 beside evaluated mac_no_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 0 }" steady
 all
 system=Linux
-[ "$(sed -n 's/^w c-checked .*| //p' $T/mac/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
-line mac cores.txt "3 w a-checked 50.0 4000000"
-line mac cores.txt "10 control control 99.0 4000000"
+[ "$(sed -n 's/^w c-checked .*| //p' $T/mac_pressure/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
+[ "$(sed -n 's/^w c-checked .*| //p' $T/mac_short_pressure/programs.txt)" = unknown ] || fail "mac: a pressure that nobody knows: $(cat $T/mac_short_pressure/programs.txt)"
+line mac programs.txt "w a-checked | 1001049.5 1000599.5 1001499.5 | 1001539 1001089 1001989 | 22528 4096 40960 | 4005500 4001000 4010000 | 60005.5 60001 60010 | 0"
+grep "^w e-practical | " $T/mac_no_cores/programs.txt | grep -Fq " | 4005000 4001000 4009000 | " || fail "mac: the clock rate with one missing: $(cat $T/mac_no_cores/programs.txt)"
+line mac cores.txt "3 w a-checked 80.0 4003000"
+line mac cores.txt "10 control control 99.0 4010000"
 [ "$(wc -l <$T/mac/cores.txt)" -eq 60 ] || fail "mac: not the cores of every run"
 [ ! -e $T/right/cores.txt ] || fail "cores of Linux"
-for wrong in 's/ .*//' 's/^1000/900/' 's/^/x/' d 's/ 990 / x /' 's/ 990 / 0 /' 's/ 4000 / x /' 's/ 4000 / 3000 /' 's/3960/x/' 's/3960/0/' 's/^1000/-/' 's/$/ 1/'; do
+for wrong in 's/ .*//' 's/^10000000/9000000/' 's/^/x/' d 's/ 9900000 / x /' 's/ 9900000 / 0 /' 's/ 41000000 / x /' 's/ 41000000 / 30000000 /' 's/39619800/x/' 's/39619800/0/' 's/^10000000/-/' 's/$/ 1/'; do
     sed "$wrong" $T/mac/r2/w.d-both.end.cores >$T/cores && cp -R $T/mac "$T/mac_wrong$((n_wrong += 1))" && cp $T/cores "$T/mac_wrong$n_wrong/r2/w.d-both.end.cores" || exit 1
     if got=$(measure/evaluate.sh "$T/mac_wrong$n_wrong" $T/mac.list 9 801049.5 2>&1); then fail "taken: $wrong in the cores"; fi
     case $got in *"not known on which cores: round 2, w.d-both") ;; *) fail "another reason: $got" ;; esac
@@ -328,7 +349,7 @@ done
 
 echo 4000000 >$T/clock && echo 50000 >$T/temperature
 if [ "$(uname -s)" = Darwin ]; then
-    CORE=any SAMPLER_CORE=any own="echo : any" heat='[0-9-]* [0-4]'
+    CORE=any SAMPLER_CORE=any own="echo : any" heat='[0-9-]* ([0-4]|255)'
 else
     # Two of the processors that this shell may use.
     allowed=$(taskset -cp $$ | sed 's/.*: //' | tr , '\n' | awk -F - '{ for (i = $1; i <= $NF; i++) print i }')
@@ -350,7 +371,7 @@ for f in $T/attempt/r1/w.a-checked $T/attempt/r2/control; do
     # shellcheck disable=SC2086 # twelve words
     set -- $line
     [ $# = 12 ] && [ "$3" -gt 100000 ] && [ "$4" -ge 5 ] && [ "$5 $6 $7 $8 $9 ${10}" = "4000000 4000000 4000000 50000 50000 50000" ] || fail "figures.sh: other values of the sensors: $f"
-    echo "${11} ${12}" | grep -qx -- "$heat" || fail "figures.sh: other values of the heat: $f: ${11} ${12}"
+    echo "${11} ${12}" | grep -Eqx -- "$heat" || fail "figures.sh: other values of the heat: $f: ${11} ${12}"
     [ "$(grep -c "^cpu " "$f.stat")" = 2 ] || fail "run.sh: not two counts of the processors: $f"
     [ "$CORE" != any ] || { [ "$virtual" = 1 ] && [ "$(cat "$f.end.cores")" = "- - - -" ]; } || awk 'NF != 4 || $1 + 0 < $2 + 0 || $3 + 0 < $4 + 0 || $1 < 1000 || $3 < 1000 { bad = 1 } END { exit bad || NR != 1 }' "$f.end.cores" || fail "start: not on which cores: $(cat "$f.end.cores")"
 done

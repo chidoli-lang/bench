@@ -3,7 +3,7 @@
 #   measure/figures.sh DIRECTORY NAME CHECKSUM
 #   median, 99th percentile, memory, number of samples with a clock rate,
 #   lowest, median and highest clock rate, lowest, median and highest temperature,
-#   highest thermal warning, highest thermal pressure
+#   highest thermal warning, highest thermal pressure, "-" if it is missing at any moment
 # Times are nanoseconds. "-" is not recorded; the clock rates are that if there are fewer samples in
 # the measured frames than limits.txt asks for. A run that is not valid has no figures. In the test of
 # the machine a run without the sampler has no samples; then the last argument is "alone".
@@ -33,6 +33,9 @@ if [ "$4" != alone ]; then
     temperature=$(values 4 1) || fail "no samples"
     warning=$(values 5 1 covers) || fail "no samples"
     pressure=$(values 6 1 covers) || fail "no samples"
+    # One that is missing at any moment is not known for the run.
+    covered=$(awk -v covers=all -v column=6 -f measure/samples.awk "$D/$n.frames" "$D/$n.samples") || fail "no samples"
+    case $covered in *-*) pressure="0 - - -" ;; esac
 fi
 read -r _ memory <"$D/$n.end" || fail "no memory"
 echo "$times $memory $clock ${temperature#* } ${warning##* } ${pressure##* }"
