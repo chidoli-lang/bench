@@ -221,7 +221,7 @@ there() { command -v "$1" >/dev/null || { [ -z "$ALL_FORMATTERS" ] || fail "$1 i
 RUSTFMT=${RUSTFMT:-rustfmt} ZIG=${ZIG:-zig} CLANG_FORMAT=${CLANG_FORMAT:-clang-format} CHIDOLI=${CHIDOLI:-chidoli}
 if there "$RUSTFMT"; then "$RUSTFMT" --edition 2024 "$F"/programs/*/main.rs || fail "rustfmt fails"; fi
 if there "$ZIG"; then "$ZIG" fmt "$F/programs" >/dev/null || fail "zig fmt fails"; fi
-if there "$CLANG_FORMAT"; then find "$F/programs" "$F/shared" \( -name '*.[ch]' -o -name '*.[ch]pp' \) -exec "$CLANG_FORMAT" -i --style=LLVM {} + || fail "clang-format fails"; fi
+if there "$CLANG_FORMAT"; then find "$F/programs" "$F/shared" \( -name '*.[ch]' -o -name '*.[ch]pp' \) -exec "$CLANG_FORMAT" -i --style='{BasedOnStyle: LLVM, ReflowComments: false}' {} + || fail "clang-format fails"; fi
 if there "$CHIDOLI"; then for f in "$F"/programs/*/*.chi; do "$CHIDOLI" fmt "$f" || exit 1; done || fail "chidoli fmt fails"; fi
 formatted=$("$F/measure/code.sh" x86_64) || fail "code.sh fails with formatted sources"
 formatted="$formatted
