@@ -1,7 +1,7 @@
 // Tests how long sampler.c asks to sleep, with a sleep of its own that takes no time. It must be
 // 10 ms each time; after the fifth it is asked to end. So there are seven samples. On the Mac the thermal warning is
 // made here too: there is none, none, none but it changed, 5, then 0, 0, and 0 but it changed. The
-// thermal pressure is 0, 2, 0, 0, 0 but it changed, not readable, 0.
+// thermal pressure is 0, 2, not readable, 0 but it changed, 2, then 0, 0.
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #include <time.h>
@@ -30,14 +30,14 @@ static uint32_t test_register(const char *name, int *token) {
 static uint32_t test_check(int token, int *changed) {
     static int checks[2];
     // The first is before all samples.
-    *changed = (int[2][8]){{1, 0, 0, 1, 1, 1, 0, 1}, {1, 0, 1, 1, 0, 1, 0, 0}}[token][checks[token]++];
+    *changed = (int[2][8]){{1, 0, 0, 1, 1, 1, 0, 1}, {1, 0, 1, 1, 1, 1, 1, 0}}[token][checks[token]++];
     return 0;
 }
 static uint32_t test_state(int token, uint64_t *state) {
     static int states;
     int i = states++;
-    *state = i == 1 ? 2 : 0;
-    return token != 1 || i == 5;
+    *state = i == 1 || i == 4 ? 2 : 0;
+    return token != 1 || i == 2;
 }
 static IOReturn test_warning(uint32_t *level) {
     int i = warnings++;

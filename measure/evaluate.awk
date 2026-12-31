@@ -72,7 +72,7 @@ END {
             for (j = 1; j <= rounds; j++) {
                 v = value[k, 15, j]
                 if (v == "-") unsteady(k ": the thermal pressure of round " j " was not recorded")
-                else if (v == 255) unsteady(k ": the thermal pressure changed for a moment in round " j)
+                else if (v == 255) unsteady(k ": the thermal pressure changed for a moment in round " j ", to a level that is not known")
                 else if (v + 0 > 0) unsteady(k ": the thermal pressure was above nominal in round " j)
                 v = share[k, j]
                 if (v !~ /^[0-9]/) unsteady(k ": not known on which cores round " j " was")

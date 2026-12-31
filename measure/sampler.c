@@ -11,6 +11,7 @@
 // nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-". A sample
 // speaks for the time since the last one: a level above 0 that was there then and is gone now is given once more, and if
 // there was none then and is none now, but the system says that it changed, one came and went. That is 255, unknown.
+// A pressure that cannot be read is "-" whatever was before.
 // The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
 // ends, so there is always one reading before a run and one after it. It does the same when PROCESS
 // is gone, which is the script that uses it, so that it does not stay behind. It prints only at its
@@ -97,6 +98,7 @@ static int64_t heat(int what) {
         if (!notify_get_state(l->token, &state) && state <= INT32_MAX) level = (int64_t)state;
     }
     l->last = level;
+    if (what == PRESSURE && level == MISSING) return MISSING; // it always has a level, so nobody knows this one
     return level > 0 ? level : last > 0 ? last : changed ? UNKNOWN : level;
 }
 #else

@@ -73,7 +73,8 @@ made() { # directory, awk code that changes base, rate, memory, samples, warning
                 printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, (behind == \"-\" ? calm : behind), at + 15, at + 19 >(f \".samples\")
                 print checksum \"\" >(f \".frames\")
                 print 0, memory * r >(f \".end\")
-                print (fast == \"-\" ? \"- - - -\" : 10000 \" \" fast * 10 \" 40000 \" fast * 40) >(f \".end.cores\")
+                if (fast == \"-\") print \"- - - -\" >(f \".end.cores\")
+                else printf \"10000000 %.0f 41000000 %.0f\\n\", fast * 10000, fast * 10 * (4000 + r) >(f \".end.cores\")
             }" || return 1
         done
     done
@@ -126,7 +127,7 @@ beside evaluated mac_no_cores "$quiet; if (p ~ /e-/ && r == 10) fast = \"-\"" "u
 beside evaluated mac_pressure "$quiet; if (p ~ /c-/ && r == 4) pressure = 3" "unsteady
   w c-checked: the thermal pressure was above nominal in round 4"
 beside evaluated mac_short_pressure "$quiet; if (p ~ /c-/ && r == 4) pressure = 255" "unsteady
-  w c-checked: the thermal pressure changed for a moment in round 4"
+  w c-checked: the thermal pressure changed for a moment in round 4, to a level that is not known"
 beside evaluated mac_gap_pressure "$quiet; if (p ~ /b-/ && r == 2) pressure = \"-\"" "unsteady
   w b-checked: the thermal pressure of round 2 was not recorded"
 beside evaluated mac_no_pressure "$quiet; if (p ~ /b-/ && r == 1) warning = pressure = calm = \"-\"" "unsteady
@@ -144,12 +145,13 @@ all
 system=Linux
 [ "$(sed -n 's/^w c-checked .*| //p' $T/mac_pressure/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
 [ "$(sed -n 's/^w c-checked .*| //p' $T/mac_short_pressure/programs.txt)" = unknown ] || fail "mac: a pressure that nobody knows: $(cat $T/mac_short_pressure/programs.txt)"
-line mac programs.txt "w a-checked | 1001049.5 1000599.5 1001499.5 | 1001539 1001089 1001989 | 22528 4096 40960 | 4000000 4000000 4000000 | 60005.5 60001 60010 | 0"
-line mac cores.txt "3 w a-checked 80.0 4000000"
-line mac cores.txt "10 control control 99.0 4000000"
+line mac programs.txt "w a-checked | 1001049.5 1000599.5 1001499.5 | 1001539 1001089 1001989 | 22528 4096 40960 | 4005500 4001000 4010000 | 60005.5 60001 60010 | 0"
+grep "^w e-practical | " $T/mac_no_cores/programs.txt | grep -Fq " | 4005000 4001000 4009000 | " || fail "mac: the clock rate with one missing: $(cat $T/mac_no_cores/programs.txt)"
+line mac cores.txt "3 w a-checked 80.0 4003000"
+line mac cores.txt "10 control control 99.0 4010000"
 [ "$(wc -l <$T/mac/cores.txt)" -eq 60 ] || fail "mac: not the cores of every run"
 [ ! -e $T/right/cores.txt ] || fail "cores of Linux"
-for wrong in 's/ .*//' 's/^10000/9000/' 's/^/x/' d 's/ 9900 / x /' 's/ 9900 / 0 /' 's/ 40000 / x /' 's/ 40000 / 30000 /' 's/39600/x/' 's/39600/0/' 's/^10000/-/' 's/$/ 1/'; do
+for wrong in 's/ .*//' 's/^10000000/9000000/' 's/^/x/' d 's/ 9900000 / x /' 's/ 9900000 / 0 /' 's/ 41000000 / x /' 's/ 41000000 / 30000000 /' 's/39619800/x/' 's/39619800/0/' 's/^10000000/-/' 's/$/ 1/'; do
     sed "$wrong" $T/mac/r2/w.d-both.end.cores >$T/cores && cp -R $T/mac "$T/mac_wrong$((n_wrong += 1))" && cp $T/cores "$T/mac_wrong$n_wrong/r2/w.d-both.end.cores" || exit 1
     if got=$(measure/evaluate.sh "$T/mac_wrong$n_wrong" $T/mac.list 9 801049.5 2>&1); then fail "taken: $wrong in the cores"; fi
     case $got in *"not known on which cores: round 2, w.d-both") ;; *) fail "another reason: $got" ;; esac
