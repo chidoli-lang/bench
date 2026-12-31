@@ -44,11 +44,11 @@ cp -R programs shared reference workloads measure "$D/work/" || exit 1
 
 cd "$D/work" || exit 1
 for w in $(cut -d ' ' -f 1 measure/programs.txt | uniq); do
-    programs/build.sh "$w" >"$D/commands/$w.txt" 2>&1 || stop "not built: $w"
+    measure/clean.sh "$D/work/home" programs/build.sh "$w" >"$D/commands/$w.txt" 2>&1 || stop "not built: $w"
     cp "out/programs/$w/versions.txt" "$D/commands/$w.versions.txt" || exit 1
 done
 mkdir out/homes out/old || exit 1
-grep -E -e '-(practical|both)$' measure/programs.txt >"$D/list.txt"
+grep -E -e '-(practical|both)$' measure/programs.txt >"$D/list.txt" || stop "no list"
 while read -r w n; do
     # The first command is that of the program to be measured.
     c=$(sed 's/ CC_LOG=[^ ]*//; q' "out/programs/$w/log/$n.main.commands") || exit 1
@@ -69,12 +69,17 @@ measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "t
 # Runs a command with an environment that only has PATH, HOME and what is needed for temporary files.
 timed() { # workload, name, what, file of the command
     # shellcheck disable=SC2016 # the inner shell expands them
-    env -i PATH="$PATH" HOME="$home" TMPDIR=/tmp sh -c 'eval "exec \"\$0\" \"\$1\" $(cat "$2")"' "$D/timed" "$A/result" "$4" >"$A/messages.txt" 2>&1 || broken "not started: $1 $2, $3"
+    measure/clean.sh "$home" sh -c 'eval "exec \"\$0\" \"\$1\" $(cat "$2")"' "$D/timed" "$A/result" "$4" >"$A/messages.txt" 2>&1 || broken "not started: $1 $2, $3"
     read -r status time <"$A/result"
     # Only builds.txt keeps a time, and nothing in a rehearsal.
     : >"$A/result"
     [ "$status" = 0 ] || broken "not built: $1 $2, $3: $(tail -5 "$A/messages.txt")"
-    [ "$REHEARSAL" ] || echo "$round $1 $2 $3 $time" >>"$A/builds.txt"
+    [ "$REHEARSAL" ] || echo "$round $1 $2 $3 $time" >>"$A/builds.txt" || broken "not written: $1 $2, $3"
+}
+source=""
+restore() {
+    [ -z "$source" ] || cp out/unchanged "$source" || echo "not put back: $source" >&2
+    source=""
 }
 broken() { echo "round $round: $1" >"$A/broken_off.txt"; stop "attempt $attempt was broken off, round $round: $1"; }
 still() { [ "$REHEARSAL" ] || measure/machine.sh still >"$A/messages.txt" 2>&1 || broken "$(cat "$A/messages.txt")"; }
@@ -83,7 +88,7 @@ control="${CC:-cc} -std=c17 -O3 -DCAPACITY=64 -c reference/orders.c -o out/contr
 echo "$control" >"$D/commands/control"
 moved=0 attempt=1 A=""
 trap 'exit 1' HUP INT TERM
-trap '[ -z "$A" ] || [ -e "$A/ended" ] || [ -e "$A/broken_off.txt" ] || echo "stopped from outside, in round $round" >"$A/broken_off.txt"' EXIT
+trap '[ -z "$A" ] || [ -e "$A/ended" ] || [ -e "$A/broken_off.txt" ] || echo "stopped from outside, in round $round" >"$A/broken_off.txt"; restore' EXIT
 while [ $attempt -le "$attempts" ]; do
     A=$D/attempt_$attempt round=0
     mkdir "$A" || exit 1
@@ -104,18 +109,21 @@ while [ $attempt -le "$attempts" ]; do
         timed "$w" "$n" empty "$D/commands/$w.$n.empty"
         timed "$w" "$n" first "$D/commands/$w.$n"
         mv "out/programs/$w/$n" "$A/r$r/$w.$n.first" || broken "no executable: $w $n"
-        source=$(measure/source.sh "$w" "$n") || broken "no source: $w $n"
-        measure/change.sh "$w" "$source" "$r" >out/changed || broken "not changed: $w $n"
-        cp "$source" out/unchanged && cp out/changed "$source" || exit 1
+        file=$(measure/source.sh "$w" "$n") || broken "no source: $w $n"
+        measure/change.sh "$w" "$file" "$r" >out/changed || broken "not changed: $w $n"
+        cp "$file" out/unchanged || broken "not kept: $file"
+        source=$file # from here on restore puts it back
+        cp out/changed "$source" || broken "not changed: $w $n"
         timed "$w" "$n" changed "$D/commands/$w.$n"
-        cp out/unchanged "$source" || exit 1
+        restore
+        cmp out/unchanged "$file" || broken "not put back: $file"
         mv "out/programs/$w/$n" "$A/r$r/$w.$n.changed" || broken "no executable after the change: $w $n"
     done 4<"$A/order.txt"
     still
-    measure/built.sh "$A" || broken "an executable gives another checksum"
+    measure/built.sh "$A" "$D/list.txt" "$rounds" || broken "an executable gives another checksum"
     : >"$A/ended"
     [ -z "$REHEARSAL" ] || { echo "rehearsal: all $(wc -l <"$D/list.txt" | tr -d ' ') programs built three times as expected, no time kept"; exit 0; }
-    verdict=$(awk -v D="$A" -f measure/builds.awk measure/limits.txt "$A/builds.txt") || stop "attempt $attempt has no figures: $verdict"
+    verdict=$(awk -v D="$A" -f measure/builds.awk measure/limits.txt "$D/list.txt" "$A/builds.txt") || stop "attempt $attempt has no figures: $verdict"
     echo "attempt $attempt: $verdict" | tee -a "$D/end.txt"
     [ "$verdict" != steady ] || exit 0
     attempt=$((attempt + 1))

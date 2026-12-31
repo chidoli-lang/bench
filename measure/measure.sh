@@ -37,7 +37,7 @@ tag=$(git describe --exact-match --tags 2>/dev/null) || must "the commit has no 
 
 mkdir "$D/builds" || exit 1
 for w in guarantees $(cut -d ' ' -f 1 measure/programs.txt | uniq); do
-    programs/build.sh "$w" >"$D/builds/$w.txt" 2>&1 || stop "not built: $w"
+    measure/clean.sh "$D/home" programs/build.sh "$w" >"$D/builds/$w.txt" 2>&1 || stop "not built: $w"
     # The tests are for exactly these files.
     [ "$w" = guarantees ] || sed "s|^|out/programs/$w/|" "out/programs/$w/names.txt" | xargs sha256sum >>"$D/builds/sums.txt" || stop "not written down: $w"
     [ "$REHEARSAL" = quick ] || programs/test.sh "$w" >"$D/builds/$w.tests.txt" 2>&1 || stop "the tests of $w fail"

@@ -31,13 +31,14 @@ made() { # the slowest build of the control
     awk -v slowest="$1" 'BEGIN {
         for (r = 1; r <= 11; r++) {
             t = r == 1 ? 9000000000 : 3000000000 + (r * 7) % 11 * 1000
-            print r, "control control first", (r == 1 ? 1 : r == 6 ? slowest : 1000000000 + r)
-            print r, "w c_gcc-practical empty", t
-            print r, "w c_gcc-practical first", t + 1
-            print r, "w c_gcc-practical changed", t + 2
+            printf "%d control control first %.0f\n", r, (r == 1 ? 1 : r == 6 ? slowest : 1000000000 + r)
+            printf "%d w c_gcc-practical empty %.0f\n", r, t
+            printf "%d w c_gcc-practical first %.0f\n", r, t + 1
+            printf "%d w c_gcc-practical changed %.0f\n", r, t + 2
         } }' >$T/builds.txt
 }
-verdict() { awk -v D=$T -f measure/builds.awk measure/limits.txt "${1:-$T/builds.txt}"; }
+echo "w c_gcc-practical" >$T/programs
+verdict() { awk -v D=$T -f measure/builds.awk measure/limits.txt $T/programs "${1:-$T/builds.txt}"; }
 made 1100000002
 [ "$(verdict)" = steady ] || fail "a control within the limit: $(verdict)"
 # (r * 7) % 11 for r from 2 to 11 is 3 10 6 2 9 5 1 8 4 0.
@@ -45,7 +46,7 @@ grep -Fqx "w c_gcc-practical first | 3000004501.0 3000000001 3000010001" $T/figu
 made 1100000003
 [ "$(verdict)" = "unsteady: the control took from 1000000002 to 1100000003 ns" ] || fail "a control outside the limit: $(verdict)"
 made 1000000000
-for wrong in '/^7 .*first/d' '/^11 w/d' '/empty/d' '/control/d' 's/^3 w c_gcc-practical first/2 w c_gcc-practical first/' '5s/[0-9]*$/-1/' '5s/[0-9]*$/0/' '5s/$/ 1/' '/^11/d'; do
+for wrong in '/^7 .*first/d' '/^11 w/d' '/empty/d' '/control/d' 's/^3 w c_gcc-practical first/2 w c_gcc-practical first/' '5s/[0-9]*$/-1/' '5s/[0-9]*$/0/' '5s/$/ 1/' '/^11/d' '/ w /d' 's/$/00000/' '6s/ w / v /'; do
     sed "$wrong" $T/builds.txt >$T/wrong.txt
     if cmp -s $T/builds.txt $T/wrong.txt; then fail "nothing changed: $wrong"; fi
     if verdict $T/wrong.txt >/dev/null; then fail "builds.awk takes $wrong"; fi
@@ -54,27 +55,50 @@ done
 measure/sizes.sh /dev/null $T/nothing || fail "sizes.sh with an empty list"
 echo "w control out/measure/control 1" >$T/list
 size=$(measure/sizes.sh $T/list $T/stripped) || fail "sizes.sh ends with an error"
-case $size in "w control $(wc -c <$T/stripped/w.control | tr -d ' ') libc.so.6" | "w control $(wc -c <$T/stripped/w.control | tr -d ' ') libSystem.B.dylib") ;; *) [ "$(uname -s)" = Linux ] && case $size in *" ld-linux-x86-64.so.2 libc.so.6") ;; *) fail "sizes.sh: $size" ;; esac ;; esac
-[ "$(wc -c <$T/stripped/w.control)" -lt "$(wc -c <out/measure/control)" ] || fail "sizes.sh does not strip"
+bytes=$(($(wc -c <$T/stripped/w.control)))
+case $size in "w control $bytes ld-linux-x86-64.so.2 libc.so.6" | "w control $bytes libSystem.B.dylib") ;; *) fail "sizes.sh: $size" ;; esac
+echo "w missing $T/not_there 1" >>$T/list
+if measure/sizes.sh $T/list $T/stripped_2 >/dev/null 2>&1; then fail "sizes.sh takes a missing file"; fi
+[ $bytes -lt "$(wc -c <out/measure/control)" ] || fail "sizes.sh does not strip"
 
 if [ "$(uname -s)" != Linux ]; then
     echo "the scripts for builds as expected, without the executables"
     exit
 fi
-attempt() { # directory, checksum for the changed one of round 2
-    mkdir -p "$1/r1" "$1/r2" || return 1
-    normal=$(sed -n 's/^maps //p' workloads/checksums.txt)
-    for f in r1/maps.rust-practical.first r2/maps.rust-practical.first r2/maps_same_hash.c_gcc-practical.first; do printf '#!/bin/sh\necho 1 2\necho %s\n' "$normal" >"$1/$f" || return 1; done
-    printf '#!/bin/sh\necho %s\n' "$(sed -n 's/^maps 1 //p' workloads/after_change.txt)" >"$1/r1/maps.rust-practical.changed" &&
-        printf '#!/bin/sh\necho %s\n' "$2" >"$1/r2/maps.rust-practical.changed" && chmod +x "$1"/r*/*
+# Two rounds of two programs: maps with the checksums of maps, and of maps_same_hash.
+printf 'maps rust-practical\nmaps_same_hash c_gcc-practical\n' >$T/two
+sum() { sed -n "s/^maps $1//p" "workloads/$2.txt"; }
+says() { printf '#!/bin/sh\necho 1 2\necho %s\nexit %s\n' "$2" "${3:-0}" >"$1" && chmod +x "$1"; }
+attempt() { # directory
+    for r in 1 2; do
+        mkdir -p "$1/r$r" || return 1
+        for p in maps.rust-practical maps_same_hash.c_gcc-practical; do
+            says "$1/r$r/$p.first" "$(sum "" checksums)" && says "$1/r$r/$p.changed" "$(sum "$r " after_change)" || return 1
+        done
+    done
 }
-attempt $T/good "$(sed -n 's/^maps 2 //p' workloads/after_change.txt)" && measure/built.sh $T/good || fail "right executables are refused"
+attempt $T/good && measure/built.sh $T/good $T/two 2 || fail "right executables are refused"
 [ "$(wc -l <$T/good/to_run.txt)" = 3 ] || fail "not each executable once: $(cat $T/good/to_run.txt)"
-# The change did not arrive, or it is that of the round before.
-for step in checksums after_change; do
-    attempt $T/$step "$(sed -n 's/^maps //p; s/^maps 1 //p' workloads/$step.txt | head -1 | sed 's/.* //')" || exit 1
-    if measure/built.sh $T/$step 2>/dev/null; then fail "an executable without its change is taken"; fi
-done
-mkdir $T/none
-if measure/built.sh $T/none 2>/dev/null; then fail "an attempt without executables is taken"; fi
+refused() { # why, directory
+    if measure/built.sh "$2" "${3:-$T/two}" 2 2>/dev/null; then fail "built.sh takes $1"; fi
+}
+attempt $T/same && says $T/same/r2/maps.rust-practical.changed "$(sum "" checksums)" || exit 1
+refused "an executable without its change" $T/same
+attempt $T/before && says $T/before/r2/maps.rust-practical.changed "$(sum "1 " after_change)" || exit 1
+refused "the change of the round before" $T/before
+attempt $T/ends && says $T/ends/r2/maps.rust-practical.changed "$(sum "2 " after_change)" 42 || exit 1
+refused "an executable that ends with an error" $T/ends
+attempt $T/missing && mv $T/missing/r2/maps.rust-practical.changed $T/missing/elsewhere || exit 1
+refused "an attempt without one executable" $T/missing
+echo "v x-practical" >$T/other
+refused "a workload without a checksum" $T/good $T/other
+: >$T/empty
+refused "an empty list" $T/good $T/empty
+
+# clean.sh: nothing of the user, and no compiler with a cache.
+unset CC CLANG CLANGXX GCC GXX ODIN CHIDOLI
+got=$(CCC_OVERRIDE_OPTIONS=x RUSTC=cat ZIG=zig measure/clean.sh $T/home env | sort | tr '\n' ' ')
+[ "$got" = "HOME=$T/home PATH=$PATH RUSTC=cat TMPDIR=/tmp ZIG=zig " ] || fail "clean.sh: $got"
+cp "$(command -v true)" $T/ccache && ln -s "$PWD/$T/ccache" $T/a || exit 1
+if RUSTC=$T/a measure/clean.sh $T/home true 2>/dev/null; then fail "clean.sh takes ccache"; fi
 echo "the scripts for builds as expected"
