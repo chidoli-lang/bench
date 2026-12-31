@@ -187,25 +187,45 @@ if got=$(measure/evaluate.sh $T/right $T/right.list 8 801049.5 2>&1); then fail 
 if measure/evaluate.sh $T/right $T/right.list 9 0 >/dev/null 2>&1; then fail "a reference of 0 is taken"; fi
 
 # The report for the limits, from three programs in ten rounds: the reference is 1000, the control is 3% above it in
-# round 4 and one copy 5% below in round 9; the clock rate of the other is 4% low once and missing once.
+# round 4 and one copy 5% below in round 9; the clock rate of the other is 4% low once and missing twice.
 awk 'BEGIN {
     for (r = 1; r <= 10; r++) {
         print r, "control control", (r == 4 ? 1030 : 1000), "9 9", 50, "9", 100, "9 9 9", 60000 + r, "- -"
-        print r, "copies a-both", (r == 9 ? 950 : 1010), "9 9", 40 + r, "9", 100, "9 9 9 9 0 1"
-        print r, "copies b-both", 1020, "9 9", (r == 2 ? "0 - - -" : "60 9 " (r == 3 ? 96 : 100) " 9"), "9 9 9 0 0"
+        print r, "copies a-both", (r == 9 ? 950 : 1010), "9 9", 40 + r, "9", 100, "9 9 9 9 0", (r == 5 ? 255 : 1)
+        print r, "copies b-both", 1020, "9 9", (r == 2 || r == 7 ? r " - - -" : "60 9 " (r == 3 ? 96 : 100) " 9"), "9 9 9 0 0"
     } }' >$T/copies.txt
-for r in 1 2 3 4 5 6 7 8 9 10; do echo "$r control control $((r == 6 ? 74 : 90)).5 $((4000 + r))"; echo "$r copies a-both $([ $r = 1 ] && echo '- -' || echo '96.0 4100')"; done >$T/copies.cores
-[ "$(awk -v reference=1000 -f measure/control_runs.awk $T/copies.txt $T/copies.cores)" = "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
+for r in 1 2 3 4 5 6 7 8 9 10; do echo "$r control control $((r == 6 ? 74 : 90)).5 $((4000 + r))"; echo "$r copies a-both $([ $r = 1 ] && echo '- -' || echo '96.0 4100')"; echo "$r copies b-both 97.0 -"; done >$T/copies.cores
+report() { # what comes out, system, files
+    want=$1 system_of=$2
+    shift 2
+    got=$(awk -v on="$system_of" -v reference=1000 -f measure/control_runs.awk "$@") && [ "$got" = "$want" ] || fail "another report: $got"
+}
+report "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
 clock_percent: a run is at most 4.00% below the others of its program
-clock_samples: at least 41 in a run
-clock_runs: 1 of 30 runs without a clock rate
-apart_percent: 3 pairs, at most 2.00% apart; 1 of them have the same order in every round, at most 0.99% apart
-fast_percent: a run is at least 74.5% of its time on the fast cores, 1 of 20 runs not known
+clock_samples: at least 2 in a run
+clock_runs: at least 8 of 10 runs of a program have a clock rate
+apart_percent: 1 pairs, at most 0.99% apart; 1 of them have the same order in every round, at most 0.99% apart
+temperature: at most 60.0 degrees" Linux $T/copies.txt
+report "control_percent: the control of a round is at most 3.00% from the reference, any run -5.00%
+apart_percent: 1 pairs, at most 0.99% apart; 1 of them have the same order in every round, at most 0.99% apart
+fast_percent: a run is at least 74.5% of its time on the fast cores, 1 of 30 runs not known
 fast_percent: runs under 50%: 0, 55%: 0, 60%: 0, 65%: 0, 70%: 0, 75%: 1, 80%: 1, 85%: 1, 90%: 1, 95%: 10
 mean clock rate of a run on the fast cores: 4001 to 4100 kHz
-temperature: at most 60.0 degrees
-heat: highest warning 0, highest pressure 1" ] || fail "another report: $(awk -v reference=1000 -f measure/control_runs.awk $T/copies.txt $T/copies.cores)"
-if awk -v reference=0 -f measure/control_runs.awk $T/copies.txt >/dev/null; then fail "control_runs.awk takes a reference of 0"; fi
+heat: highest warning 0, highest pressure 1; the pressure of 10 runs is not known, and in 1 it changed for a moment
+temperature: at most 60.0 degrees" Darwin $T/copies.txt $T/copies.cores
+sed 's/ [^ ]* [^ ]*$/ - -/' $T/copies.cores >$T/copies.none
+sed 's/ [^ ]* [^ ]*$/ - -/' $T/copies.txt >$T/copies.cold
+awk -v on=Darwin -v reference=1000 -f measure/control_runs.awk $T/copies.cold $T/copies.none >$T/copies.report && grep -Fqx "mean clock rate of a run on the fast cores: - to - kHz" $T/copies.report &&
+    grep -Fqx "fast_percent: a run is at least - of its time on the fast cores, 30 of 30 runs not known" $T/copies.report && grep -Fq "heat: highest warning -, highest pressure -; the pressure of 30 runs" $T/copies.report || fail "another report: $(cat $T/copies.report)"
+if awk -v on=Linux -v reference=0 -f measure/control_runs.awk $T/copies.txt >/dev/null; then fail "control_runs.awk takes a reference of 0"; fi
+if sed 1d $T/copies.cores | awk -v on=Darwin -v reference=1000 -f measure/control_runs.awk $T/copies.txt - >/dev/null; then fail "control_runs.awk takes a run without its cores"; fi
+# The first of each eleven builds does not count.
+awk 'BEGIN { for (i = 1; i <= 22; i++) print (i % 11 == 1 ? 900 : i == 5 ? 110 : i == 20 ? 125 : 100) }' >$T/control_builds
+[ "$(awk -v part=2 -v builds=22 -f measure/control_runs.awk $T/control_builds)" = "control_build_percent: attempt 1, the slowest of ten builds 10.00% more than the fastest
+control_build_percent: attempt 2, the slowest of ten builds 25.00% more than the fastest" ] || fail "another report of the builds"
+for change in 3d 's/^110$/0/' 's/^110$/x/'; do
+    if sed "$change" $T/control_builds | awk -v part=2 -v builds=22 -f measure/control_runs.awk >/dev/null; then fail "control_runs.awk takes $change"; fi
+done
 
 # The map of Chidoli is in both tables of maps.
 awk '$2 == "w" { next } { print }' $T/right/runs.txt >$T/maps.txt
