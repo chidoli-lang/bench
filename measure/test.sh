@@ -189,7 +189,7 @@ heat() { # the sampler
     # shellcheck disable=SC2086 # two names
     begin "$1" $$ 10 - $T/value.1 $names || return 1
     end || return 1
-    awk -v names="$names" '$3 != "-" || $4 != "42" || NF != (names == "" ? 4 : 6) || names != "" && ($5 !~ /^(-|[0-9]+)$/ || $6 !~ /^[0-4]$/) { bad = 1 } END { exit bad || NR < 2 }' $T/samples || { echo "other values of the heat: $(head -1 $T/samples | cut -d ' ' -f 3-)"; return 1; }
+    awk -v names="$names" '$3 != "-" || $4 != "42" || NF != (names == "" ? 4 : 6) || names != "" && ($5 !~ /^(-|[0-9]+)$/ || $6 !~ /^([0-4]|255)$/) { bad = 1 } END { exit bad || NR < 2 }' $T/samples || { echo "other values of the heat: $(head -1 $T/samples | cut -d ' ' -f 3-)"; return 1; }
 }
 why=$(steps $T/sampler heat) || { echo "sampler: $why" >&2; exit 1; }
 

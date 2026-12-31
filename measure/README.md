@@ -73,7 +73,7 @@ The Mac gives less than Linux without administrator rights, so some things diffe
 
 - Nobody can bind a program to a core. The system chooses, and it can move a program to one of the slower cores. `start_mac.c` writes
   down how long each run was on the fast cores and how many cycles it took there, by what the system counts for the
-  program. `cores.txt` has the share in percent and the mean clock rate of each run. A share below the one in `limits.txt`, or one that is not known, makes
+  program. `cores.txt` has the share in percent, rounded down, and the mean clock rate of each run. A share below the one in `limits.txt`, or one that is not known, makes
   the attempt unsteady.
 - The clock rate and the temperature are not recorded during a run, so the two rules about the clock rate do not hold.
 - The sampler reads the thermal warning of the whole system, the one of `pmset -g therm`. One above 0 in the measured frames makes

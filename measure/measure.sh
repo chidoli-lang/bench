@@ -92,8 +92,8 @@ export CLOCK TEMPERATURE TOOLS
     if [ "$mac" ]; then
         echo "system $(sw_vers -productVersion) $(sw_vers -buildVersion)"
         echo "processor $(sysctl -n machdep.cpu.brand_string), model $(sysctl -n hw.model), cores $(sysctl -n hw.perflevel0.logicalcpu) fast and $(sysctl -n hw.perflevel1.logicalcpu) others, memory $(sysctl -n hw.memsize) bytes"
-        echo "the system chooses the cores; the share of each run on the fast ones, and the clock rate there, are estimated from what the system counts for the program"
-        echo "clock rate and temperature: not recorded without administrator rights"
+        echo "the system chooses the cores; the share of each run on the fast ones, and the mean clock rate there, are estimated from what the system counts for the program"
+        echo "clock rate and temperature during a run: not recorded without administrator rights"
         echo "slowed down by heat: the thermal warning of the whole system, as pmset -g therm has it; the thermal pressure, 0 nominal to 4, is recorded too"
     else
         sed -n 's/^model name[[:space:]]*: /processor /p' /proc/cpuinfo | head -1

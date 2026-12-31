@@ -7,7 +7,7 @@
 # With -v list=1 it prints instead the values of those that overlap a measured frame.
 # With -v covers=1 it prints the values of those that tell something about the measured frames when a sample
 # speaks for the time since the last one too: all from the first measured frame on, with the first one after the
-# last frame.
+# last frame. With covers=all it also prints "-" for each of them without a value.
 # Times are taken from the second in which the first frame began: a number of awk is exact only up to
 # 2^53, and the clock is beyond that in nanoseconds after 104 days.
 function since(t,    n) {
@@ -32,7 +32,7 @@ file == 1 { next }
     if (NF < column || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || ended < begun || FNR > 1 && begun < last) bad("a sample of another form in line " FNR)
     last = ended
     if (covers) {
-        if (ended >= from[51] && !behind && $column ~ /^-?[0-9]+$/) print $column
+        if (ended >= from[51] && !behind && ($column ~ /^-?[0-9]+$/ || covers == "all")) print $column
         if (begun > to[1050]) behind = 1
         next
     }

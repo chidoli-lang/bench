@@ -5,7 +5,7 @@
 # workloads/checksums.txt, and the order of the runs must be the one that SEED gives. REFERENCE is the
 # median of the control from the test of the machine, in nanoseconds. DIRECTORY gets
 #   cores.txt     on the Mac, one line for each run: round, workload, program, which share of its time it was on the
-#                 fast cores, in percent, and the mean clock rate there in kHz, by what start_mac.c wrote
+#                 fast cores, in percent and rounded down, and the mean clock rate there in kHz, by what start_mac.c wrote
 #   runs.txt      one line for each run: round, workload, program, and what figures.sh prints
 #   programs.txt  one line for each program: its figures, each with the lowest and highest
 #   pairs.txt     for two programs of one table, whether they are told apart
@@ -35,7 +35,8 @@ done <"$D/all_runs.txt" >"$D/runs.txt" || exit 1
         NR > 1 { bad = 1; exit }
         $0 == "- - - -" { print run, "- -"; next }
         !/^[0-9]+ [0-9]+ [0-9]+ [0-9]+$/ || $1 + 0 == 0 || $3 + 0 == 0 || $2 + 0 > $1 + 0 || $4 + 0 > $3 + 0 || ($2 + 0 == 0) != ($4 + 0 == 0) { bad = 1; exit }
-        { printf "%s %.1f %s\n", run, 100 * $2 / $1, ($2 > 0 ? sprintf("%.0f", 1e6 * $4 / $2) : "-") } END { exit bad || !NR }' "$D/r$r/$file.end.cores" || fail "not known on which cores: round $r, $file"
+        { printf "%s %.1f %s\n", run, int(1000 * $2 / $1) / 10, ($2 > 0 ? sprintf("%.0f", 1e6 * $4 / $2) : "-") } END { exit bad || !NR }' "$D/r$r/$file.end.cores" || fail "not known on which cores: round $r, $file"
 done <"$D/all_runs.txt" >"$D/cores.txt" || exit 1
-# shellcheck disable=SC2046 # one file or none
-awk -v on="$system" -v reference="$REFERENCE" -v D="$D" -f measure/evaluate.awk measure/limits.txt $([ "$system" != Darwin ] || echo "$D/cores.txt") "$D/runs.txt" && cat "$D/verdict.txt"
+set -- "$D/runs.txt"
+[ "$system" != Darwin ] || set -- "$D/cores.txt" "$@"
+awk -v on="$system" -v reference="$REFERENCE" -v D="$D" -f measure/evaluate.awk measure/limits.txt "$@" && cat "$D/verdict.txt"

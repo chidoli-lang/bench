@@ -1,7 +1,9 @@
 # See evaluate.sh. Fields of runs.txt: 1 round, 2 workload, 3 program, 4 median, 5 99th percentile,
 # 6 memory, 7 samples, 8 to 10 clock rate, 11 to 13 temperature, 14 highest thermal warning, 15 highest thermal
 # pressure. Only the Mac has the last two, and it has no clock rate, so no rule about that holds there.
-# On the Mac cores.txt comes before runs.txt: 1 round, 2 workload, 3 program, 4 share on the fast cores.
+# On the Mac cores.txt comes before runs.txt: 1 round, 2 workload, 3 program, 4 share on the fast cores, 5 mean
+# clock rate there, which programs.txt has in place of the clock rate. A pressure of 255 came and went between two
+# samples, and nobody knows how high it was.
 function bad(why) { print why; failed = 1; exit 1 }
 # The values of field i of program k, in rising order in s[1] to s[count], without those not recorded.
 function sorted(k, i,    j, m, v) {
@@ -39,7 +41,7 @@ function in_table(k, w, t,    x) {
 
 FNR == 1 { file++ }
 file == 1 { if ($1 !~ /^#/) limit[$1] = $2 + 0; next }
-file == 2 && on == "Darwin" { share[$2 " " $3, $1] = $4; next }
+file == 2 && on == "Darwin" { share[$2 " " $3, $1] = $4; value[$2 " " $3, "mean", $1] = $5; next }
 NF != 15 { bad("runs.txt: line " FNR) }
 {
     for (i = 4; i <= 15; i++) if ($i !~ /^[0-9]+([.][0-9]+)?$/ && !(i > 7 && $i ~ /^(-|-[0-9]+([.][0-9]+)?)$/)) bad("runs.txt: line " FNR)
@@ -59,10 +61,10 @@ END {
     for (p = 1; p <= programs; p++) if (runs[name[p]] != rounds) { print "runs.txt: a round of " name[p] " is missing"; exit 1 }
 
     out = D "/programs.txt"
-    print "# workload program | median lowest highest | 99th percentile lowest highest | memory lowest highest | clock rate lowest highest | temperature lowest highest | thermal pressure highest" >out
+    print "# workload program | median lowest highest | 99th percentile lowest highest | memory lowest highest | clock rate" (on == "Darwin" ? ", the mean of each run on the fast cores," : "") " lowest highest | temperature lowest highest | thermal pressure highest" >out
     for (p = 1; p <= programs; p++) {
         k = name[p]
-        print k " | " three(k, 4) " | " three(k, 5) " | " three(k, 6) " | " range(k, 8) " | " range(k, 11) " | " highest(k, 15) >out
+        print k " | " three(k, 4) " | " three(k, 5) " | " three(k, 6) " | " (on == "Darwin" ? three(k, "mean") : range(k, 8)) " | " range(k, 11) " | " (highest(k, 15) == 255 ? "unknown" : highest(k, 15)) >out
         sorted(k, 4)
         figure[k] = median()
         for (j = 1; j <= rounds; j++) if (value[k, 14, j] != "-" && value[k, 14, j] + 0 > 0) unsteady(k ": the system warned of heat in round " j)
@@ -70,6 +72,7 @@ END {
             for (j = 1; j <= rounds; j++) {
                 v = value[k, 15, j]
                 if (v == "-") unsteady(k ": the thermal pressure of round " j " was not recorded")
+                else if (v == 255) unsteady(k ": the thermal pressure changed for a moment in round " j)
                 else if (v + 0 > 0) unsteady(k ": the thermal pressure was above nominal in round " j)
                 v = share[k, j]
                 if (v !~ /^[0-9]/) unsteady(k ": not known on which cores round " j " was")
