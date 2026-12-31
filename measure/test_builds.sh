@@ -99,6 +99,6 @@ refused "an empty list" $T/good $T/empty
 unset CC CLANG CLANGXX GCC GXX ODIN CHIDOLI
 got=$(CCC_OVERRIDE_OPTIONS=x RUSTC=cat ZIG=zig measure/clean.sh $T/home env | sort | tr '\n' ' ')
 [ "$got" = "HOME=$T/home PATH=$PATH RUSTC=cat TMPDIR=/tmp ZIG=zig " ] || fail "clean.sh: $got"
-cp "$(command -v true)" $T/ccache && ln -s "$PWD/$T/ccache" $T/a || exit 1
+printf '#!/bin/sh\n' >$T/ccache && chmod +x $T/ccache && ln -s "$PWD/$T/ccache" $T/a || exit 1
 if RUSTC=$T/a measure/clean.sh $T/home true 2>/dev/null; then fail "clean.sh takes ccache"; fi
 echo "the scripts for builds as expected"
