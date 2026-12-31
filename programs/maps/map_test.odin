@@ -6,7 +6,7 @@ import "keys"
 
 // Does the steps of map_steps.c with the map of the measured program.
 main :: proc() {
-	m, err := make(keys.Map, keys.COUNT)
+	m, err := make(map[i32]i64, keys.COUNT)
 	if err != nil do panic("no memory")
 	defer delete(m)
 	for {

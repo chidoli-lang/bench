@@ -64,10 +64,12 @@ static inline struct Order *table_find(const struct Table *t, int64_t number) {
 
 // Adds an order whose number is not there, at the free place where table_place ended.
 static inline void table_add(struct Table *t, uint32_t place, struct Order o) {
+    // Counted as: checks
     if (t->len == t->room) {
         fprintf(stderr, "the map is full\n");
         abort();
     }
+    // Counted as: pools and maps
     t->orders[t->len] = o;
     t->places[place] = (uint32_t)++t->len;
 }

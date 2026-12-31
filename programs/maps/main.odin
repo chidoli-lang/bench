@@ -3,14 +3,17 @@ package main
 import "../common/run"
 import "keys"
 
-first_map :: proc(bias: i64) -> keys.Map {
-	m, err := make(keys.Map, keys.COUNT)
+// The map of the first table.
+Map :: map[i32]i64
+
+first_map :: proc(bias: i64) -> Map {
+	m, err := make(Map, keys.COUNT)
 	if err != nil do panic("no memory")
 	for i in i64(0) ..< keys.COUNT do m[keys.key_of(run.add(i, bias))] = keys.first_value(i, bias)
 	return m
 }
 
-step :: proc(m: ^keys.Map, l: keys.Lists, n: i64) -> (r: keys.Results) {
+step :: proc(m: ^Map, l: keys.Lists, n: i64) -> (r: keys.Results) {
 	offset := run.mul(n, keys.BATCH) % keys.COUNT
 	for key in l.lookup {
 		v, ok := m[key]

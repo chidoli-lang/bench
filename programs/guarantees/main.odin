@@ -2,7 +2,6 @@
 package main
 
 import "../common/run"
-import "../maps/keys"
 import "../maps_same_hash/table"
 import "../particles_lanes/lanes"
 import "core:os"
@@ -118,7 +117,7 @@ check :: proc(what: i32, v: i64) -> (sum: i64) {
 		list[v - 1] = v
 		return list[v - 1]
 	case 42:
-		m, err := make(keys.Map, v)
+		m, err := make(map[i32]i64, v)
 		if err != nil do panic("no memory")
 		guarantee_use(&m)
 		// Adding makes room when there is too little, so it is asked for before.

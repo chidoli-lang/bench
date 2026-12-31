@@ -47,7 +47,9 @@ impl<T: Copy> Pool<T> {
                 version: slot.version,
             };
         }
+        // Counted as: checks
         assert!(self.slots.len() < self.room, "the pool is full");
+        // Counted as: pools and maps
         let place = self.slots.len() as u32;
         self.slots.push(Slot {
             object,

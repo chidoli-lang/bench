@@ -64,10 +64,12 @@ static inline int64_t *table_find(const struct Table *t, int32_t key) {
 static inline void table_put(struct Table *t, int32_t key, int64_t value) {
     uint32_t place = table_place(t, key), row = t->places[place];
     if (row == 0) {
+        // Counted as: checks
         if (t->len == t->room) {
             fprintf(stderr, "the map is full\n");
             abort();
         }
+        // Counted as: pools and maps
         t->keys[t->len] = key;
         row = (uint32_t)++t->len;
         t->places[place] = row;

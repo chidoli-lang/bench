@@ -147,14 +147,20 @@ echo "f(a;" >"$T/made/open.c"
 if got=$(cd "$T/made" && awk -f "$AWK" open.c main.c); then fail "taken: a bracket that is open at the end of a file"; fi
 echo "let x = a>>b;" >"$T/made/shift.rs"
 if got=$(cd "$T/made" && awk -f "$AWK" shift.rs); then fail "taken: a shift without spaces"; fi
+echo "if (a<b && x>y) f();" >"$T/made/compare.cpp"
+if got=$(cd "$T/made" && awk -f "$AWK" compare.cpp); then fail "taken: two comparisons without spaces"; fi
+echo "fn f() -> bool { a<b }" >"$T/made/angle.rs"
+if got=$(cd "$T/made" && awk -f "$AWK" angle.rs); then fail "taken: a comparison without spaces at the end"; fi
+tokens array.rs "let x Vec u8 4 = vec!" <<'E'
+let x: Vec<[u8; 4]> = vec![];
+E
 
 all=$(measure/code.sh x86_64) || fail "code.sh fails"
 echo "$all" | cut -d ' ' -f 1,2 | LC_ALL=C sort >"$T/programs"
 sed 's/[_-][^ ]*$//' measure/programs.txt | LC_ALL=C sort -u | cmp - "$T/programs" || fail "other programs than in measure/programs.txt"
 wrong=$(echo "$all" | awk 'NF != 7 || $7 != $4 + $5 + $6 { print }')
 [ -z "$wrong" ] || fail "a wrong sum: $wrong"
-# The checks by hand: only C, C++ and Odin have some.
-[ "$(echo "$all" | awk '$4 { print $2 }' | LC_ALL=C sort -u | tr '\n' ' ')" = "c cpp odin " ] || fail "checks by hand in other languages: $all"
+all_arm=$(measure/code.sh aarch64) || fail "code.sh fails for the other processor"
 # The review of this script counted these with a program of its own. Who changes one of these
 # programs counts it by other means and writes the new number here.
 while read -r w l f number; do
@@ -162,6 +168,22 @@ while read -r w l f number; do
     [ "$got" = "$number" ] || fail "$w $l: $got and must be $number"
 done <<'E' || exit 1
 particles_columns c 7 567
+particles_lanes cpp 7 879
+particles_lanes rust 7 810
+maps_same_hash odin 7 1365
+spawn c 3 246
+orders_64 c 3 1200
+spawn c 4 225
+spawn cpp 4 150
+spawn rust 4 11
+spawn rust 5 291
+spawn zig 4 0
+spawn zig 5 391
+particles_columns odin 4 43
+maps_same_hash c 4 223
+maps_same_hash odin 4 120
+orders_64 c 4 223
+orders_64 c 5 442
 particles_columns cpp 7 437
 particles_columns rust 7 345
 particles_columns zig 7 354
@@ -178,6 +200,9 @@ orders_64 c 7 1520
 orders_64 cpp 7 1115
 orders_64 chidoli 7 797
 E
+# Only the SIMD code of Rust differs between the processors.
+[ "$(echo "$all_arm" | grep -v '^particles_lanes rust ')" = "$(echo "$all" | grep -v '^particles_lanes rust ')" ] || fail "the processor changes another program"
+case $all_arm in *"particles_lanes rust 246 0 0 888 888"*) ;; *) fail "particles_lanes rust for aarch64" ;; esac
 # The shared parts are the same for all languages of a workload.
 [ "$(echo "$all" | awk '{ print $1, $3 }' | sort -u | wc -l | tr -d ' ')" = 8 ] || fail "the shared parts differ: $all"
 
@@ -202,6 +227,6 @@ formatted=$("$F/measure/code.sh" x86_64) || fail "code.sh fails with formatted s
 formatted="$formatted
 $("$F/measure/code.sh" aarch64)" || fail "code.sh fails with formatted sources"
 all="$all
-$(measure/code.sh aarch64)" || fail "code.sh fails for the other processor"
+$all_arm"
 [ "$formatted" = "$all" ] || { echo "$all" >"$T/all"; echo "$formatted" >"$T/after"; diff "$T/all" "$T/after"; fail "a formatter changes the numbers"; }
 echo "the amount of code as expected"

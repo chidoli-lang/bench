@@ -102,13 +102,13 @@ What rule 6 leaves open is done so:
   write `at(i, n)`, all but `i` is the check. A call such as `add(a, b)` counts where it stands, like the
   `+` that it replaces, with one name. Where the page about
   [guarantees](../programs/guarantees.md) says that too much room is refused by hand, that comparison and
-  its message are a check too.
+  its message are a check too, and so is the one for a full pool or map.
 - Pools and maps are `spawn/pool.*`, `orders/table.h` and, in `maps_same_hash`, the tables and the hash
-  function. What an object of them holds is the task. To compare the version of a handle is
-  how a pool finds an object, so it belongs to the pool.
+  function. What an object of them holds is the task. To compare the place and the version of a handle is
+  how a pool finds an object, so both belong to the pool.
 - The code for SIMD instructions in `particles_lanes` is the task, for the processor that is measured. So is the clipping of a
   rectangle in `sprites`.
-- Of a file in `common/` or `shared/` that serves several workloads, a function counts only if the program calls it, directly or
+- Of `particles_lanes/lanes.h`, which C and C++ share, and of a file in `common/` or `shared/` that serves several workloads, a function counts only if the program calls it, directly or
   through another. The rest of such a file counts.
 - A colon alone counts as little as a comma. `.`, `->`, `=>`, `::` and `..` are operators.
 - Angle brackets around types are brackets. So are `#[`, `@(`, and the bars around the names of a block, as in

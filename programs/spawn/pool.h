@@ -44,10 +44,12 @@ static inline struct Handle pool_insert(struct Pool *p, struct Entity object) {
     if (place != NO_PLACE) {
         p->free = p->slots[at(place, p->room)].next_free;
     } else {
+        // Counted as: checks
         if (p->used == p->room) {
             fprintf(stderr, "the pool is full\n");
             abort();
         }
+        // Counted as: pools and maps
         place = p->used++;
     }
     struct Slot *s = &p->slots[at(place, p->room)];

@@ -46,7 +46,9 @@ public:
         if (place != none) {
             free = slots[place].next_free;
         } else {
+            // Counted as: checks
             if (used == slots.size()) throw std::length_error("the pool is full");
+            // Counted as: pools and maps
             place = used++;
         }
         Slot &s = slots[place];

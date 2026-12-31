@@ -49,12 +49,13 @@ function ends_part(line) {
 }
 
 FNR == 1 {
-    if (depth) { print "a bracket is not closed before " FILENAME; wrong = 1; exit 1 }
+    if (depth || angles) { print "a bracket is not closed before " FILENAME; wrong = 1; exit 1 }
     language = FILENAME
     sub(/.*[.]/, "", language)
     if (language !~ /^(c|h|cpp|hpp|rs|zig|odin|chi)$/) bad("no language for this file")
     all_shared = FILENAME ~ /[.]c$/ && FILENAME ~ /(^|\/)(shared|programs\/common)\//
-    common = !all_shared && FILENAME ~ /(^|\/)(shared|programs\/common)\//
+    # lanes.h has the SIMD types for C and C++.
+    common = !all_shared && FILENAME ~ /(^|\/)(shared|programs\/common)\/|\/lanes[.]h$/
     if (language ~ /^(h|hpp|cpp)$/) language = "c"
     now = all_shared ? "shared" : "task"
     skip = part = calls = depth = joining = angles = 0
@@ -122,7 +123,7 @@ FNR == 1 {
             n = 1
             if (!joining) last = ""
         }
-        else if (c == ";" && angles) bad("the brackets of a type are not closed, or this is not formatted")
+        else if (c == ";" && angles && open[depth] != "[" || angles && s ~ /^(&& |[|][|] )/) bad("the brackets of a type are not closed, or this is not formatted")
         else if (c == ";" || c == "\\" && s ~ /^\\$/) { n = 1; last = "" }
         else if (match(s, /^(::|:=)/)) { token(substr(s, 1, 2), "operator"); n = 2 }
         else if (c == ":") { n = 1; last = "" }
@@ -146,7 +147,7 @@ FNR == 1 {
 }
 END {
     if (wrong) exit 1
-    if (depth) { print "a bracket is not closed"; exit 1 }
+    if (depth || angles) { print "a bracket is not closed"; exit 1 }
     # A function is used if it is called, or its address is taken, in a part that counts.
     do {
         more = 0

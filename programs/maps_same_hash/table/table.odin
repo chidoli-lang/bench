@@ -65,7 +65,9 @@ put :: #force_inline proc(t: ^Table, key: i32, value: i64) {
 	place := place_of(t, key)
 	row := t.places[place]
 	if row == 0 {
+		// Counted as: checks
 		if t.len == len(t.keys) do panic("the map is full")
+		// Counted as: pools and maps
 		t.keys[t.len] = key
 		t.len += 1
 		row = u32(t.len)
