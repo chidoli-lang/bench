@@ -53,7 +53,7 @@ if [ $# = 5 ]; then
 fi
 
 # Rule 8 of METHOD.md: no times are kept, however this ends.
-trap ': >"$T/$n.out"' EXIT
+trap ': >"$T/$n.out"; : >"$T/$n.draws"' EXIT
 trap 'exit 1' HUP INT TERM
 start=$(date +%s)
 # The output of a program that then ended with an error says nothing.
@@ -78,6 +78,19 @@ for b in $biases $LARGEST; do
     fi
     : >"$T/$n.out"
 done
+
+if [ "$1" = sprites ]; then
+    # The run that measures the share of the drawing function does the same work, and its times can be right.
+    start=$(date +%s)
+    if programs/limited.sh "$O/$n.draw" >"$T/$n.out" 2>"$T/$n.draws"; then
+        output "$T/$n.out" $(($(date +%s) - start)) "$(cat "$T/want")" " with the time of the drawing function"
+    else
+        fail "status $? with the time of the drawing function"
+    fi
+    got=$(awk -v quiet=1 -f measure/drawing.awk "$T/$n.out" "$T/$n.draws") || fail "$got"
+    : >"$T/$n.out"
+    : >"$T/$n.draws"
+fi
 
 case $n in
 *-practical) ;;

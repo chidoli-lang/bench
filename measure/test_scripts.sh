@@ -6,7 +6,8 @@
 #      An attempt with damaged data has no verdict.
 #   3. interference.awk: a difference of just 1% and a little more. machine.sh: a system made here that
 #      fits, and the same with one thing wrong at a time.
-#   4. On Linux run.sh, attempt.sh and interference.sh, also with programs that are wrong.
+#   4. drawing.awk and clock.awk: known figures, and data that cannot be right.
+#   5. On Linux run.sh, clock.sh, drawing.sh, attempt.sh and interference.sh, also with programs that are wrong.
 # The data stay in out/measure/scripts.
 # fail ends this script, so A && B || fail is what it looks like, and the made scripts expand their own.
 # shellcheck disable=SC2015,SC2016
@@ -211,6 +212,43 @@ later $T/fits 21
 if got=$(machine $T/fits "2 1"); then fail "machine.sh takes a load"; fi
 case $got in *"BAD  no other load: "*) ;; *) fail "machine.sh: another reason: $got" ;; esac
 
+# The measured frames in a mixed order: half of them have shares from 10% to 34.9%, the others from 65% to
+# 89.9%, and they take from 1,000 to 7,000. The warm-up has 90%.
+awk -v frames=$T/drawn.frames -v calls=$T/drawn 'BEGIN {
+    for (i = 1; i <= 1050; i++) {
+        p = i * 7 % 1000
+        time = i <= 50 ? 1 : 1 + p % 7
+        print 10000 * i, 1000 * time >frames
+        print time * (i <= 50 ? 900 : p < 500 ? 100 + int(p / 2) : 400 + int(p / 2)) >calls
+    }
+    print 7 >frames
+}'
+gives() { # what must be printed, status, command
+    want=$1 status=$2
+    shift 2
+    got=$("$@")
+    set -- "$?" "$@"
+    [ "$got" = "$want" ] && [ "$1" = "$status" ] || fail "$4: status $1, $got and must be $want"
+}
+drawing() { # what must be printed, status, sed script for the calls
+    sed "$3" $T/drawn >$T/drawn.other
+    gives "$1" "$2" awk -f measure/drawing.awk $T/drawn.frames $T/drawn.other
+}
+frame=$(sed -n '950s/.* //p' $T/drawn.frames)
+drawing "49.95 10.00 89.90" 0 ""
+drawing "49.95 10.00 100.00" 0 "950s/.*/$frame/"
+drawing "the call of frame 949 is longer than the frame" 1 "950s/.*/$((frame + 1))/"
+drawing "the call of frame 949 takes no time" 1 "950s/.*/0/"
+drawing "no time of a call in line 950" 1 "950s/.*/-5/"
+drawing "not 1,050 calls" 1 900d
+gives "" 0 awk -v quiet=1 -f measure/drawing.awk $T/drawn.frames $T/drawn
+printf '%s\n' "20 31" "9 9.5" "100 1000" "21 30" "30 40" "22.5 28" "8 200" "101 101" "23 99" "19 29" >$T/runs
+gives "21.75 8 101 35.5 9.5 1000" 0 awk -f measure/clock.awk $T/runs
+for change in 5d "5s/ .*//" "5s/.*/30 x/" "5s/.*/30 29/"; do
+    sed "$change" $T/runs >$T/runs.other
+    if got=$(awk -f measure/clock.awk $T/runs.other); then fail "clock.awk takes $change: $got"; fi
+done
+
 [ "$(uname -s)" = Linux ] || { echo "the scripts of the measurement as expected, without the runs"; exit; }
 echo 4000000 >$T/clock && echo 50000 >$T/temperature
 # Two of the processors that this shell may use.
@@ -302,4 +340,39 @@ until [ -s $T/left_alone/broken_off.txt ] || [ $((i += 1)) -gt 600 ]; do sleep 0
 grep -q "the script that began this is gone" $T/left_alone/broken_off.txt || fail "an attempt goes on without its script"
 measure/interference.sh $T/interference 3 10 || fail "interference.sh fails"
 grep -Eq '^(accepted|refused) [0-9.]+ [0-9.]+$' $T/interference/result.txt || fail "interference.sh: no result"
+measure/clock.sh $T/clock_cost out/measure/clock 1 || fail "clock.sh fails"
+grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" = 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"
+# Programs whose output is known.
+made() { printf '#!/bin/sh\n/bin/cat %s\n/bin/cat %s >&2\n' "$PWD/$T/drawn.frames" "$PWD/$T/$1" >"$T/$1.sh" && chmod +x "$T/$1.sh"; }
+sed 900d $T/drawn >$T/drawn_less
+sed 950s/.*/0/ $T/drawn >$T/drawn_zero
+{ cat $T/drawn && printf 987654321; } >$T/drawn_open
+made drawn && made drawn_less && made drawn_zero && made drawn_open || exit 1
+printf '%s\n' "sprites a-checked $PWD/$T/drawn.sh 7" "sprites b-checked $PWD/$T/drawn.sh 7" "sprites c-checked $PWD/$T/drawn.sh 7" >$T/draws.txt
+measure/drawing.sh $T/drawing $T/draws.txt 7 0 || fail "drawing.sh fails"
+[ "$(sort $T/drawing/result.txt)" = "sprites a-checked 49.95 10.00 89.90
+sprites b-checked 49.95 10.00 89.90
+sprites c-checked 49.95 10.00 89.90" ] || fail "drawing.sh: $(cat $T/drawing/result.txt)"
+awk -v seed=7 -v rounds=1 -f measure/order.awk $T/draws.txt | cut -d ' ' -f 2,3 >$T/draws.order
+cut -d ' ' -f 1,2 $T/drawing/result.txt | cmp - $T/draws.order || fail "drawing.sh: another order"
+REHEARSAL=1 measure/drawing.sh $T/drawing_rehearsal $T/draws.txt 7 0 || fail "drawing.sh fails in a rehearsal"
+cmp $T/drawing_rehearsal/result.txt $T/draws.order || fail "drawing.sh: another result of a rehearsal"
+[ "$(cd $T/drawing_rehearsal && echo *)" = "machine.txt order.txt rehearsal.sampler result.txt" ] || fail "the rehearsal of drawing.sh keeps something: $(ls $T/drawing_rehearsal)"
+for bad in drawn_less drawn_zero drawn_open; do
+    echo "sprites b-checked $PWD/$T/$bad.sh 7" >$T/draws_bad.txt
+    for kept in "" 1; do
+        if REHEARSAL=$kept measure/drawing.sh "$T/drawing_$bad$kept" $T/draws_bad.txt 7 0 2>$T/said; then fail "drawing.sh takes $bad"; fi
+        [ -z "$kept" ] || ! grep -q 98765 $T/said || fail "drawing.sh tells a time in a rehearsal"
+    done
+done
+if MADE="" measure/drawing.sh $T/drawing_short $T/draws.txt 7 0 2>/dev/null; then fail "drawing.sh takes a list without all programs"; fi
+# All of them, and with the files of two exchanged. The first does not get beyond the first program.
+sum=$(sed -n 's/^sprites //p' workloads/checksums.txt)
+sed -n "s|^sprites \\(.*\\)|sprites \\1 $PWD/$T/none/sprites.\\1 $sum|p" measure/programs.txt >$T/draws_all.txt
+awk '{ line[NR] = $0; f[NR] = $3 } END { for (i = 1; i <= NR; i++) { $0 = line[i]; if (i < 3) $3 = f[3 - i]; print } }' $T/draws_all.txt >$T/draws_mixed.txt
+if MADE="" measure/drawing.sh $T/drawing_all $T/draws_all.txt 7 0 2>$T/said; then fail "drawing.sh runs programs that are not there"; fi
+! grep -q "the list" $T/said && [ -s $T/drawing_all/order.txt ] || fail "drawing.sh does not take the right list: $(cat $T/said)"
+if MADE="" measure/drawing.sh $T/drawing_mixed $T/draws_mixed.txt 7 0 2>$T/said; then fail "drawing.sh takes exchanged files"; fi
+grep -q "the list" $T/said || fail "drawing.sh: another reason than exchanged files: $(cat $T/said)"
+if MACHINE=false measure/drawing.sh $T/drawing_changed $T/draws.txt 7 0 2>/dev/null; then fail "drawing.sh does not find a change of the machine"; fi
 echo "the scripts of the measurement as expected"
