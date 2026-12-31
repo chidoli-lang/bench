@@ -69,7 +69,7 @@ The first five exist for Chidoli and C in the main repository. Rules for all:
 | --- | --- |
 | Speed | the time of each frame: median and 99th percentile |
 | Memory | largest resident memory of the process: `ru_maxrss` of `getrusage` at its end, turned into bytes (Linux gives units of 1,024 bytes, the Mac gives bytes) |
-| Compile time | without a cache of the program; and after a change of one constant in the main file |
+| Compile time | without a cache of the program; and after a change of one constant in the source of the program |
 | Size | the stripped executable, and what it links dynamically |
 | Amount of code | tokens after the usual formatter; for information |
 
