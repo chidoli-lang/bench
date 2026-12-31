@@ -5,7 +5,8 @@
 # DIRECTORY/order.txt before the first one begins; the raw data of round 1 are in DIRECTORY/r1, and
 # so on. Before every run and after the last one the machine must be as it was, which machine.txt
 # records with the time and the load that the system reports. If a run is not valid or the machine
-# changes, or the script that began the attempt is gone, the attempt ends there and DIRECTORY/broken_off.txt says why. It is an attempt all the same.
+# changes, or the script that began the attempt is gone, the attempt ends there and
+# DIRECTORY/broken_off.txt says why. It is an attempt all the same.
 # Nothing is ever removed.
 D=$1 LIST=$2 SEED=$3 PAUSE=$4
 CONTROL=$(sed -n 's/^CONTROL=//p' measure/test.sh)
