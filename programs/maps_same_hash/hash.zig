@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 const std = @import("std");
 
 // The hash function of the second table (workloads/maps.md): r in both halves.

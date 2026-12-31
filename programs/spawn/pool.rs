@@ -3,6 +3,7 @@
 //! one removed, so it is odd while an object is there, and the handle of a removed
 //! object finds nothing, whoever has the place now.
 
+// Counted as: pools and maps
 #[derive(Clone, Copy, Default)]
 pub struct Handle {
     place: u32,
@@ -46,7 +47,9 @@ impl<T: Copy> Pool<T> {
                 version: slot.version,
             };
         }
+        // Counted as: checks
         assert!(self.slots.len() < self.room, "the pool is full");
+        // Counted as: pools and maps
         let place = self.slots.len() as u32;
         self.slots.push(Slot {
             object,

@@ -7,9 +7,6 @@ COUNT :: 100_000
 BATCH :: COUNT / 10
 FRAMES :: 1050
 
-// The map of the first table.
-Map :: map[i32]i64
-
 Lists :: struct {
 	lookup, live: []i32,
 	turn:         []i64,

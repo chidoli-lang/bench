@@ -1,7 +1,7 @@
 # The measurement
 
 What METHOD.md needs beside the programs of the workloads. Nothing here has been used to measure a program yet.
-Still without a script: the amount of code of rule 6, and the Mac.
+Still without a script: the Mac.
 
 - `control.c` is the control: a fixed C program that runs before the programs of each round. It is
   no entry. Each of its frames goes eight times through 1 MiB, and every step needs the result of the
@@ -93,6 +93,45 @@ What rule 5 leaves open is done so:
   rule 5 names no limit for it.
 
 `sizes.sh` strips the executables of a measurement and names the dynamic libraries they need (rule 6).
+
+## The amount of code
+
+`code.sh` prints the four numbers of rule 6 and the sum of the last three for each workload and language.
+`code_files.sh` finds the files of a program and `code.awk` counts. `test_code.sh` has a case for each language,
+compares the files of C and C++ with those that the compiler reads, and sees that a formatter changes no
+number. With `-v show=1`, `code.awk` prints every token with its group, so anyone can check one.
+
+What rule 6 leaves open is done so:
+
+- The group is named in the source, by a comment `Counted as: checks`, `pools and maps` or `task`, which
+  holds until the next one. What no comment names is the task. `nothing` is for code of tests that is in no
+  measured program.
+- Shared by all are only the C files that are linked to every program of a workload. The declarations with which a language uses
+  them are the task.
+- Checks are the functions in `common/checks.h` and `common/run/run.odin`, in both forms, with and without the check. Where C and C++
+  write `at(i, n)`, all but `i` is the check. A call such as `add(a, b)` counts where it stands, like the
+  `+` that it replaces, with one name. Where the page about
+  [guarantees](../programs/guarantees.md) says that too much room is refused by hand, that comparison and
+  its message are a check too, and so is the one for a full pool or map.
+- Pools and maps are `spawn/pool.*`, `orders/table.h` and, in `maps_same_hash`, the tables and the hash
+  function. What an object of them holds is the task. To compare the place and the version of a handle is
+  how a pool finds an object, so both belong to the pool.
+- The code for SIMD instructions in `particles_lanes` is the task, for the processor that is measured. So is the clipping of a
+  rectangle in `sprites`.
+- Of `particles_lanes/lanes.h`, which C and C++ share, and of a file in `common/` or `shared/` that serves several workloads, a function counts only if the program calls it, directly or
+  through another. The rest of such a file counts.
+- A colon alone counts as little as a comma. `.`, `->`, `=>`, `::` and `..` are operators.
+- Angle brackets around types are brackets. So are `#[`, `@(`, and the bars around the names of a block, as in
+  `|x|`. This is told by the spaces that the formatters put around operators.
+- A name keeps its sign: `assert!`, `@as`, `#soa`, `$T` and `'a` are one name each.
+- **Not the words of rule 6, and so to be decided before the freeze:** texts that are only joined to one, because
+  a line would be too long, are one text, however a language joins them: side by side, with `+`, `++` or
+  `concat!`. This matters most for the room of `sprites`, which has twelve lines in five languages and one in Chidoli. Word for
+  word, C and C++ would have 11 tokens more there, Rust 12, and Zig and Odin 22.
+- `#include` with its file is a name and a text.
+- Numbers that the build gives to a program, such as the room of `orders`, do not count, also not the line that
+  `programs/build.sh` writes for Zig. Chidoli has no such option, so its files for them count.
+- One source stands for both classes and for every compiler of a language.
 
 So that a sample can be set beside a frame, every program prints for each frame when it began
 as well as how long it took.

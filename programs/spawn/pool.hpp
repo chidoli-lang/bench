@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A pool with room for a fixed number of objects. An object keeps its place until it
 // is removed. The version of a place grows with each object put there and with each
 // one removed, so it is odd while an object is there, and the handle of a removed
@@ -34,7 +35,9 @@ class Pool {
 
 public:
     explicit Pool(std::int64_t room) {
+        // Counted as: checks
         if (room < 1 || room >= none) throw std::length_error("no pool with this room");
+        // Counted as: pools and maps
         slots.resize(static_cast<std::size_t>(room));
     }
 
@@ -43,7 +46,9 @@ public:
         if (place != none) {
             free = slots[place].next_free;
         } else {
+            // Counted as: checks
             if (used == slots.size()) throw std::length_error("the pool is full");
+            // Counted as: pools and maps
             place = used++;
         }
         Slot &s = slots[place];

@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from the number of an order to the order, with room for a fixed number of them.
 // The orders lie side by side; the last one moves to the place of a removed one. A table
 // with at least twice as many places as orders holds the number of each row plus 1, or 0.
@@ -8,9 +9,11 @@
 #include "../common/checks.h"
 #include <stdbool.h>
 
+// Counted as: task
 struct Order {
     int64_t number, price, amount;
 };
+// Counted as: pools and maps
 struct Table {
     uint32_t *places;
     struct Order *orders;
@@ -20,10 +23,12 @@ struct Table {
 };
 
 static struct Table table_new(int64_t room) {
+    // Counted as: checks
     if (room < 1 || room > INT32_MAX / 2) {
         fprintf(stderr, "no map with this room\n");
         abort();
     }
+    // Counted as: pools and maps
     int bits = 32 - __builtin_clz((uint32_t)(2 * room - 1));
     struct Table t = {.room = room, .mask = (UINT32_C(1) << bits) - 1, .shift = 64 - bits};
     t.places = calloc((size_t)t.mask + 1, sizeof *t.places);
@@ -59,10 +64,12 @@ static inline struct Order *table_find(const struct Table *t, int64_t number) {
 
 // Adds an order whose number is not there, at the free place where table_place ended.
 static inline void table_add(struct Table *t, uint32_t place, struct Order o) {
+    // Counted as: checks
     if (t->len == t->room) {
         fprintf(stderr, "the map is full\n");
         abort();
     }
+    // Counted as: pools and maps
     t->orders[t->len] = o;
     t->places[place] = (uint32_t)++t->len;
 }

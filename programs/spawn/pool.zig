@@ -2,6 +2,8 @@
 //! is removed. The version of a place grows with each object put there and with each
 //! one removed, so it is odd while an object is there, and the handle of a removed
 //! object finds nothing, whoever has the place now.
+
+// Counted as: pools and maps
 const std = @import("std");
 
 pub const Handle = struct { place: u32, version: u32 };

@@ -6,6 +6,7 @@
 // writes the list as it came to the file that the variable SPRITES_RECORD names:
 // the count in 8 bytes, then 20 bytes for each rectangle in the order of the
 // list. The measured object file has no such code.
+// Counted as: nothing
 #ifdef SPRITES_RECORD
 #include <stdio.h>
 static void record(const struct Rect *rects, int64_t count) {
@@ -23,6 +24,7 @@ static void record(const struct Rect *rects, int64_t count) {
     }
 }
 #endif
+// Counted as: shared
 
 struct Screen {
     int32_t width, height;
@@ -44,9 +46,11 @@ struct Screen *sprites_open(int32_t width, int32_t height) {
 }
 
 uint64_t sprites_draw(struct Screen *screen, const struct Rect *rects, int64_t count) {
+    // Counted as: nothing
 #ifdef SPRITES_RECORD
     record(rects, count);
 #endif
+    // Counted as: shared
     uint64_t sum = 0;
     for (int64_t i = 0; i < count; i++) {
         struct Rect r = rects[i];
@@ -70,10 +74,12 @@ uint32_t sprites_hash(const struct Screen *screen) {
     return h;
 }
 
+// Counted as: nothing
 void sprites_copy(const struct Screen *screen, uint32_t *pixels) {
     memcpy(pixels, screen->pixels, (size_t)screen->width * (size_t)screen->height * sizeof *pixels);
 }
 
+// Counted as: shared
 void sprites_close(struct Screen *screen) {
     free(screen->pixels);
     free(screen);

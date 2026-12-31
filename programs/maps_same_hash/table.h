@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from i32 to i64 with room for a fixed number of keys, made after the one of
 // Chidoli. The keys and the values lie in rows side by side; the last row moves to the
 // place of a removed one. A table with at least twice as many places as rows holds the
@@ -18,10 +19,12 @@ struct Table {
 };
 
 static struct Table table_new(int64_t room) {
+    // Counted as: checks
     if (room < 1 || room > INT32_MAX / 2) {
         fprintf(stderr, "no map with this room\n");
         abort();
     }
+    // Counted as: pools and maps
     int shift = __builtin_clz((uint32_t)(2 * room - 1));
     struct Table t = {.room = room, .mask = UINT32_MAX >> shift, .shift = shift};
     t.places = calloc((size_t)t.mask + 1, sizeof *t.places);
@@ -61,10 +64,12 @@ static inline int64_t *table_find(const struct Table *t, int32_t key) {
 static inline void table_put(struct Table *t, int32_t key, int64_t value) {
     uint32_t place = table_place(t, key), row = t->places[place];
     if (row == 0) {
+        // Counted as: checks
         if (t->len == t->room) {
             fprintf(stderr, "the map is full\n");
             abort();
         }
+        // Counted as: pools and maps
         t->keys[t->len] = key;
         row = (uint32_t)++t->len;
         t->places[place] = row;

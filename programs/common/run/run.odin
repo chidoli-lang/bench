@@ -19,12 +19,15 @@ foreign objects {
 // Columns with room for `count` objects. The library gives none, without a word, for a number
 // below 0, so this looks first.
 make_columns :: proc($T: typeid, count: int) -> #soa[]T {
+	// Counted as: checks
 	if count < 0 do panic("no memory")
+	// Counted as: task
 	columns, err := make(#soa[]T, count)
 	if err != nil do panic("no memory")
 	return columns
 }
 
+// Counted as: checks
 CHECKS :: #config(CHECKS, false)
 
 // With CHECKS (the class "same checks") an overflow stops the program.

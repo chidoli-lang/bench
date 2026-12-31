@@ -1,3 +1,4 @@
+// Counted as: pools and maps
 // A map from i32 to i64 with room for a fixed number of keys, made after the one of
 // Chidoli, as in table.h. Odin's own map takes no hash function from outside. The keys
 // and the values lie in rows side by side; the last row moves to the place of a removed
@@ -18,7 +19,9 @@ Table :: struct {
 }
 
 make_table :: proc(room: int) -> Table {
+	// Counted as: checks
 	if room < 1 || room > int(max(i32) / 2) do panic("no map with this room")
+	// Counted as: pools and maps
 	shift := intrinsics.count_leading_zeros(u32(2 * room - 1))
 	t := Table {
 		mask  = max(u32) >> shift,
@@ -62,7 +65,9 @@ put :: #force_inline proc(t: ^Table, key: i32, value: i64) {
 	place := place_of(t, key)
 	row := t.places[place]
 	if row == 0 {
+		// Counted as: checks
 		if t.len == len(t.keys) do panic("the map is full")
+		// Counted as: pools and maps
 		t.keys[t.len] = key
 		t.len += 1
 		row = u32(t.len)
