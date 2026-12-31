@@ -29,6 +29,7 @@ case $D in '' | -* | *[!A-Za-z0-9._/-]*) echo "another name for the directory, p
 case $SEED in '' | 0* | *[!0-9]* | ??????????*) echo "the seed is a number from 1 to 999999999" >&2; exit 2 ;; esac
 attempts=$(sed -n 's/^attempts \([0-9]*\).*/\1/p' measure/limits.txt)
 [ -n "$attempts" ] || exit 1
+drawing_seed=$((SEED + attempts + 1))
 mkdir -p out/measure && exec 9>>out/measure/lock || exit 1
 flock -n 9 || { echo "another measurement runs here" >&2; exit 1; }
 changes=$(git status --porcelain 2>&1) || changes="this is no repository"
@@ -52,9 +53,15 @@ measure/list.sh "$D/programs" "$D/builds/sums.txt" >"$D/list.txt" || stop "other
 measure/list.sh "$D/drawing_programs" "$D/builds/sums.txt" draw >"$D/drawing.txt" || stop "other programs than those to be measured"
 TOOLS=$D/tools
 mkdir "$TOOLS" || exit 1
-measure/build.sh >"$D/builds/measure.txt" 2>&1 || stop "the control is not built"
-cp out/measure/control out/measure/clock out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
-find "$TOOLS" "$D/programs" "$D/drawing_programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
+# Each workload compiled the clock for itself, and it must be the same.
+[ "$(cut -d ' ' -f 1 measure/programs.txt | uniq | sed 's|.*|out/programs/&/parts/measure.o|' | xargs sha256sum | cut -d ' ' -f 1 | sort -u | wc -l)" = 1 ] || stop "the clock is not the same for all workloads"
+measure/build.sh out/programs/sprites/parts >"$D/builds/measure.txt" 2>&1 || stop "the control is not built"
+cp out/measure/control out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
+mkdir "$D/clock_tool" || exit 1
+cp out/measure/clock "$D/clock_tool/" || stop "the tools were not copied"
+find "$TOOLS" "$D/programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
+# No attempt uses these, so they are checked apart, and an attempt gets its verdict whatever happens to them.
+find "$D/clock_tool" "$D/drawing_programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/other_executables.txt" || stop "the programs were not written down"
 [ "$REHEARSAL" ] || measure/sizes.sh "$D/list.txt" "$D/stripped" >"$D/sizes.txt" || stop "no sizes"
 cp measure/limits.txt "$D/" || stop "the limits were not written"
 
@@ -75,12 +82,17 @@ export CLOCK TEMPERATURE TOOLS
     echo "clock rate: $CLOCK, kHz, an average of the kernel from counters, driver $(cat "${CLOCK%/*}/scaling_driver")"
     echo "temperature: $TEMPERATURE, k10temp $(cat "${TEMPERATURE%_input}_label"), thousandths of a degree Celsius, not exactly that of the chip"
     echo "slowed down by heat or a power limit: not reported by this system"
-    echo "seed $SEED; the test of the machine has $SEED and attempt n has $SEED + n"
+    echo "seed $SEED; the test of the machine has $SEED and attempt n has $SEED + n; the runs for the drawing function have $drawing_seed"
 } >"$D/conditions.txt" || stop "the conditions were not written"
 [ "$REHEARSAL" = quick ] || sleep 120
 measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "the machine is not as it must be"; }
 
-same() { sha256sum --quiet -c "$D/executables.txt" >&2 || stop "a program was changed"; }
+same() { sha256sum --quiet -c "$D/${1:-executables.txt}" >&2 || stop "a program was changed"; }
+drawing() {
+    same other_executables.txt
+    measure/drawing.sh "$D/drawing" "$D/drawing.txt" "$drawing_seed" || stop "the share of the drawing function was not measured"
+    same other_executables.txt
+}
 same
 # What is wrong with the machine was reported above, so a rehearsal goes on.
 [ -z "$REHEARSAL" ] || export MACHINE=true
@@ -92,13 +104,15 @@ for PAUSE in 10 20; do
     reference=""
 done
 [ -n "$reference" ] || must "the sampler changes the times, so nothing is measured"
-measure/clock.sh "$D/clock" || stop "the cost of the clock was not measured"
+same other_executables.txt
+measure/clock.sh "$D/clock" "$D/clock_tool/clock" || stop "the cost of the clock was not measured"
+same other_executables.txt
 same
 
 if [ "$REHEARSAL" ]; then
     ROUNDS=1 measure/attempt.sh "$D/attempt_1" "$D/list.txt" $((SEED + 1)) "$PAUSE" || stop "the rehearsal was broken off"
-    measure/drawing.sh "$D/drawing" "$D/drawing.txt" || stop "the rehearsal was broken off"
     same
+    drawing
     echo "rehearsal: all $(wc -l <"$D/list.txt" | tr -d ' ') programs as expected, no time kept"
     exit
 fi
@@ -109,8 +123,7 @@ while [ $n -le "$attempts" ]; do
     verdict=$(measure/evaluate.sh "$D/attempt_$n" "$D/list.txt" $((SEED + n)) "$reference") || stop "attempt $n has no figures"
     echo "attempt $n: $verdict" | tee -a "$D/end.txt"
     if [ "$verdict" = steady ]; then
-        measure/drawing.sh "$D/drawing" "$D/drawing.txt" || stop "the share of the drawing function was not measured"
-        same
+        drawing
         exit
     fi
     n=$((n + 1))
