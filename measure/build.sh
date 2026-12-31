@@ -8,10 +8,15 @@ O=out/measure
 clock="programs/common/run_measure.c shared/bias.c"
 [ $# = 0 ] || clock="$1/measure.o $1/bias.o"
 mkdir -p $O || exit 1
+[ "$(uname -s)" = Darwin ] && heat="-framework IOKit" || heat=""
 "${CC:-cc}" --version || exit 1
 set -x
 build() { "${CC:-cc}" -std=c17 -O2 -Wall -Wextra -Werror "$@"; }
-# shellcheck disable=SC2086 # two files
+# shellcheck disable=SC2086 # several words
 build measure/clock.c $clock -o $O/clock || exit 1
-build measure/control.c programs/common/run_measure.c shared/bias.c -o $O/control && build measure/sampler.c -o $O/sampler || exit 1
-[ "$(uname -s)" != Linux ] || build measure/start.c -o $O/start
+# shellcheck disable=SC2086 # several words
+build measure/control.c programs/common/run_measure.c shared/bias.c -o $O/control && build measure/sampler.c $heat -o $O/sampler || exit 1
+case $(uname -s) in
+Linux) build measure/start.c -o $O/start ;;
+Darwin) build measure/start_mac.c -o $O/start && build measure/counts_mac.c -o $O/counts ;;
+esac

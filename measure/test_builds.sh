@@ -61,10 +61,6 @@ echo "w missing $T/not_there 1" >>$T/list
 if measure/sizes.sh $T/list $T/stripped_2 >/dev/null 2>&1; then fail "sizes.sh takes a missing file"; fi
 [ $bytes -lt "$(wc -c <out/measure/control)" ] || fail "sizes.sh does not strip"
 
-if [ "$(uname -s)" != Linux ]; then
-    echo "the scripts for builds as expected, without the executables"
-    exit
-fi
 # Two rounds of two programs: maps with the checksums of maps, and of maps_same_hash.
 printf 'maps rust-practical\nmaps_same_hash c_gcc-practical\n' >$T/two
 sum() { sed -n "s/^maps $1//p" "workloads/$2.txt"; }
@@ -78,7 +74,7 @@ attempt() { # directory
     done
 }
 attempt $T/good && measure/built.sh $T/good $T/two 2 || fail "right executables are refused"
-[ "$(wc -l <$T/good/to_run.txt)" = 3 ] || fail "not each executable once: $(cat $T/good/to_run.txt)"
+[ "$(wc -l <$T/good/to_run.txt)" -eq 3 ] || fail "not each executable once: $(cat $T/good/to_run.txt)"
 refused() { # why, directory
     if measure/built.sh "$2" "${3:-$T/two}" 2 2>/dev/null; then fail "built.sh takes $1"; fi
 }

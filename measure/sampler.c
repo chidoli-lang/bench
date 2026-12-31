@@ -3,14 +3,18 @@
 //   sampler PROCESS PAUSE FILE...     PAUSE in milliseconds, 1 to 1000
 // About every PAUSE it reads each FILE, which must hold one whole number of at most 18 digits,
 // with or without a minus, and the end of its line, and nothing else. A line of its output is the
-// time by CLOCK_MONOTONIC in nanoseconds, the clock of the frames, before the files are read, the
+// time by FRAME_CLOCK in nanoseconds, the clock of the frames in run_measure.c, before the files are read, the
 // time after that, and the numbers. "-" stands for a file that could not be read or held something
-// else at that moment: not recorded, which never means that nothing happened.
+// else at that moment: not recorded, which never means that nothing happened. A FILE named "-" is
+// never recorded. On the Mac two names are no files: "warning" is the level of the thermal warning of
+// the whole system, as `pmset -g therm` gives it, and "pressure" the level of the thermal pressure, 0 for
+// nominal to 4 (libkern/OSThermalNotification.h). A warning that the system never gave is "-".
 // The first reading is done before it says "ready". At SIGTERM or SIGINT it reads once more and
 // ends, so there is always one reading before a run and one after it. It does the same when PROCESS
 // is gone, which is the script that uses it, so that it does not stay behind. It prints only at its
 // end, so that it writes nothing during a run.
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -20,6 +24,14 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <IOKit/pwr_mgt/IOPMLib.h>
+#include <libkern/OSThermalNotification.h>
+#include <notify.h>
+#define FRAME_CLOCK CLOCK_MONOTONIC_RAW
+#else
+#define FRAME_CLOCK CLOCK_MONOTONIC
+#endif
 
 enum { MOST_FILES = 8, MOST_SAMPLES = 1 << 18, MOST_DIGITS = 18 };
 static struct sample {
@@ -27,6 +39,7 @@ static struct sample {
 } samples[MOST_SAMPLES];
 static int64_t count;
 static int files, file[MOST_FILES];
+enum { NOTHING = -1, WARNING = -2, PRESSURE = -3 }; // in place of a file
 #define MISSING INT64_MIN // no number of at most MOST_DIGITS digits
 static volatile sig_atomic_t stopped;
 
@@ -38,7 +51,7 @@ static _Noreturn void fail(const char *what, const char *which) {
 static int64_t now(void) {
     struct timespec t;
     int64_t ns;
-    if (clock_gettime(CLOCK_MONOTONIC, &t)) fail("no clock", strerror(errno));
+    if (clock_gettime(FRAME_CLOCK, &t)) fail("no clock", strerror(errno));
     if (__builtin_mul_overflow((int64_t)t.tv_sec, INT64_C(1000000000), &ns) || __builtin_add_overflow(ns, (int64_t)t.tv_nsec, &ns)) {
         fail("clock", "too large");
     }
@@ -58,11 +71,25 @@ static int64_t number(int from) {
     if (i == minus || i != n - 1 || text[i] != '\n') return MISSING;
     return minus ? -v : v;
 }
+#ifdef __APPLE__
+static int pressure;
+static int64_t heat(int what) {
+    uint32_t level;
+    uint64_t state;
+    if (what == PRESSURE) return notify_get_state(pressure, &state) || state > INT32_MAX ? MISSING : (int64_t)state;
+    IOReturn result = IOPMGetThermalWarningLevel(&level);
+    if (result != kIOReturnSuccess && result != kIOReturnNotFound) fail("the thermal warning", "not readable");
+    return result == kIOReturnSuccess ? (int64_t)level : MISSING;
+}
+#else
+static int64_t heat(int what) { return (void)what, MISSING; }
+#endif
+static int64_t value(int from) { return from >= 0 ? number(from) : from == NOTHING ? MISSING : heat(from); }
 static void read_all(void) {
     if (count == MOST_SAMPLES) fail("too many samples", "stopped");
     struct sample *s = &samples[count];
     s->before = now();
-    for (int k = 0; k < files; k++) s->value[k] = number(file[k]);
+    for (int k = 0; k < files; k++) s->value[k] = value(file[k]);
     s->after = now();
     count++;
 }
@@ -76,6 +103,21 @@ int main(int argc, char **argv) {
         fail("use", "sampler PROCESS PAUSE FILE...");
     }
     for (int k = 0; k < files; k++) {
+        if (!strcmp(argv[k + 3], "-")) {
+            file[k] = NOTHING;
+            continue;
+        }
+#ifdef __APPLE__
+        if (!strcmp(argv[k + 3], "warning")) {
+            file[k] = WARNING;
+            continue;
+        }
+        if (!strcmp(argv[k + 3], "pressure")) {
+            if (notify_register_check(kOSThermalNotificationPressureLevelName, &pressure)) fail("the thermal pressure", "not readable");
+            file[k] = PRESSURE;
+            continue;
+        }
+#endif
         // One that is not there at the start is an error of the call, not a missing value.
         if ((file[k] = open(argv[k + 3], O_RDONLY)) < 0) fail(argv[k + 3], strerror(errno));
     }

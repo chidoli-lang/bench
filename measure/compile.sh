@@ -1,8 +1,8 @@
 #!/bin/sh
-# The measurement of the time to compile (METHOD.md, rule 5), on Linux:
+# The measurement of the time to compile (METHOD.md, rule 5):
 #   measure/compile.sh DIRECTORY SEED
 # DIRECTORY must not exist. RUSTC, ZIG, ODIN and CHIDOLI are the compilers, as for programs/build.sh;
-# CORE and SAMPLER_CORE only serve the check of the machine. In this order:
+# CORE and SAMPLER_CORE only serve the check of the machine, and the Mac needs none. In this order:
 #   1. DIRECTORY/work gets a copy of the source, and programs/build.sh builds everything there once. So
 #      there are the object files that all programs share, and the commands of the programs with
 #      practical settings, which are repeated word for word. Only the file in which Chidoli's C compiler
@@ -32,7 +32,7 @@ attempts=$(limit attempts) rounds=$(($(limit rounds) + 1))
 [ -n "$attempts" ] && [ "$rounds" -gt 1 ] || exit 1
 [ -z "$REHEARSAL" ] || attempts=1 rounds=1
 mkdir -p out/measure && exec 9>>out/measure/lock || exit 1
-flock -n 9 || { echo "another measurement runs here" >&2; exit 1; }
+measure/lock.sh || { echo "another measurement runs here" >&2; exit 1; }
 changes=$(git status --porcelain 2>&1) || changes="this is no repository"
 mkdir "$D" "$D/work" "$D/commands" || exit 1
 D=$(cd "$D" && pwd)
@@ -41,14 +41,21 @@ echo "measure/compile.sh $*" >"$D/command.txt"
 tag=$(git describe --exact-match --tags 2>/dev/null) || must "the commit has no tag"
 cp -R programs shared reference workloads measure "$D/work/" || exit 1
 "${CC:-cc}" -std=c17 -O2 -Wall -Wextra -Werror measure/timed.c -o "$D/timed" || stop "the timer is not built"
+measure/programs.sh >"$D/programs.txt" || exit 1
+if [ "$(uname -s)" = Darwin ]; then
+    # For machine.sh. The Mac must not go to sleep as long as this script runs.
+    TOOLS=$D && export TOOLS
+    "${CC:-cc}" -std=c17 -O2 -Wall -Wextra -Werror measure/counts_mac.c -o "$D/counts" || stop "the counts are not built"
+    caffeinate -i -m -s -w $$ </dev/null >/dev/null 2>&1 9>&- &
+fi
 
 cd "$D/work" || exit 1
-for w in $(cut -d ' ' -f 1 measure/programs.txt | uniq); do
+for w in $(cut -d ' ' -f 1 "$D/programs.txt" | uniq); do
     measure/clean.sh "$D/work/home" programs/build.sh "$w" >"$D/commands/$w.txt" 2>&1 || stop "not built: $w"
     cp "out/programs/$w/versions.txt" "$D/commands/$w.versions.txt" || exit 1
 done
 mkdir out/homes out/old || exit 1
-grep -E -e '-(practical|both)$' measure/programs.txt >"$D/list.txt" || stop "no list"
+grep -E -e '-(practical|both)$' "$D/programs.txt" >"$D/list.txt" || stop "no list"
 while read -r w n; do
     # The first command is that of the program to be measured.
     c=$(sed 's/ CC_LOG=[^ ]*//; q' "out/programs/$w/log/$n.main.commands") || exit 1
@@ -60,8 +67,14 @@ done <"$D/list.txt"
     echo "commit $(git -C "$OLDPWD" rev-parse HEAD 2>/dev/null) ${tag:-without a tag}"
     echo "date $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "kernel $(uname -srvm)"
-    sed -n 's/^model name[[:space:]]*: /processor /p' /proc/cpuinfo | head -1
-    echo "processors $(nproc), memory $(sed -n 's/^MemTotal: *//p' /proc/meminfo), files on $(df --output=fstype "$D" | tail -1)"
+    if [ "$(uname -s)" = Darwin ]; then
+        echo "system $(sw_vers -productVersion) $(sw_vers -buildVersion)"
+        echo "processor $(sysctl -n machdep.cpu.brand_string), model $(sysctl -n hw.model)"
+        echo "processors $(sysctl -n hw.logicalcpu), memory $(sysctl -n hw.memsize) bytes, files on $(df -Y "$D" | awk 'END { print $2 }')"
+    else
+        sed -n 's/^model name[[:space:]]*: /processor /p' /proc/cpuinfo | head -1
+        echo "processors $(nproc), memory $(sed -n 's/^MemTotal: *//p' /proc/meminfo), files on $(df --output=fstype "$D" | tail -1)"
+    fi
     echo "attempt n has the seed $SEED + n"
 } >"$D/conditions.txt" || stop "the conditions were not written"
 measure/machine.sh >"$D/machine.txt" 2>&1 || { cat "$D/machine.txt" >&2; must "the machine is not as it must be"; }

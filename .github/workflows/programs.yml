@@ -36,9 +36,11 @@ jobs:
         # In parallel, since the tests of the maps and of the large book take longest.
         # The large book has four jobs, each with some of the languages, after the colon.
         # `faults` tests the tests with errors put in on purpose, a fifth of them in each job.
-        workloads: [particles_columns particles_lanes, spawn guarantees, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/5", "faults: 2/5", "faults: 3/5", "faults: 4/5", "faults: 5/5", maps, maps_same_hash]
-        # `faults` runs on Linux only.
+        workloads: [particles_columns particles_lanes, spawn guarantees, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/5", "faults: 2/5", "faults: 3/5", "faults: 4/5", "faults: 5/5", maps, maps_same_hash, "rehearsal: speed", "rehearsal: builds"]
+        # `faults` runs on Linux only, and `rehearsal` on the Mac only: there it is the one place with all compilers.
         exclude:
+          - { os: ubuntu-latest, workloads: "rehearsal: speed" }
+          - { os: ubuntu-latest, workloads: "rehearsal: builds" }
           - { os: macos-latest, workloads: "faults: 1/5" }
           - { os: macos-latest, workloads: "faults: 2/5" }
           - { os: macos-latest, workloads: "faults: 3/5" }
@@ -99,12 +101,17 @@ jobs:
           for w in ${WORKLOADS%%:*}; do programs/build.sh $w && programs/test.sh $w || exit 1; done
         env:
           WORKLOADS: ${{ matrix.workloads }}
-        if: ${{ !startsWith(matrix.workloads, 'faults') }}
+        if: ${{ !startsWith(matrix.workloads, 'faults') && !startsWith(matrix.workloads, 'rehearsal') }}
       - run: |
           PART="${WORKLOADS#*: }" programs/faults.sh
         env:
           WORKLOADS: ${{ matrix.workloads }}
         if: startsWith(matrix.workloads, 'faults')
+      # Whether a measurement would run through. It keeps no times.
+      - run: REHEARSAL=quick measure/measure.sh out/rehearsal 1
+        if: ${{ matrix.workloads == 'rehearsal: speed' }}
+      - run: REHEARSAL=1 measure/compile.sh out/rehearsal 1
+        if: ${{ matrix.workloads == 'rehearsal: builds' }}
       # Which instructions the compilers use (rule 7), in one of the jobs.
       - run: |
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
@@ -118,4 +125,4 @@ jobs:
           ALL_FORMATTERS: ${{ runner.os == 'Linux' && '1' || '' }}
         if: startsWith(matrix.workloads, 'spawn')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
-        if: always() && !startsWith(matrix.workloads, 'faults')
+        if: always() && !startsWith(matrix.workloads, 'faults') && !startsWith(matrix.workloads, 'rehearsal')

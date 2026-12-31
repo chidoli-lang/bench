@@ -16,9 +16,10 @@ still() {
 }
 [ -s "$LIST" ] || fail "no list"
 # The tests of this script have programs of their own.
-[ "$MADE" ] || sed -n "s/^sprites .*/& $(sed -n 's/^sprites //p' workloads/checksums.txt)/p" measure/programs.txt >"$D/must_run.txt" || exit 1
+measure/programs.sh >"$D/programs.txt" || exit 1
+[ "$MADE" ] || sed -n "s/^sprites .*/& $(sed -n 's/^sprites //p' workloads/checksums.txt)/p" "$D/programs.txt" >"$D/must_run.txt" || exit 1
 # Each has the file with its own name, since all have the same checksum.
-[ "$MADE" ] || awk 'NR == 1 { d = $3; sub(/[^\/]*$/, "", d) } { print $1, $2, ($3 == d $1 "." $2 ? $4 : "another file") }' "$LIST" | cmp -s - "$D/must_run.txt" || fail "the list has not the programs of sprites in measure/programs.txt"
+[ "$MADE" ] || awk 'NR == 1 { d = $3; sub(/[^\/]*$/, "", d) } { print $1, $2, ($3 == d $1 "." $2 ? $4 : "another file") }' "$LIST" | cmp -s - "$D/must_run.txt" || fail "the list has not the programs of sprites that measure/programs.sh names"
 order=$(awk -v seed="$SEED" -v rounds=1 -f measure/order.awk "$LIST") || fail "$order"
 echo "$order" >"$D/order.txt" || exit 1
 while read -r _ w n file checksum <&4; do

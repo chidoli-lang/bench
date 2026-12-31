@@ -171,8 +171,8 @@ particles_columns c 7 567
 particles_lanes cpp 7 879
 particles_lanes rust 7 810
 maps_same_hash odin 7 1365
-spawn c 3 246
-orders_64 c 3 1200
+spawn c 3 258
+orders_64 c 3 1212
 spawn c 4 225
 spawn cpp 4 150
 spawn rust 4 11
@@ -193,7 +193,7 @@ spawn cpp 7 1111
 spawn chidoli 7 603
 maps chidoli 7 711
 particles_lanes chidoli 7 559
-sprites c 3 509
+sprites c 3 521
 sprites cpp 7 1017
 sprites chidoli 7 728
 orders_64 c 7 1520
@@ -202,7 +202,7 @@ orders_64 chidoli 7 797
 E
 # Only the SIMD code of Rust differs between the processors.
 [ "$(echo "$all_arm" | grep -v '^particles_lanes rust ')" = "$(echo "$all" | grep -v '^particles_lanes rust ')" ] || fail "the processor changes another program"
-case $all_arm in *"particles_lanes rust 246 0 0 888 888"*) ;; *) fail "particles_lanes rust for aarch64" ;; esac
+case $all_arm in *"particles_lanes rust 258 0 0 888 888"*) ;; *) fail "particles_lanes rust for aarch64" ;; esac
 # The shared parts are the same for all languages of a workload.
 [ "$(echo "$all" | awk '{ print $1, $3 }' | sort -u | wc -l | tr -d ' ')" = 8 ] || fail "the shared parts differ: $all"
 
