@@ -121,6 +121,11 @@ Before a measurement on Linux, checked by the script and written to the result:
 - each measured program bound to one fast core (builds are not), since the cores
   can differ.
 
+The Mac lets nobody bind a program to a core, and may move it to a slower one.
+So the script writes down for each run which share of its time it was on the
+fast cores, as the system counts it for the whole program, the frames before the
+measured ones included.
+
 **During every run**, a second program on another core writes down, with the
 time from the clock that the frames use:
 
@@ -137,7 +142,7 @@ unit, and whether a value is measured or estimated.
 | Machine | Clock rate | Temperature | Slowed down |
 | --- | --- | --- | --- |
 | Linux laptop | `cpuinfo_avg_freq`, an average that the kernel takes from counters of the processor | `k10temp`, `Tctl`: the value that the cooling is steered by, not exactly the temperature of the chip | not reported |
-| Mac | not reported without administrator rights | not reported without them | only a warning of the whole system (`pmset -g therm`) |
+| Mac | not reported during a run without administrator rights; for each run the mean on the fast cores, from the cycles and the time that the system counts for the program | not reported without them | only for the whole system: a warning (`pmset -g therm`) and the thermal pressure, from 0, nominal, to 4 |
 
 What a system does not report is "not recorded" in the result, never "did not
 happen". That heat or a power limit slowed the processor is only said where the
@@ -147,18 +152,22 @@ its cause unknown.
 **Limits.** An attempt is unsteady if, in the measured frames of any run,
 
 - a reported count or duration of slowing down grows, or the warning of the Mac
-  appears;
+  appears, or its thermal pressure is above nominal or not recorded;
 - the median clock rate is more than 5% below the median of all recorded run
   medians of the same program in this attempt. Each program is compared with
   itself, since some instructions lower the clock rate by their nature; that is
   part of the result.
 
+On the Mac an attempt is also unsteady if any run was on the fast cores for less
+than 80% of its time, or if that share is not known. This holds for the control
+too.
+
 Where the clock rate is available, a run needs at least five samples of it in
 its measured frames. With fewer, the clock rate of that run is "not recorded",
 and a program with fewer than nine recorded runs makes the attempt unsteady.
-Where it is not available, neither rule about the clock rate applies. The page
-shows for each program the clock rate and the temperature, lowest, median and
-highest.
+Where it is not available during a run, neither rule about the clock rate
+applies. The page shows for each program the clock rate and the temperature,
+lowest, median and highest.
 
 **Test of the machine.** Reading these values must not change the figures.
 Before each measurement the control runs ten times with and ten times without

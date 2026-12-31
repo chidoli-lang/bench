@@ -59,21 +59,21 @@ made() { # directory, awk code that changes base, rate, memory, samples, warning
             [ $p = control ] && checksum=$CONTROL || checksum=7
             awk -v p="$p" -v checksum="$checksum" -v r=$r -v f="$1/r$r/$p" "BEGIN {
                 base = p ~ /control/ ? 800000 : p ~ /b-/ ? 1060000 : p ~ /c-/ ? 1049000 : p ~ /d-/ ? 1200000 : 1000000
-                rate = 5000000; memory = 4096; samples = 50; warning = pressure = moment = behind = \"-\"; fast = 990
+                rate = 5000000; memory = 4096; samples = 50; warning = pressure = calm = moment = behind = \"-\"; fast = 990
                 $2
                 at = 9007200000000000
                 printf \"%.0f %.0f - - - -\\n\", at - 9, at - 5 >(f \".samples\")
                 for (i = 1; i <= 1050; i++) {
                     time = i <= 50 ? 9000000 : base + 100 * r + (i * 387) % 1000
                     printf \"%.0f %d\\n\", at, time >(f \".frames\")
-                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : warning) >(f \".samples\")
+                    if (i > 50 && i % 20 == 0 && samples-- > 0) printf \"%.0f %.0f %s %d %s %s\\n\", at + 5, at + 9, (rate == \"-\" ? rate : rate + i), 60000 + r, (i == 700 && moment != \"-\" ? moment : warning), (i == 500 ? pressure : calm) >(f \".samples\")
                     else if (i <= 50) printf \"%.0f %.0f 1 1 9 9\\n\", at + 5, at + 9 >(f \".samples\")
                     at += time + 10
                 }
                 printf \"%.0f %.0f - - %s %s\\n%.0f %.0f - - 9 9\\n\", at + 5, at + 9, behind, behind, at + 15, at + 19 >(f \".samples\")
                 print checksum \"\" >(f \".frames\")
                 print 0, memory * r >(f \".end\")
-                print 1000, fast, 4000, fast * 4 >(f \".end.cores\")
+                print (fast == \"-\" ? \"- - - -\" : 1000 \" \" fast \" 4000 \" fast * 4) >(f \".end.cores\")
             }" || return 1
         done
     done
@@ -111,22 +111,32 @@ for p in "control control" "w a-checked" "w b-checked" "w c-checked" "w d-both" 
 done
 beside evaluated no_clock 'rate = "-"' "$none"
 all
-# The same on the Mac, which has no clock rate but may warn of heat; the pressure has no limit.
+# The same on the Mac, which has no clock rate but may warn of heat.
 system=Darwin
-quiet='rate = "-"; warning = 0; pressure = p ~ /c-/ && r == 4 ? 3 : 0'
-beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 500" steady
+quiet='rate = "-"; warning = 0; pressure = calm = 0'
+beside evaluated mac "$quiet; if (p ~ /a-/ && r == 3) fast = 800" steady
+beside evaluated mac_slow_cores "$quiet; if (p ~ /a-/ && r == 3 || p ~ /control/ && r == 7) fast = 799" "unsteady
+  control control: round 7 was on the fast cores for only 79.9%
+  w a-checked: round 3 was on the fast cores for only 79.9%"
+beside evaluated mac_no_cores "$quiet; if (p ~ /e-/ && r == 10) fast = \"-\"" "unsteady
+  w e-practical: not known on which cores round 10 was"
+beside evaluated mac_pressure "$quiet; if (p ~ /c-/ && r == 4) pressure = 3" "unsteady
+  w c-checked: the thermal pressure was above nominal in round 4"
+beside evaluated mac_no_pressure "$quiet; if (p ~ /b-/ && r == 1) warning = pressure = calm = \"-\"" "unsteady
+  w b-checked: the thermal pressure of round 1 was not recorded"
 beside evaluated mac_warned "$quiet; if (p ~ /b-/ && r == 6) warning = 5" "unsteady
   w b-checked: the system warned of heat in round 6"
 # One sample is enough, and so is the first one after the frames if there was none in them.
 beside evaluated mac_moment "$quiet; if (p ~ /control/ && r == 2) moment = 255" "unsteady
   control control: the system warned of heat in round 2"
 beside evaluated mac_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 5 }" "unsteady
-  w d-both: the system warned of heat in round 8"
+  w d-both: the system warned of heat in round 8
+  w d-both: the thermal pressure was above nominal in round 8"
 beside evaluated mac_no_gap "$quiet; if (p ~ /d-/ && r == 8) { samples = 0; behind = 0 }" steady
 all
 system=Linux
-[ "$(sed -n 's/^w c-checked .*| //p' $T/mac/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
-line mac cores.txt "3 w a-checked 50.0 4000000"
+[ "$(sed -n 's/^w c-checked .*| //p' $T/mac_pressure/programs.txt) $(sed -n 's/^w a-checked .*| //p' $T/mac/programs.txt)" = "3 0" ] || fail "mac: another pressure: $(cat $T/mac/programs.txt)"
+line mac cores.txt "3 w a-checked 80.0 4000000"
 line mac cores.txt "10 control control 99.0 4000000"
 [ "$(wc -l <$T/mac/cores.txt)" -eq 60 ] || fail "mac: not the cores of every run"
 [ ! -e $T/right/cores.txt ] || fail "cores of Linux"

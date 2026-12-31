@@ -37,4 +37,5 @@ done <"$D/all_runs.txt" >"$D/runs.txt" || exit 1
         !/^[0-9]+ [0-9]+ [0-9]+ [0-9]+$/ || $1 + 0 == 0 || $3 + 0 == 0 || $2 + 0 > $1 + 0 || $4 + 0 > $3 + 0 || ($2 + 0 == 0) != ($4 + 0 == 0) { bad = 1; exit }
         { printf "%s %.1f %s\n", run, 100 * $2 / $1, ($2 > 0 ? sprintf("%.0f", 1e6 * $4 / $2) : "-") } END { exit bad || !NR }' "$D/r$r/$file.end.cores" || fail "not known on which cores: round $r, $file"
 done <"$D/all_runs.txt" >"$D/cores.txt" || exit 1
-awk -v on="$system" -v reference="$REFERENCE" -v D="$D" -f measure/evaluate.awk measure/limits.txt "$D/runs.txt" && cat "$D/verdict.txt"
+# shellcheck disable=SC2046 # one file or none
+awk -v on="$system" -v reference="$REFERENCE" -v D="$D" -f measure/evaluate.awk measure/limits.txt $([ "$system" != Darwin ] || echo "$D/cores.txt") "$D/runs.txt" && cat "$D/verdict.txt"

@@ -129,9 +129,10 @@ pause() { # the source of the sampler
     [ "$1" = $T/sampler ] && source=measure/sampler.c || source=$T/fault.c
     # shellcheck disable=SC2086 # several words
     build -O2 -I. "-DSAMPLER=\"$source\"" measure/sampler_test.c $heat -o $T/fault_pause || return 1
-    LIMIT=60 programs/limited.sh $T/fault_pause $$ 10 $T/value.1 ${heat:+warning} >$T/samples 2>$T/ready || { cat $T/samples $T/ready; return 1; }
+    LIMIT=60 programs/limited.sh $T/fault_pause $$ 10 $T/value.1 ${heat:+warning pressure} >$T/samples 2>$T/ready || { cat $T/samples $T/ready; return 1; }
     [ "$(wc -l <$T/samples | tr -d ' ')" = 7 ] || { echo "not seven samples"; return 1; }
     [ -z "$heat" ] || [ "$(cut -d ' ' -f 4 $T/samples | tr '\n' ' ')" = "- - 255 5 5 0 255 " ] || { echo "other warnings: $(cut -d ' ' -f 4 $T/samples | tr '\n' ' ')"; return 1; }
+    [ -z "$heat" ] || [ "$(cut -d ' ' -f 5 $T/samples | tr '\n' ' ')" = "0 2 2 0 255 - 0 " ] || { echo "another pressure: $(cut -d ' ' -f 5 $T/samples | tr '\n' ' ')"; return 1; }
 }
 orphan() { # the sampler
     # The script ends after the sampler began, and before.
@@ -208,6 +209,7 @@ fault files 'an old value' 's/ = value(file\[k\])/ = count ? samples[0].value[k]
 fault heat 'other values of the heat' 's/from == NOTHING ? MISSING/from == NOTHING ? 0/'
 [ -z "$heat" ] || fault pause 'other warnings: - - - 5 5 0 0 ' 's/changed ? UNKNOWN/0 ? UNKNOWN/'
 [ -z "$heat" ] || fault pause 'other warnings: - - 255 5 255 0 255 ' 's/last > 0 ? last/0 ? last/'
+[ -z "$heat" ] || fault pause 'another pressure: 0 2 0 0 0 - 0 ' 's/^    return level > 0/    return what == PRESSURE || level > 0/'
 fault pause 'another pause' 's/pause % 1000 \* 1000000/1000000/'
 fault files 'the sampler does not end when asked to' 's/, stopped = 1;/;/'
 fault orphan 'the sampler stays behind' 's/ \&\& !kill((pid_t)process, 0)//'

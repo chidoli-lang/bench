@@ -1,6 +1,7 @@
 # See evaluate.sh. Fields of runs.txt: 1 round, 2 workload, 3 program, 4 median, 5 99th percentile,
 # 6 memory, 7 samples, 8 to 10 clock rate, 11 to 13 temperature, 14 highest thermal warning, 15 highest thermal
 # pressure. Only the Mac has the last two, and it has no clock rate, so no rule about that holds there.
+# On the Mac cores.txt comes before runs.txt: 1 round, 2 workload, 3 program, 4 share on the fast cores.
 function bad(why) { print why; failed = 1; exit 1 }
 # The values of field i of program k, in rising order in s[1] to s[count], without those not recorded.
 function sorted(k, i,    j, m, v) {
@@ -38,6 +39,7 @@ function in_table(k, w, t,    x) {
 
 FNR == 1 { file++ }
 file == 1 { if ($1 !~ /^#/) limit[$1] = $2 + 0; next }
+file == 2 && on == "Darwin" { share[$2 " " $3, $1] = $4; next }
 NF != 15 { bad("runs.txt: line " FNR) }
 {
     for (i = 4; i <= 15; i++) if ($i !~ /^[0-9]+([.][0-9]+)?$/ && !(i > 7 && $i ~ /^(-|-[0-9]+([.][0-9]+)?)$/)) bad("runs.txt: line " FNR)
@@ -64,7 +66,17 @@ END {
         sorted(k, 4)
         figure[k] = median()
         for (j = 1; j <= rounds; j++) if (value[k, 14, j] != "-" && value[k, 14, j] + 0 > 0) unsteady(k ": the system warned of heat in round " j)
-        if (on == "Darwin") continue
+        if (on == "Darwin") {
+            for (j = 1; j <= rounds; j++) {
+                v = value[k, 15, j]
+                if (v == "-") unsteady(k ": the thermal pressure of round " j " was not recorded")
+                else if (v + 0 > 0) unsteady(k ": the thermal pressure was above nominal in round " j)
+                v = share[k, j]
+                if (v !~ /^[0-9]/) unsteady(k ": not known on which cores round " j " was")
+                else if (v + 0 < limit["fast_percent"]) unsteady(k ": round " j " was on the fast cores for only " v "%")
+            }
+            continue
+        }
         sorted(k, 9)
         if (count < limit["clock_runs"]) unsteady(k ": the clock rate of only " count " runs was recorded")
         for (j = 1; j <= rounds; j++) {

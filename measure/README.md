@@ -69,17 +69,18 @@ through.
 
 ### On the Mac
 
-The Mac gives less than Linux without administrator rights, so some things differ. METHOD.md says nothing about most
-of them:
+The Mac gives less than Linux without administrator rights, so some things differ. METHOD.md has the rules:
 
 - Nobody can bind a program to a core. The system chooses, and it can move a program to one of the slower cores. `start_mac.c` writes
   down how long each run was on the fast cores and how many cycles it took there, by what the system counts for the
-  program. `cores.txt` has the share in percent and the mean clock rate of each run. Both are published and have no limit.
+  program. `cores.txt` has the share in percent and the mean clock rate of each run. A share below the one in `limits.txt`, or one that is not known, makes
+  the attempt unsteady.
 - The clock rate and the temperature are not recorded during a run, so the two rules about the clock rate do not hold.
 - The sampler reads the thermal warning of the whole system, the one of `pmset -g therm`. One above 0 in the measured frames makes
   the attempt unsteady. A warning that the system never gave is "not recorded". The system also says when the warning changed, so one that
   came and went between two samples is found too. As a sample speaks for the time since the last one, the first after the frames counts too.
-- The sampler also reads the thermal pressure, from 0, nominal, to 4. The highest of each program is published and has no limit.
+- The sampler also reads the thermal pressure, from 0, nominal, to 4, in the same way. One above 0 or one that is not recorded makes the attempt unsteady,
+  and the highest of each program is published.
 - The frames use `CLOCK_MONOTONIC_RAW`, since `CLOCK_MONOTONIC` counts whole microseconds there.
 - Before a measurement `machine.sh` asks for mains power, no mode that saves power, no backup, no thermal warning
   or pressure, and no other load. The first three must stay so during an attempt. Whether automatic updates are stopped is not
