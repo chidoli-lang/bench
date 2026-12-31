@@ -29,12 +29,21 @@ jobs:
     name: programs (${{ matrix.os }}, ${{ matrix.workloads }})
     strategy:
       fail-fast: false
+      # GitHub gives up a job that waits too long for a Mac, so only a few ask for one at once.
+      max-parallel: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 4 || 20 }}
       matrix:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         # In parallel, since the tests of the maps and of the large book take longest.
         # The large book has four jobs, each with some of the languages, after the colon.
         # `faults` tests the tests with errors put in on purpose, a fifth of them in each job.
         workloads: [particles_columns particles_lanes, spawn guarantees, sprites orders_64, "orders_4096: c", "orders_4096: cpp", "orders_4096: rust zig", "orders_4096: odin chidoli", "faults: 1/5", "faults: 2/5", "faults: 3/5", "faults: 4/5", "faults: 5/5", maps, maps_same_hash]
+        # `faults` runs on Linux only.
+        exclude:
+          - { os: macos-latest, workloads: "faults: 1/5" }
+          - { os: macos-latest, workloads: "faults: 2/5" }
+          - { os: macos-latest, workloads: "faults: 3/5" }
+          - { os: macos-latest, workloads: "faults: 4/5" }
+          - { os: macos-latest, workloads: "faults: 5/5" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -94,7 +103,7 @@ jobs:
           PART="${WORKLOADS#*: }" programs/faults.sh
         env:
           WORKLOADS: ${{ matrix.workloads }}
-        if: startsWith(matrix.workloads, 'faults') && runner.os == 'Linux'
+        if: startsWith(matrix.workloads, 'faults')
       # Which instructions the compilers use (rule 7), in one of the jobs.
       - run: |
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
