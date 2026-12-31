@@ -406,8 +406,9 @@ The page says that this workload compares maps, not one algorithm. The rules:
 - **Amount of code:** the source as written, after the usual formatter, counted
   by a published script. A name, a keyword, a number, a string and an operator
   count as one each. Comments, brackets, commas, semicolons and line ends do
-  not, since languages differ in them by habit. The script has a test for each
-  language.
+  not, since languages differ in them by habit. Strings written in pieces and
+  joined to one in the source count as one string, without what joins them,
+  since that is a matter of layout. The script has a test for each language.
 - Each token belongs to exactly one of four groups, the first that fits: parts
   shared by all (clock, output, the drawing function), only if they are the same
   for every language; checks written by hand; pools and maps written by hand;

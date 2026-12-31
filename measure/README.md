@@ -124,10 +124,9 @@ What rule 6 leaves open is done so:
 - Angle brackets around types are brackets. So are `#[`, `@(`, and the bars around the names of a block, as in
   `|x|`. This is told by the spaces that the formatters put around operators.
 - A name keeps its sign: `assert!`, `@as`, `#soa`, `$T` and `'a` are one name each.
-- **Not the words of rule 6, and so to be decided before the freeze:** texts that are only joined to one, because
-  a line would be too long, are one text, however a language joins them: side by side, with `+`, `++` or
-  `concat!`. This matters most for the room of `sprites`, which has twelve lines in five languages and one in Chidoli. Word for
-  word, C and C++ would have 11 tokens more there, Rust 12, and Zig and Odin 22.
+- Strings are joined to one side by side, with `+`, `++` or `concat!`. This matters most for the room of `sprites`,
+  which has twelve pieces in five languages and one in Chidoli. If each piece and what joins them counted, C and C++ would
+  have 11 tokens more there, Rust 12, and Zig and Odin 22.
 - `#include` with its file is a name and a text.
 - Numbers that the build gives to a program, such as the room of `orders`, do not count, also not the line that
   `programs/build.sh` writes for Zig. Chidoli has no such option, so its files for them count.
