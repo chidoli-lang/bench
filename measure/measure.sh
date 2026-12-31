@@ -51,6 +51,7 @@ mkdir "$TOOLS" || exit 1
 measure/build.sh >"$D/builds/measure.txt" 2>&1 || stop "the control is not built"
 cp out/measure/control out/measure/sampler out/measure/start "$TOOLS/" || stop "the tools were not copied"
 find "$TOOLS" "$D/programs" -type f | LC_ALL=C sort | xargs sha256sum >"$D/executables.txt" || stop "the programs were not written down"
+[ "$REHEARSAL" ] || measure/sizes.sh "$D/list.txt" "$D/stripped" >"$D/sizes.txt" || stop "no sizes"
 cp measure/limits.txt "$D/" || stop "the limits were not written"
 
 CLOCK=/sys/devices/system/cpu/cpu$CORE/cpufreq/cpuinfo_avg_freq TEMPERATURE=""

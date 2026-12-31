@@ -100,7 +100,7 @@ jobs:
           programs/build.sh instructions && programs/build.sh instructions_base && programs/instructions.sh
         if: startsWith(matrix.workloads, 'sprites')
       # The parts of the measurement. Nothing is measured.
-      - run: measure/test.sh && measure/test_scripts.sh
+      - run: measure/test.sh && measure/test_scripts.sh && measure/test_builds.sh
         if: startsWith(matrix.workloads, 'spawn')
       - run: cat out/programs/*/versions.txt out/programs/*/commands.txt
         if: always() && !startsWith(matrix.workloads, 'faults')

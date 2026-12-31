@@ -6,5 +6,6 @@ clock_runs 9           # runs of a program whose clock rate was recorded
 machine_percent 1      # the control with and without the sampler
 apart_percent 5        # figures of two programs, of the smaller one
 load_percent 2         # what all processors together do before a measurement
+control_build_percent 10 # the slowest build of the control, more than the fastest (rule 5)
 attempts 3
 rounds 10
