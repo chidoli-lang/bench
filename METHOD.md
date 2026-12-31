@@ -78,12 +78,12 @@ Reading the clock is the same call in every language, and its cost is reported.
 ## One measurement
 
 1. 50 frames to warm up, then 1,000 measured frames, in one process.
-2. Before the first round of each attempt the control (5.) runs again and again
-   for two minutes, with the second program beside it, so that the processor is
-   about as warm in the first round as in the later ones. Otherwise the first
-   programs of that round would meet a cold processor, and those after them one
-   whose cooling has not yet caught up. These runs are in no figure and no limit
-   holds for them, but they are published.
+2. Before the first round of each attempt comes a **warm-up**: the control (5.)
+   runs again and again for two minutes, with the second program beside it, so
+   that the processor is about as warm in the first round as in the later ones.
+   Otherwise the first programs of that round would meet a cold processor, and
+   those after them one whose cooling has not yet caught up. These runs are in no
+   figure and no limit holds for them, but they are published.
 3. Ten rounds. Each round runs every program once, in a new random order, so
    that heat and other slow changes hit all languages alike. The seed is kept.
 4. The figure of a program is the median of its ten medians, with the lowest and
@@ -177,9 +177,11 @@ lowest, median and highest.
 
 **Test of the machine.** Reading these values must not change the figures.
 Before each measurement the control runs ten times with and ten times without
-the second program, in random order. The pause between samples is 10 ms; if the
-medians differ by more than 1%, the test is repeated with 20 ms. If that fails
-too, nothing is measured until the cause is found. All tests are published.
+the second program, in random order, after a warm-up like that of an attempt,
+since the reference would else be that of a cold processor. The pause between
+samples is 10 ms; if the medians differ by more than 1%, the test is repeated
+with 20 ms. If that fails too, nothing is measured until the cause is found. All
+tests are published.
 
 A laptop is not a server: it has fewer cores and less cooling. The results speak
 about one thread on such a machine, and the page says so.

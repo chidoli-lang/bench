@@ -4,9 +4,9 @@
 #   measure/control_runs.sh DIRECTORY SEED                       on the Mac
 # No program of a workload is built or run here. DIRECTORY must not exist. In this order:
 #   1. The tools are built, the machine rests for 120 seconds and is checked.
-#   2. The test of the machine: interference.sh, with a pause of 10 ms.
+#   2. The test of the machine: interference.sh, with a pause of 10 ms. It and each attempt begin with the warm-up of warm_up.sh.
 #   3. Two attempts of ten rounds with 59 copies of the control beside the control itself, all the same
-#      executable, with a rest of 120 seconds between them. Each begins with the warm-up of attempt.sh. So two "programs" that are told apart are an error.
+#      executable, with a rest of 120 seconds between them. So two "programs" that are told apart are an error.
 #   4. The control of the builds, three times eleven, with a pause of 5 seconds before each. The first of each eleven does
 #      not count, as in compile.sh.
 # DIRECTORY/report.txt has the farthest value of each kind, by control_runs.awk. It is there only if all went well. No limit stops this script; the

@@ -512,6 +512,7 @@ i=0
 until [ -s $T/left_alone/broken_off.txt ] || [ $((i += 1)) -gt 600 ]; do sleep 0.05; done
 grep -q "the script that began this is gone" $T/left_alone/broken_off.txt || fail "an attempt goes on without its script"
 measure/interference.sh $T/interference 3 10 || fail "interference.sh fails"
+[ -s $T/interference/warm_up/control_1.samples ] && [ "$(wc -l <$T/interference/medians.txt)" -eq 20 ] || fail "interference.sh: no warm-up, or it is counted"
 grep -Eq '^(accepted|refused) [0-9.]+ [0-9.]+$' $T/interference/result.txt || fail "interference.sh: no result"
 measure/clock.sh $T/clock_cost out/measure/clock 1 || fail "clock.sh fails"
 grep -Eq '^([0-9.]+ ){5}[0-9.]+$' $T/clock_cost/result.txt && [ "$(wc -l <$T/clock_cost/runs.txt)" -eq 10 ] || fail "clock.sh: $(cat $T/clock_cost/result.txt)"

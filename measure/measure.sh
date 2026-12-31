@@ -9,15 +9,15 @@
 #      run, and how they were built.
 #   2. DIRECTORY gets what is known before the first run: commit, machine, limits, seeds, programs.
 #   3. The machine rests for two minutes, and then its conditions hold.
-#   4. The test of the machine, with a pause of 10 ms and, if it is refused, once more with 20 ms.
+#   4. The test of the machine, after a warm-up, with a pause of 10 ms and, if it is refused, once more with 20 ms.
 #   5. The cost of reading the clock (clock.sh).
-#   6. Attempts, at most as many as limits.txt says, until one is steady, each with a warm-up that does not count. Attempt n has the seed SEED + n.
+#   6. Attempts, at most as many as limits.txt says, until one is steady, each after a warm-up. Attempt n has the seed SEED + n.
 #   7. After a steady one, the share of the drawing function in `sprites` (drawing.sh).
 # An attempt that is broken off ends the measurement, since its reason must be looked at first.
 # Every directory of an attempt that was begun stays and is published.
 # With REHEARSAL=1 every program runs once, no time of it is kept, and what is wrong with the source or
 # the machine is only reported. It shows that a measurement would run through. REHEARSAL=quick leaves
-# the tests of the programs, the rest and most of the warm-up out.
+# the tests of the programs, the rest and most of the warm-ups out.
 cd "$(dirname "$0")/.." || exit 1
 mac=""
 [ "$(uname -s)" != Darwin ] || mac=1
